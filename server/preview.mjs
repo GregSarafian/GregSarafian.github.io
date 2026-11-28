@@ -13,8 +13,8 @@ http.createServer(async(req,res)=>{
       const responseHeaders=Object.fromEntries(response.headers);delete responseHeaders["content-encoding"];delete responseHeaders["content-length"];delete responseHeaders["transfer-encoding"];res.writeHead(response.status,responseHeaders);res.end(Buffer.from(await response.arrayBuffer()));return;
     }
     const publicPath=path==='/units'||path==='/units/'?'/units/index.html':path;
-    if(!/^\/units\/[\w.-]+\.(html|js|css)$/.test(publicPath)&&publicPath!=='/robots.txt'){res.writeHead(404);res.end('Not found');return;}
+    if(!/^\/units\/[\w.-]+\.(html|js|css)$/.test(publicPath)&&!/^\/units\/icons\/[a-z-]+\.svg$/.test(publicPath)&&publicPath!=='/robots.txt'){res.writeHead(404);res.end('Not found');return;}
     const content=await readFile(fileURLToPath(new URL('.'+publicPath,root)));
-    res.writeHead(200,{'Content-Type':({'html':'text/html','js':'text/javascript','css':'text/css','txt':'text/plain'})[publicPath.split('.').pop()]});res.end(content);
+    res.writeHead(200,{'Content-Type':({'html':'text/html','js':'text/javascript','css':'text/css','txt':'text/plain','svg':'image/svg+xml'})[publicPath.split('.').pop()]});res.end(content);
   }catch{res.writeHead(502);res.end('Preview unavailable');}
 }).listen(3000,'127.0.0.1',()=>console.log('Local preview: http://127.0.0.1:3000/units/'));

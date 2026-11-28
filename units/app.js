@@ -1,5 +1,7 @@
 const $ = s => document.querySelector(s);
 const cities = ['San Diego', 'New York', 'San Francisco'];
+const cityIcons = { 'San Diego': 'san-diego', 'New York': 'new-york', 'San Francisco': 'san-francisco' };
+const cityIcon = city => `<img class="city-art" src="/units/icons/${cityIcons[city]}.svg" alt="" width="32" height="32">`;
 const state = { units: [], roommates: 0, city: '', view: 'cards', connected: false };
 let api = localStorage.getItem('units-api') || window.UNITS_API;
 let token = sessionStorage.getItem('units-token') || '';
@@ -33,7 +35,7 @@ function filtered() {
   return items.sort((a,b) => ({ 'price-asc': a.price-b.price, 'price-desc': b.price-a.price, beds: b.beds-a.beds, size: (b.sqft||0)-(a.sqft||0), recent: b.createdAt.localeCompare(a.createdAt) }[$('#sort').value]));
 }
 function render() {
-  $('#cities').innerHTML = cities.map((city,i) => `<button class="nav ${state.city === city ? 'active' : ''}" data-city="${city}">${['◉','▥','◈'][i]} ${city}<span>${state.units.filter(u=>u.city===city).length}</span></button>`).join('');
+  $('#cities').innerHTML = cities.map(city => `<button class="nav ${state.city === city ? 'active' : ''}" data-city="${city}"><span class="city-label">${cityIcon(city)}${city}</span><span class="city-count">${state.units.filter(u=>u.city===city).length}</span></button>`).join('');
   $('[data-city=""]').classList.toggle('active', !state.city); $('#all-count').textContent = state.units.length;
   $('#page-title').innerHTML = `${escape(state.city || 'All units')}<span class="purple">.</span>`;
   const neighborhood = $('#neighborhood').value;
@@ -46,14 +48,14 @@ function render() {
   $('#result-count').textContent = `${units.length} ${units.length === 1 ? 'unit' : 'units'}${state.city ? ' in '+state.city : ' across all cities'}`;
   $('#results').className = state.view === 'list' ? 'list' : '';
   $('#results').hidden = state.view === 'map'; $('#map').hidden = state.view !== 'map'; $('#map-note').hidden = state.view !== 'map';
-  document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===state.view));
+  document.querySelectorAll('[data-view]').forEach(b=>{b.classList.toggle('active',b.dataset.view===state.view);b.setAttribute('aria-pressed',String(b.dataset.view===state.view));});
   if (!units.length) {
     $('#results').innerHTML = `<div class="empty"><div class="empty-icon">▧</div><h2>${state.units.length ? 'No units match these filters' : 'Make room for what’s next.'}</h2><p>${state.units.length ? 'Try a different city, neighborhood, or budget.' : 'Save the places that catch your eye. Compare the details, split the rent, and find your next home.'}</p><button class="primary" id="empty-add">${state.units.length ? 'Clear filters' : '+ Add your first unit'}</button></div>`;
     $('#empty-add').onclick = () => { if (!state.units.length) return openEditor(); state.city=''; for (const id of ['neighborhood','beds','max-price','status','search']) $('#'+id).value=''; render(); };
   } else {
     const groups = new Map();
     for (const u of units) { const key = `${u.city} · ${u.neighborhood}`; if (!groups.has(key)) groups.set(key,[]); groups.get(key).push(u); }
-    $('#results').innerHTML = [...groups].map(([name,items])=>`<h2 class="group-title"><span class="group-icon">⌖</span>${escape(name)} <small>${items.length} ${items.length===1?'unit':'units'}</small></h2><div class="cards">${items.map(card).join('')}</div>`).join('');
+    $('#results').innerHTML = [...groups].map(([name,items])=>`<h2 class="group-title">${cityIcon(items[0].city)}${escape(name)} <small>${items.length} ${items.length===1?'unit':'units'}</small></h2><div class="cards">${items.map(card).join('')}</div>`).join('');
   }
   if (state.view === 'map') renderMap(units);
 }
