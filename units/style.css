@@ -403,3 +403,6 @@ header { justify-content: flex-end; }
   .city-nav .nav.active { padding-left: 20px; padding-right: 20px; }
 }
 @media (max-width: 600px) { .top-nav { gap: 12px; } }
+
+/* Keep navigation visible while preserving its responsive space in the layout. */
+.top-nav { position: sticky; top: 0; z-index: 1000; background: var(--canvas); }
