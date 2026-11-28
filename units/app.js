@@ -1,7 +1,7 @@
 const $ = s => document.querySelector(s);
 const cities = ['San Diego', 'New York', 'San Francisco'];
 const cityIcons = { 'San Diego': 'san-diego', 'New York': 'new-york', 'San Francisco': 'san-francisco' };
-const cityIcon = city => `<img class="city-art" src="/units/icons/${cityIcons[city]}.svg" alt="" width="32" height="32">`;
+const cityIcon = city => `<img class="city-art" src="/units/icons/${cityIcons[city]}.svg?v=2" alt="" width="32" height="32">`;
 const state = { units: [], roommates: 0, city: '', view: 'cards', connected: false };
 let api = localStorage.getItem('units-api') || window.UNITS_API;
 let token = sessionStorage.getItem('units-token') || '';
