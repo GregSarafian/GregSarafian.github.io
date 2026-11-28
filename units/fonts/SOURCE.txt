@@ -1,0 +1,5 @@
+Allo by Josh Puckett
+https://github.com/joshpuckett/allo
+Revision: b37d6d19b638fae82d8bc000571882af2fbf0d62
+File: fonts/webfonts/AlloVariable.woff2 (unmodified)
+License: SIL Open Font License 1.1; see OFL.txt.
