@@ -43,11 +43,15 @@ export default { async fetch(request,env,ctx) {
     if(path==='/api/workspace'&&request.method==='GET'){
       const {results}=await env.DB.prepare('SELECT id,data,created_at FROM units ORDER BY created_at DESC').all();
       const settings=await env.DB.prepare('SELECT roommates FROM settings WHERE id=1').first();
-      return json({units:results.map(row=>({...JSON.parse(row.data),id:row.id,createdAt:row.created_at})),roommates:settings?.roommates||0});
+      return json({units:results.map(row=>({...JSON.parse(row.data),id:row.id,createdAt:row.created_at})),guests:(settings?.roommates ?? 0)+1,roommates:settings?.roommates ?? 0});
     }
     if(path==='/api/settings'&&request.method==='PUT'){
-      const {roommates}=await body(request);if(!Number.isInteger(roommates)||roommates<0||roommates>20)throw error('Roommates must be a whole number from 0 to 20.');
-      await env.DB.prepare('UPDATE settings SET roommates=? WHERE id=1').bind(roommates).run();return json({roommates});
+      const input=await body(request);
+      // Keep the existing storage and legacy API compatible with already-open tabs.
+      const guests=input.guests ?? (typeof input.roommates==='number' ? input.roommates+1 : undefined);
+      if(!Number.isInteger(guests)||guests<1||guests>21)throw error('Guests must be a whole number from 1 to 21, including you.');
+      const roommates=guests-1;
+      await env.DB.prepare('UPDATE settings SET roommates=? WHERE id=1').bind(roommates).run();return json({guests,roommates});
     }
     if(path==='/api/units'&&request.method==='POST'){
       const unit=validateUnit(await body(request)),id=crypto.randomUUID(),createdAt=new Date().toISOString();

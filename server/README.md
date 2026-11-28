@@ -1,6 +1,6 @@
 # Units: Cloudflare backend
 
-The frontend is served by GitHub Pages at `https://sarafian.me/units/`. The API runs in Cloudflare Workers, with listings, global roommate settings, and hashed login sessions stored in D1. No listing data is committed to Git. `units/config.js` points to the deployed API. The rest of the personal site is unchanged.
+The frontend is served by GitHub Pages at `https://sarafian.me/units/`. The API runs in Cloudflare Workers, with listings, global guest settings, and hashed login sessions stored in D1. No listing data is committed to Git. `units/config.js` points to the deployed API. The rest of the personal site is unchanged.
 
 ## Access
 
@@ -49,7 +49,7 @@ npm run dev
 node server/preview.mjs
 ```
 
-Visit `http://127.0.0.1:3000/units/`. Local D1 data is separate from production. `npm test` covers validation, metadata extraction, redirect restrictions, login, CORS, CRUD, roommate persistence, and rate limiting.
+Visit `http://127.0.0.1:3000/units/`. Local D1 data is separate from production. `npm test` covers validation, metadata extraction, redirect restrictions, login, CORS, CRUD, guest persistence, and rate limiting.
 
 ## Import and maps
 
@@ -57,7 +57,7 @@ Auto-fill reads public JSON-LD and title metadata from supported rental domains,
 
 Address lookup uses OpenStreetMap's Nominatim service on an explicit button click, with throttling. It sends the entered street address and city to that service. If no result is available, enter latitude and longitude manually. Only units with coordinates appear on the map; the interface reports missing map locations. Map tiles use OpenStreetMap and the pinned Leaflet 1.9.4 library is loaded from unpkg.
 
-Rent share is `monthly rent / (roommates + 1)`. It excludes utilities, fees, deposits, and unequal room allocations. Roommate count is global in D1; appearance preference is per browser. City/neighborhood grouping applies in card and list views; sorting orders groups by their first matching item and sorts items within each group.
+Rent share is `monthly rent / guests`. It excludes utilities, fees, deposits, and unequal room allocations. Guest count includes you, defaults to 1, and cannot be less than 1. It is global in D1; appearance preference is per browser. The legacy D1 `roommates` column stores `guests - 1`, preserving existing rent splits and compatibility with already-open older tabs. City/neighborhood grouping applies in card and list views; sorting orders groups by their first matching item and sorts items within each group.
 
 ## Backup
 

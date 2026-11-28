@@ -29,3 +29,20 @@ test('authenticated CRUD, persisted roommate settings, logout and CORS',async()=
  sqlite.close();
 });
 test('login attempts are rate limited',async()=>{const {call,sqlite}=fixture();for(let i=0;i<10;i++)assert.equal((await call('/login','POST',{password:'bad'})).status,401);assert.equal((await call('/login','POST',{password:'bad'})).status,429);sqlite.close();});
+test('guest totals include the owner, enforce minimum one, and preserve legacy splits',async()=>{
+ const {call,sqlite}=fixture();
+ const {token}=await (await call('/login','POST',{password:'test-only-password-long'})).json();
+ const snapshot=async()=> (await call('/workspace','GET',undefined,token)).json();
+ assert.equal((await snapshot()).guests,1);
+ for(const guests of [0,-1,1.5,22,'2'])assert.equal((await call('/settings','PUT',{guests},token)).status,400);
+ assert.equal((await call('/settings','PUT',{guests:3},token)).status,200);
+ assert.equal((await snapshot()).guests,3);
+ assert.equal((await snapshot()).roommates,2);
+ // An older tab uses roommate counts; the new UI reads the equivalent guest total.
+ await call('/settings','PUT',{roommates:1},token);
+ assert.equal((await snapshot()).guests,2);
+ await call('/settings','PUT',{guests:1},token);
+ assert.equal((await snapshot()).guests,1);
+ assert.equal((await snapshot()).roommates,0);
+ sqlite.close();
+});

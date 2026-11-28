@@ -42,8 +42,8 @@ h1{font-size:40px;letter-spacing:-1.5px;font-weight:550;margin:0 0 10px}
 .stats span,.stats label{font-size:13px;color:var(--muted);display:block}
 .stats strong{font-size:29px;font-weight:500;display:block;margin-top:15px;letter-spacing:-.6px}
 .stats small{font-size:11px;color:var(--muted);display:block;margin-top:7px}
-.roommates>div{display:flex;align-items:center;gap:18px;margin-top:10px}
-.roommates button{width:29px;height:29px;padding:0;border-radius:8px}
+.guests>div{display:flex;align-items:center;gap:18px;margin-top:10px}
+.guests button{width:29px;height:29px;padding:0;border-radius:8px}
 .toolbar,.filters,.views,.results-bar,.results-bar>div{display:flex;align-items:center;gap:10px}
 .toolbar{justify-content:space-between;margin:12px 0 25px}
 .filters{flex-wrap:wrap}
@@ -234,7 +234,7 @@ h1 .purple { display: none; }
 .stats span, .stats label, label, .filters select, .filters input, .results-bar, .results-bar input, .results-bar select { font-size: 14px; }
 .stats small, .price-row small, .address, .unit-details, .card-bottom, .badge { font-size: 12px; }
 .stats .purple, .price-row .purple { color: var(--text); }
-.roommates button { min-height: 28px; width: 28px; border-radius: 99px; }
+.guests button { min-height: 28px; width: 28px; border-radius: 99px; }
 .filters { gap: 10px; }
 .filters select, .filters input { background-color: var(--control); border: 0; box-shadow: var(--control-shadow); height: 36px; padding-top: 0; padding-bottom: 0; }
 .filters input { width: 138px; }
@@ -312,7 +312,7 @@ header { justify-content: flex-end; }
 .brand .brand-icon { width: 26px; height: 26px; flex-basis: 26px; }
 .nav .all-cities-icon { margin: 0 6px; }
 .primary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
-.icon, .edit, .roommates button, .dialog-heading .close { display: inline-flex; align-items: center; justify-content: center; }
+.icon, .edit, .guests button, .dialog-heading .close { display: inline-flex; align-items: center; justify-content: center; }
 .views button { min-width: 36px; height: 30px; padding: 5px 8px; }
 .views .ui-icon { width: 18px; height: 18px; flex-basis: 18px; }
 .empty .ui-icon { width: 40px; height: 40px; }

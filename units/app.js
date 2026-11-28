@@ -3,7 +3,7 @@ const $ = s => document.querySelector(s);
 const cities = ['San Diego', 'New York', 'San Francisco'];
 const cityIcons = { 'San Diego': 'san-diego', 'New York': 'new-york', 'San Francisco': 'san-francisco' };
 const cityIcon = city => `<img class="city-art" src="/units/icons/${cityIcons[city]}.svg?v=2" alt="" width="32" height="32">`;
-const state = { units: [], roommates: 0, city: '', view: 'cards', connected: false };
+const state = { units: [], guests: 1, city: '', view: 'cards', connected: false };
 let api = localStorage.getItem('units-api') || window.UNITS_API;
 let token = sessionStorage.getItem('units-token') || '';
 let editing = null, map, markers;
@@ -22,7 +22,7 @@ async function load() {
   try {
     if (!token) throw new Error('Connect your server to start saving units.');
     const data = await request('/workspace');
-    state.units = data.units; state.roommates = data.roommates; state.connected = true;
+    state.units = data.units; state.guests = data.guests ?? ((data.roommates ?? 0) + 1); state.connected = true;
     $('#connection').textContent = 'Synced'; notice('');
   } catch (error) {
     state.connected = false; $('#connection').textContent = 'Not connected';
@@ -43,9 +43,9 @@ function render() {
   $('#neighborhood').innerHTML = '<option value="">All neighborhoods</option>' + [...new Set(state.units.filter(u => !state.city || u.city === state.city).map(u => u.neighborhood))].sort().map(n => `<option>${escape(n)}</option>`).join('');
   $('#neighborhood').value = [...$('#neighborhood').options].some(o=>o.value===neighborhood) ? neighborhood : '';
   const units = filtered(), average = units.length ? units.reduce((s,u)=>s+u.price,0)/units.length : 0;
-  $('#total').textContent = units.length; $('#average').textContent = average ? money(average) : '—'; $('#share').textContent = average ? money(average/(state.roommates+1)) : '—';
-  $('#roommate-count').textContent = state.roommates; $('#split-caption').textContent = `${state.roommates+1} ${state.roommates ? 'people' : 'person'}`;
-  $('#minus').disabled = !state.connected || state.roommates <= 0; $('#plus').disabled = !state.connected || state.roommates >= 20;
+  $('#total').textContent = units.length; $('#average').textContent = average ? money(average) : '—'; $('#share').textContent = average ? money(average/state.guests) : '—';
+  $('#guest-count').textContent = state.guests; $('#split-caption').textContent = `${state.guests} ${state.guests === 1 ? 'guest' : 'guests'}`;
+  $('#minus').disabled = !state.connected || state.guests <= 1; $('#plus').disabled = !state.connected || state.guests >= 21;
   $('#result-count').textContent = `${units.length} ${units.length === 1 ? 'unit' : 'units'}${state.city ? ' in '+state.city : ' across all cities'}`;
   $('#results').className = state.view === 'list' ? 'list' : '';
   $('#results').hidden = state.view === 'map'; $('#map').hidden = state.view !== 'map'; $('#map-note').hidden = state.view !== 'map';
@@ -62,7 +62,7 @@ function render() {
 }
 function card(u) {
   const link = safeLink(u.url);
-  return `<article class="card"><div class="card-top"><span class="badge">${escape(u.status)}</span><button class="edit" data-edit="${u.id}" aria-label="Edit ${escape(u.title)}">${uiIcon('more')}</button></div><div><h3>${escape(u.title)}</h3><p class="address">${escape(u.address || u.neighborhood)}</p></div><div class="price-row"><div><small>Monthly rent</small><strong>${money(u.price)}</strong></div><div><small>Your share</small><strong class="purple">${money(u.price/(state.roommates+1))}</strong></div></div><div class="unit-details"><span>${u.beds === 0 ? 'Studio' : `${u.beds} beds`}</span>${u.baths!==null?`<span>${u.baths} baths</span>`:''}${u.sqft?`<span>${u.sqft.toLocaleString()} ft²</span>`:''}</div><div class="card-bottom">${link?`<a href="${escape(link)}" target="_blank" rel="noopener noreferrer">View listing</a>`:'<span>Added manually</span>'}<span>${u.available?escape(u.available):'Availability TBD'}</span></div></article>`;
+  return `<article class="card"><div class="card-top"><span class="badge">${escape(u.status)}</span><button class="edit" data-edit="${u.id}" aria-label="Edit ${escape(u.title)}">${uiIcon('more')}</button></div><div><h3>${escape(u.title)}</h3><p class="address">${escape(u.address || u.neighborhood)}</p></div><div class="price-row"><div><small>Monthly rent</small><strong>${money(u.price)}</strong></div><div><small>Your share</small><strong class="purple">${money(u.price/state.guests)}</strong></div></div><div class="unit-details"><span>${u.beds === 0 ? 'Studio' : `${u.beds} beds`}</span>${u.baths!==null?`<span>${u.baths} baths</span>`:''}${u.sqft?`<span>${u.sqft.toLocaleString()} ft²</span>`:''}</div><div class="card-bottom">${link?`<a href="${escape(link)}" target="_blank" rel="noopener noreferrer">View listing</a>`:'<span>Added manually</span>'}<span>${u.available?escape(u.available):'Availability TBD'}</span></div></article>`;
 }
 function renderMap(units) {
   if (!window.L) { $('#map-note').textContent = 'Map could not load. Check your connection and reload.'; return; }
@@ -71,7 +71,7 @@ function renderMap(units) {
   const located = units.filter(u=>u.lat!==null&&u.lng!==null);
   for (const u of located) {
     const popup = document.createElement('div'), title = document.createElement('strong'), detail = document.createElement('p'), edit = document.createElement('button');
-    title.textContent=u.title; detail.textContent=`${money(u.price)} / month · ${money(u.price/(state.roommates+1))} your share`; edit.textContent='View / edit unit'; edit.onclick=()=>openEditor(u.id); popup.append(title,detail,edit);
+    title.textContent=u.title; detail.textContent=`${money(u.price)} / month · ${money(u.price/state.guests)} your share`; edit.textContent='View / edit unit'; edit.onclick=()=>openEditor(u.id); popup.append(title,detail,edit);
     L.marker([u.lat,u.lng],{icon:L.divIcon({className:'map-price',html:money(u.price),iconSize:null})}).bindPopup(popup).addTo(markers);
   }
   requestAnimationFrame(()=>{map.invalidateSize(); if(located.length) map.fitBounds(markers.getBounds(),{padding:[50,50],maxZoom:14}); else map.setView(({ 'San Diego':[32.82,-117.2], 'New York':[40.73,-73.98], 'San Francisco':[37.77,-122.43] })[state.city]||[37.5,-98.5],state.city?11:4);});
@@ -87,9 +87,9 @@ function openEditor(id) {
 document.addEventListener('click', e=>{ const city=e.target.closest('[data-city]'), edit=e.target.closest('[data-edit]'), view=e.target.closest('[data-view]'); if(city){state.city=city.dataset.city;$('#neighborhood').value='';render();} if(edit)openEditor(edit.dataset.edit); if(view){state.view=view.dataset.view;render();} if(e.target.closest('.close')) e.target.closest('dialog').close(); });
 for(const id of ['neighborhood','beds','max-price','status','search','sort']) $('#'+id).addEventListener('input',render);
 $('#add').onclick=()=>openEditor(); $('#settings-button').onclick=settings;
-for(const [id,delta] of [['minus',-1],['plus',1]]) $('#'+id).onclick=async()=>{const next=state.roommates+delta;$('#minus').disabled=$('#plus').disabled=true;try{await request('/settings',{method:'PUT',body:JSON.stringify({roommates:next})});state.roommates=next;notice('');}catch(e){notice(e.message);}render();};
+for(const [id,delta] of [['minus',-1],['plus',1]]) $('#'+id).onclick=async()=>{const next=state.guests+delta;$('#minus').disabled=$('#plus').disabled=true;try{await request('/settings',{method:'PUT',body:JSON.stringify({guests:next})});state.guests=next;notice('');}catch(e){notice(e.message);}render();};
 $('#settings-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const proposed=new URL($('#api-url').value);if(proposed.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(proposed.hostname))throw new Error('Use HTTPS for your server.');api=proposed.origin;const data=await request('/login',{method:'POST',body:JSON.stringify({password:$('#password').value})});token=data.token;sessionStorage.setItem('units-token',token);localStorage.setItem('units-api',api);$('#password').value='';$('#settings').close();await load();}catch(error){$('#settings-message').textContent=error.message;}finally{button.disabled=false;}};
-$('#logout').onclick=async()=>{try{await request('/logout',{method:'POST'});}catch{}token='';sessionStorage.removeItem('units-token');state.units=[];state.roommates=0;state.connected=false;$('#settings').close();await load();};
+$('#logout').onclick=async()=>{try{await request('/logout',{method:'POST'});}catch{}token='';sessionStorage.removeItem('units-token');state.units=[];state.guests=1;state.connected=false;$('#settings').close();await load();};
 $('#unit-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const unit=Object.fromEntries(new FormData(e.target));for(const key of ['price','beds','baths','sqft','lat','lng'])unit[key]=unit[key]===''?null:Number(unit[key]);await request(editing?'/units/'+editing:'/units',{method:editing?'PUT':'POST',body:JSON.stringify(unit)});$('#editor').close();await load();}catch(error){$('#form-error').textContent=error.message;}finally{button.disabled=false;}};
 $('#delete').onclick=async()=>{if(!confirm('Delete this unit? This cannot be undone.'))return;try{await request('/units/'+editing,{method:'DELETE'});$('#editor').close();await load();}catch(e){$('#form-error').textContent=e.message;}};
 $('#import').onclick=async()=>{const b=$('#import');b.disabled=true;$('#import-message').textContent='Reading listing details…';try{const data=await request('/import',{method:'POST',body:JSON.stringify({url:$('#unit-form').elements.url.value})});for(const [k,v]of Object.entries(data.fields))if(v!==null&&v!==''&&$('#unit-form').elements.namedItem(k))$('#unit-form').elements.namedItem(k).value=v;$('#import-message').textContent=data.message;}catch(e){$('#import-message').textContent=e.message+' You can still enter all details manually.';}finally{b.disabled=false;}};
