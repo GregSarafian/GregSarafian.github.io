@@ -38,13 +38,11 @@ function filtered() {
 function render() {
   $('#cities').innerHTML = cities.map(city => `<button class="nav ${state.city === city ? 'active' : ''}" data-city="${city}"><span class="city-label">${cityIcon(city)}${city}</span><span class="city-count">${state.units.filter(u=>u.city===city).length}</span></button>`).join('');
   $('[data-city=""]').classList.toggle('active', !state.city); $('#all-count').textContent = state.units.length;
-  $('#page-title').innerHTML = `${escape(state.city || 'All units')}<span class="purple">.</span>`;
   const neighborhood = $('#neighborhood').value;
   $('#neighborhood').innerHTML = '<option value="">All neighborhoods</option>' + [...new Set(state.units.filter(u => !state.city || u.city === state.city).map(u => u.neighborhood))].sort().map(n => `<option>${escape(n)}</option>`).join('');
   $('#neighborhood').value = [...$('#neighborhood').options].some(o=>o.value===neighborhood) ? neighborhood : '';
-  const units = filtered(), average = units.length ? units.reduce((s,u)=>s+u.price,0)/units.length : 0;
-  $('#total').textContent = units.length; $('#average').textContent = average ? money(average) : '—'; $('#share').textContent = average ? money(average/state.guests) : '—';
-  $('#guests-select').value = String(state.guests); $('#split-caption').textContent = `${state.guests} ${state.guests === 1 ? 'guest' : 'guests'}`;
+  const units = filtered();
+  $('#guests-select').value = String(state.guests);
   $('#guests-select').disabled = !state.connected;
   $('#result-count').textContent = `${units.length} ${units.length === 1 ? 'unit' : 'units'}${state.city ? ' in '+state.city : ' across all cities'}`;
   $('#results').className = state.view === 'list' ? 'list' : '';
