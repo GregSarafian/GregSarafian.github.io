@@ -1,0 +1,70 @@
+# Units: Cloudflare backend
+
+The frontend is served by GitHub Pages at `https://sarafian.me/units/`. The API runs in Cloudflare Workers, with listings, global roommate settings, and hashed login sessions stored in D1. No listing data is committed to Git. `units/config.js` points to the deployed API. The rest of the personal site is unchanged.
+
+## Access
+
+Set a workspace password of at least 16 characters from this repository:
+
+```sh
+npx wrangler secret put WORKSPACE_PASSWORD
+```
+
+Open `/units/`, choose **••• → Workspace settings**, and connect with that password. The server URL is prefilled. Use the same password on your other devices. Login tokens are kept in sessionStorage and expire after 30 days; closing the tab may require signing in again. Sign out revokes the current session. Password changes do not revoke existing sessions; to revoke every session, run:
+
+```sh
+npx wrangler d1 execute sarafian-units --remote --command 'DELETE FROM sessions'
+```
+
+The public UI contains no personal data. All data endpoints require authentication. `robots.txt` and the page's noindex meta tag discourage indexing; they do not provide access control.
+
+## Deploy changes
+
+Requires Node 24+ and your Cloudflare account:
+
+```sh
+npm ci
+npx wrangler login
+npm test
+npm run db:remote
+npm run deploy
+```
+
+Commit and push frontend changes to `main` to deploy through the existing GitHub Pages branch build. `wrangler.jsonc` records the D1 binding. Never commit `.dev.vars`, passwords, or tokens. The deployed `ALLOWED_ORIGIN` is `https://sarafian.me`.
+
+## Local development
+
+Create an ignored `.dev.vars` file:
+
+```dotenv
+WORKSPACE_PASSWORD="choose-a-local-test-password"
+ALLOWED_ORIGIN="http://127.0.0.1:3000,http://localhost:3000"
+```
+
+Run these commands (the last two in separate terminals):
+
+```sh
+npm run db:local
+npm run dev
+node server/preview.mjs
+```
+
+Visit `http://127.0.0.1:3000/units/`. Local D1 data is separate from production. `npm test` covers validation, metadata extraction, redirect restrictions, login, CORS, CRUD, roommate persistence, and rate limiting.
+
+## Import and maps
+
+Auto-fill reads public JSON-LD and title metadata from supported rental domains. It never bypasses bot protection or login screens. Imported fields always remain editable and require review. Unsupported websites can still be saved as links with manual fields. Square footage is imported only when the metadata identifies square-foot units. Import requests are capped in size and time; redirects must remain on supported HTTPS domains.
+
+Address lookup uses OpenStreetMap's Nominatim service on an explicit button click, with throttling. It sends the entered street address and city to that service. If no result is available, enter latitude and longitude manually. Only units with coordinates appear on the map; the interface reports missing map locations. Map tiles use OpenStreetMap and the pinned Leaflet 1.9.4 library is loaded from unpkg.
+
+Rent share is `monthly rent / (roommates + 1)`. It excludes utilities, fees, deposits, and unequal room allocations. Roommate count is global in D1; appearance preference is per browser. City/neighborhood grouping applies in card and list views; sorting orders groups by their first matching item and sorts items within each group.
+
+## Backup
+
+Export D1 to a private location outside this public repository:
+
+```sh
+npx wrangler d1 export sarafian-units --remote --output /private/tmp/units-backup.sql
+```
+
+Treat backups as private: they include listing notes and hashed session records. Cloudflare D1 also offers Time Travel recovery according to your account's retention limits.

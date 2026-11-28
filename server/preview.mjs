@@ -1,0 +1,20 @@
+// Local-only preview of the GitHub Pages frontend, proxying the local Worker.
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+const root=new URL('../',import.meta.url);
+http.createServer(async(req,res)=>{
+  try{
+    const path=new URL(req.url,'http://localhost').pathname;
+    if(path.startsWith('/api/')){
+      const chunks=[];for await(const chunk of req)chunks.push(chunk);
+      const headers={...req.headers};delete headers.host;
+      const response=await fetch('http://127.0.0.1:8787'+path,{method:req.method,headers,body:['GET','HEAD'].includes(req.method)?undefined:Buffer.concat(chunks)});
+      const responseHeaders=Object.fromEntries(response.headers);delete responseHeaders["content-encoding"];delete responseHeaders["content-length"];delete responseHeaders["transfer-encoding"];res.writeHead(response.status,responseHeaders);res.end(Buffer.from(await response.arrayBuffer()));return;
+    }
+    const publicPath=path==='/units'||path==='/units/'?'/units/index.html':path;
+    if(!/^\/units\/[\w.-]+\.(html|js|css)$/.test(publicPath)&&publicPath!=='/robots.txt'){res.writeHead(404);res.end('Not found');return;}
+    const content=await readFile(fileURLToPath(new URL('.'+publicPath,root)));
+    res.writeHead(200,{'Content-Type':({'html':'text/html','js':'text/javascript','css':'text/css','txt':'text/plain'})[publicPath.split('.').pop()]});res.end(content);
+  }catch{res.writeHead(502);res.end('Preview unavailable');}
+}).listen(3000,'127.0.0.1',()=>console.log('Local preview: http://127.0.0.1:3000/units/'));

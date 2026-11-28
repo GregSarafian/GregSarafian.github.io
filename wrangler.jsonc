@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sarafian-units",
+  "main": "server/worker.mjs",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "vars": {
+    "ALLOWED_ORIGIN": "https://sarafian.me"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sarafian-units",
+      "migrations_dir": "server/migrations",
+      "database_id": "92f560bf-34c0-4e1e-bf61-b272e8f8a6d6"
+    }
+  ]
+}

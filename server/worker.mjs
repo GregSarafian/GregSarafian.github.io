@@ -1,0 +1,76 @@
+import { validateUnit, fetchListing } from './listings.mjs';
+const hash = async value => [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+const error = (message,status=400) => Object.assign(new Error(message),{status});
+async function body(request) {
+  if(Number(request.headers.get('content-length'))>20000)throw error('Request too large.',413);
+  const reader=request.body?.getReader();if(!reader)return {};
+  let text='',size=0;const decoder=new TextDecoder();
+  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>20000)throw error('Request too large.',413);text+=decoder.decode(value,{stream:true});}text+=decoder.decode();return JSON.parse(text);}catch(e){if(e.status)throw e;throw error('Invalid JSON request.');}finally{await reader.cancel();}
+}
+async function rateLimit(db,key,limit,seconds) {
+  const now=Math.floor(Date.now()/1000),bucket=Math.floor(now/seconds),id=`${key}:${bucket}`;
+  const row=await db.prepare('INSERT INTO rate_limits (key,count,expires_at) VALUES (?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1 RETURNING count').bind(id,now+seconds).first();
+  if(row.count>limit)throw error('Too many attempts. Please try again later.',429);
+}
+export default { async fetch(request,env,ctx) {
+  const origin=request.headers.get('Origin');
+  const allowed=(env.ALLOWED_ORIGIN||'https://sarafian.me').split(',');
+  const headers={'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow','Vary':'Origin'};
+  if(origin&&allowed.includes(origin))headers['Access-Control-Allow-Origin']=origin;
+  const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
+  try{
+    if(origin&&!allowed.includes(origin))throw error('Origin not allowed.',403);
+    if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{...headers,'Access-Control-Allow-Methods':'GET,POST,PUT,DELETE,OPTIONS','Access-Control-Allow-Headers':'Content-Type,Authorization','Access-Control-Max-Age':'600'}});
+    const path=new URL(request.url).pathname;
+    if(path==='/api/health')return json({ok:true});
+    if(!env.WORKSPACE_PASSWORD || env.WORKSPACE_PASSWORD.length<16)throw error('Workspace password has not been configured on the server.',503);
+    if(path==='/api/login'&&request.method==='POST'){
+      await rateLimit(env.DB,`login:${request.headers.get('CF-Connecting-IP')||'local'}`,10,900);
+      const input=await body(request);
+      const expected=await hash(env.WORKSPACE_PASSWORD),actual=await hash(String(input.password||''));
+      let diff=0;for(let i=0;i<expected.length;i++)diff|=expected.charCodeAt(i)^actual.charCodeAt(i);
+      if(diff)throw error('Incorrect workspace password.',401);
+      const token=crypto.randomUUID()+crypto.randomUUID();
+      await env.DB.prepare('INSERT INTO sessions (token_hash,expires_at) VALUES (?,?)').bind(await hash(token),Date.now()+30*86400000).run();
+      ctx.waitUntil(env.DB.batch([env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(Date.now()),env.DB.prepare('DELETE FROM rate_limits WHERE expires_at < ?').bind(Math.floor(Date.now()/1000))]));
+      return json({token});
+    }
+    const token=request.headers.get('Authorization')?.replace(/^Bearer /,'')||'';
+    const tokenHash=await hash(token);
+    const session=await env.DB.prepare('SELECT token_hash FROM sessions WHERE token_hash=? AND expires_at>?').bind(tokenHash,Date.now()).first();
+    if(!session)throw error('Connect with your workspace password to continue.',401);
+    if(path==='/api/logout'&&request.method==='POST'){await env.DB.prepare('DELETE FROM sessions WHERE token_hash=?').bind(tokenHash).run();return json({ok:true});}
+    if(path==='/api/workspace'&&request.method==='GET'){
+      const {results}=await env.DB.prepare('SELECT id,data,created_at FROM units ORDER BY created_at DESC').all();
+      const settings=await env.DB.prepare('SELECT roommates FROM settings WHERE id=1').first();
+      return json({units:results.map(row=>({...JSON.parse(row.data),id:row.id,createdAt:row.created_at})),roommates:settings?.roommates||0});
+    }
+    if(path==='/api/settings'&&request.method==='PUT'){
+      const {roommates}=await body(request);if(!Number.isInteger(roommates)||roommates<0||roommates>20)throw error('Roommates must be a whole number from 0 to 20.');
+      await env.DB.prepare('UPDATE settings SET roommates=? WHERE id=1').bind(roommates).run();return json({roommates});
+    }
+    if(path==='/api/units'&&request.method==='POST'){
+      const unit=validateUnit(await body(request)),id=crypto.randomUUID(),createdAt=new Date().toISOString();
+      await env.DB.prepare('INSERT INTO units (id,data,created_at) VALUES (?,?,?)').bind(id,JSON.stringify(unit),createdAt).run();return json({...unit,id,createdAt},201);
+    }
+    const match=path.match(/^\/api\/units\/([\w-]+)$/);
+    if(match&&['PUT','DELETE'].includes(request.method)){
+      const row=await env.DB.prepare('SELECT id FROM units WHERE id=?').bind(match[1]).first();if(!row)throw error('Unit not found.',404);
+      if(request.method==='PUT'){const unit=validateUnit(await body(request));await env.DB.prepare('UPDATE units SET data=? WHERE id=?').bind(JSON.stringify(unit),match[1]).run();}
+      else await env.DB.prepare('DELETE FROM units WHERE id=?').bind(match[1]).run();
+      return json({ok:true});
+    }
+    if(path==='/api/import'&&request.method==='POST'){
+      await rateLimit(env.DB,'import',30,3600);return json(await fetchListing((await body(request)).url));
+    }
+    if(path==='/api/geocode'&&request.method==='POST'){
+      await rateLimit(env.DB,'geocode-second',1,2);await rateLimit(env.DB,'geocode-hour',60,3600);
+      const {address,city}=await body(request);if(typeof address!=='string'||address.length>300||typeof city!=='string'||city.length>100)throw error('Enter a valid street address and city.');
+      const url=new URL('https://nominatim.openstreetmap.org/search');url.search=new URLSearchParams({q:`${address}, ${city}, USA`,format:'json',limit:'1',countrycodes:'us'});
+      const res=await fetch(url,{headers:{'User-Agent':'SarafianUnits/1.0 (https://sarafian.me/units)','Referer':'https://sarafian.me/units'},signal:AbortSignal.timeout(10000)});
+      if(!res.ok)throw error('Address lookup is unavailable. You can enter coordinates manually.',502);
+      const [place]=await res.json();if(!place)throw error('Address not found. Try a complete street address or enter coordinates manually.');return json({lat:Number(place.lat),lng:Number(place.lon)});
+    }
+    throw error('Not found.',404);
+  }catch(e){return json({error:e.status?e.message:e instanceof TypeError?'Invalid request or external service unavailable.':e.message||'Request failed.'},e.status||400);}
+}};

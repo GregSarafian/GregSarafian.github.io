@@ -1,0 +1,31 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import worker from './worker.mjs';
+function fixture(){
+ const sqlite=new DatabaseSync(':memory:');sqlite.exec(readFileSync(new URL('./migrations/0001_workspace.sql',import.meta.url),'utf8'));
+ function prepare(sql,values=[]){return {bind(...v){return prepare(sql,v);},async first(){return sqlite.prepare(sql).get(...values);},async all(){return {results:sqlite.prepare(sql).all(...values)};},async run(){return sqlite.prepare(sql).run(...values);}};}
+ const env={DB:{prepare,batch:async stmts=>Promise.all(stmts.map(s=>s.run()))},WORKSPACE_PASSWORD:'test-only-password-long',ALLOWED_ORIGIN:'https://sarafian.me'};
+ const call=async(path,method='GET',data,token='',origin='https://sarafian.me')=>worker.fetch(new Request('https://api.example.com/api'+path,{method,headers:{Origin:origin,'Content-Type':'application/json',Authorization:'Bearer '+token},body:data===undefined?undefined:JSON.stringify(data)}),env,{waitUntil(p){p.catch(()=>{});}});
+ return {call,sqlite};
+}
+const unit={title:'Test',city:'San Diego',neighborhood:'Encinitas',price:4000,beds:2,status:'Saved'};
+test('authenticated CRUD, persisted roommate settings, logout and CORS',async()=>{
+ const {call,sqlite}=fixture();
+ assert.equal((await call('/workspace')).status,401);
+ assert.equal((await call('/login','POST',{password:'wrong'})).status,401);
+ assert.equal((await call('/login','POST',{password:'test-only-password-long'},'','https://evil.test')).status,403);
+ const login=await call('/login','POST',{password:'test-only-password-long'});assert.equal(login.status,200);const {token}=await login.json();
+ const created=await call('/units','POST',unit,token);assert.equal(created.status,201);const {id}=await created.json();
+ assert.equal((await call('/settings','PUT',{roommates:2},token)).status,200);
+ assert.equal((await call('/settings','PUT',{roommates:-1},token)).status,400);
+ assert.equal((await call('/units/'+id,'PUT',{...unit,price:4500},token)).status,200);
+ const snapshot=await (await call('/workspace','GET',undefined,token)).json();assert.equal(snapshot.roommates,2);assert.equal(snapshot.units[0].price,4500);assert.equal(snapshot.units[0].id,id);
+ assert.equal((await call('/units/'+id,'DELETE',undefined,token)).status,200);
+ assert.equal((await call('/units/'+id,'DELETE',undefined,token)).status,404);
+ assert.equal((await (await call('/workspace','GET',undefined,token)).json()).units.length,0);
+ assert.equal((await call('/logout','POST',undefined,token)).status,200);assert.equal((await call('/workspace','GET',undefined,token)).status,401);
+ sqlite.close();
+});
+test('login attempts are rate limited',async()=>{const {call,sqlite}=fixture();for(let i=0;i<10;i++)assert.equal((await call('/login','POST',{password:'bad'})).status,401);assert.equal((await call('/login','POST',{password:'bad'})).status,429);sqlite.close();});
