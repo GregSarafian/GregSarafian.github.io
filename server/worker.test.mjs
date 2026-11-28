@@ -34,7 +34,7 @@ test('guest totals include the owner, enforce minimum one, and preserve legacy s
  const {token}=await (await call('/login','POST',{password:'test-only-password-long'})).json();
  const snapshot=async()=> (await call('/workspace','GET',undefined,token)).json();
  assert.equal((await snapshot()).guests,1);
- for(const guests of [0,-1,1.5,22,'2'])assert.equal((await call('/settings','PUT',{guests},token)).status,400);
+ for(const guests of [0,-1,1.5,5,21,'2'])assert.equal((await call('/settings','PUT',{guests},token)).status,400);
  assert.equal((await call('/settings','PUT',{guests:3},token)).status,200);
  assert.equal((await snapshot()).guests,3);
  assert.equal((await snapshot()).roommates,2);
@@ -44,5 +44,8 @@ test('guest totals include the owner, enforce minimum one, and preserve legacy s
  await call('/settings','PUT',{guests:1},token);
  assert.equal((await snapshot()).guests,1);
  assert.equal((await snapshot()).roommates,0);
+ assert.equal((await call('/settings','PUT',{guests:4},token)).status,200);
+ assert.equal((await snapshot()).guests,4);
+ assert.equal((await call('/settings','PUT',{roommates:4},token)).status,400);
  sqlite.close();
 });
