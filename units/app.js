@@ -44,8 +44,8 @@ function render() {
   $('#neighborhood').value = [...$('#neighborhood').options].some(o=>o.value===neighborhood) ? neighborhood : '';
   const units = filtered(), average = units.length ? units.reduce((s,u)=>s+u.price,0)/units.length : 0;
   $('#total').textContent = units.length; $('#average').textContent = average ? money(average) : '—'; $('#share').textContent = average ? money(average/state.guests) : '—';
-  $('#guest-count').textContent = state.guests; $('#split-caption').textContent = `${state.guests} ${state.guests === 1 ? 'guest' : 'guests'}`;
-  $('#minus').disabled = !state.connected || state.guests <= 1; $('#plus').disabled = !state.connected || state.guests >= 21;
+  $('#guests-select').value = String(state.guests); $('#split-caption').textContent = `${state.guests} ${state.guests === 1 ? 'guest' : 'guests'}`;
+  $('#guests-select').disabled = !state.connected;
   $('#result-count').textContent = `${units.length} ${units.length === 1 ? 'unit' : 'units'}${state.city ? ' in '+state.city : ' across all cities'}`;
   $('#results').className = state.view === 'list' ? 'list' : '';
   $('#results').hidden = state.view === 'map'; $('#map').hidden = state.view !== 'map'; $('#map-note').hidden = state.view !== 'map';
@@ -87,7 +87,13 @@ function openEditor(id) {
 document.addEventListener('click', e=>{ const city=e.target.closest('[data-city]'), edit=e.target.closest('[data-edit]'), view=e.target.closest('[data-view]'); if(city){state.city=city.dataset.city;$('#neighborhood').value='';render();} if(edit)openEditor(edit.dataset.edit); if(view){state.view=view.dataset.view;render();} if(e.target.closest('.close')) e.target.closest('dialog').close(); });
 for(const id of ['neighborhood','beds','max-price','status','search','sort']) $('#'+id).addEventListener('input',render);
 $('#add').onclick=()=>openEditor(); $('#settings-button').onclick=settings;
-for(const [id,delta] of [['minus',-1],['plus',1]]) $('#'+id).onclick=async()=>{const next=state.guests+delta;$('#minus').disabled=$('#plus').disabled=true;try{await request('/settings',{method:'PUT',body:JSON.stringify({guests:next})});state.guests=next;notice('');}catch(e){notice(e.message);}render();};
+$('#guests-select').onchange=async()=>{
+  const select=$('#guests-select'), next=Number(select.value);
+  select.disabled=true;
+  try { await request('/settings',{method:'PUT',body:JSON.stringify({guests:next})}); state.guests=next; notice(''); }
+  catch(error) { notice(error.message); }
+  render();
+};
 $('#settings-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const proposed=new URL($('#api-url').value);if(proposed.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(proposed.hostname))throw new Error('Use HTTPS for your server.');api=proposed.origin;const data=await request('/login',{method:'POST',body:JSON.stringify({password:$('#password').value})});token=data.token;sessionStorage.setItem('units-token',token);localStorage.setItem('units-api',api);$('#password').value='';$('#settings').close();await load();}catch(error){$('#settings-message').textContent=error.message;}finally{button.disabled=false;}};
 $('#logout').onclick=async()=>{try{await request('/logout',{method:'POST'});}catch{}token='';sessionStorage.removeItem('units-token');state.units=[];state.guests=1;state.connected=false;$('#settings').close();await load();};
 $('#unit-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const unit=Object.fromEntries(new FormData(e.target));for(const key of ['price','beds','baths','sqft','lat','lng'])unit[key]=unit[key]===''?null:Number(unit[key]);await request(editing?'/units/'+editing:'/units',{method:editing?'PUT':'POST',body:JSON.stringify(unit)});$('#editor').close();await load();}catch(error){$('#form-error').textContent=error.message;}finally{button.disabled=false;}};
