@@ -53,7 +53,7 @@ Visit `http://127.0.0.1:3000/units/`. Local D1 data is separate from production.
 
 ## Import and maps
 
-Auto-fill reads public JSON-LD and title metadata from supported rental domains. It never bypasses bot protection or login screens. Imported fields always remain editable and require review. Unsupported websites can still be saved as links with manual fields. Square footage is imported only when the metadata identifies square-foot units. Import requests are capped in size and time; redirects must remain on supported HTTPS domains.
+Auto-fill reads public JSON-LD and title metadata from supported rental domains, including furnishedfinder.com. Furnished Finder also has a scoped fallback for its visible monthly rent, bedroom/bathroom counts, square footage, and city labels. It never bypasses bot protection or login screens. Imported fields always remain editable and require review. Unsupported websites can still be saved as links with manual fields. Square footage is imported only when the metadata identifies square-foot units. Import requests are capped in size and time; redirects must remain on supported HTTPS domains.
 
 Address lookup uses OpenStreetMap's Nominatim service on an explicit button click, with throttling. It sends the entered street address and city to that service. If no result is available, enter latitude and longitude manually. Only units with coordinates appear on the map; the interface reports missing map locations. Map tiles use OpenStreetMap and the pinned Leaflet 1.9.4 library is loaded from unpkg.
 

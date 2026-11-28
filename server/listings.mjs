@@ -21,15 +21,15 @@ export function validateUnit(input) {
   if (out.available && (!/^\d{4}-\d{2}-\d{2}$/.test(out.available) || Number.isNaN(Date.parse(out.available)) || new Date(out.available).toISOString().slice(0,10)!==out.available)) throw new Error('Enter a valid availability date.');
   return out;
 }
-const hosts = ['zillow.com','apartments.com','realtor.com','redfin.com','trulia.com','hotpads.com','streeteasy.com','rent.com','rentals.com','zumper.com','padmapper.com','craigslist.org','compass.com'];
+const hosts = ['zillow.com','apartments.com','realtor.com','redfin.com','trulia.com','hotpads.com','streeteasy.com','rent.com','rentals.com','zumper.com','padmapper.com','craigslist.org','compass.com','furnishedfinder.com'];
 export function listingURL(raw) {
   const url = new URL(raw);
-  if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443') || !hosts.some(host => url.hostname === host || url.hostname.endsWith('.'+host))) throw new Error('Auto-fill supports Zillow, Apartments.com, Realtor, Redfin, Trulia, HotPads, StreetEasy, Rent, Rentals, Zumper, PadMapper, Craigslist, and Compass. Other links can be saved manually.');
+  if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443') || !hosts.some(host => url.hostname === host || url.hostname.endsWith('.'+host))) throw new Error('Auto-fill supports Zillow, Apartments.com, Realtor, Redfin, Trulia, HotPads, StreetEasy, Rent, Rentals, Zumper, PadMapper, Craigslist, Compass, and Furnished Finder. Other links can be saved manually.');
   return url;
 }
 const decode = s => String(s || '').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Math.min(Number(n),0x10ffff)));
 const number = value => { const raw = typeof value === 'object' && value !== null ? value.value : value; if(raw==null||raw==='')return null; const n=Number(String(raw).replace(/[$,]/g,'')); return Number.isFinite(n)?n:null; };
-export function extractListing(html) {
+export function extractListing(html, sourceURL = '') {
   const nodes=[];
   function walk(x,depth=0) {if(!x||typeof x!=='object'||depth>12||nodes.length>2000)return;if(Array.isArray(x)){for(const item of x)walk(item,depth+1);return;}nodes.push(x);for(const value of Object.values(x))walk(value,depth+1);}
   for (const match of html.matchAll(/<script\b[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {try{walk(JSON.parse(match[1]));}catch{}}
@@ -43,7 +43,27 @@ export function extractListing(html) {
   const locality=typeof address==='object'?address.addressLocality:'';
   const city = cities.find(c=>c===locality) || (['Encinitas','La Jolla','Pacific Beach'].includes(locality)?'San Diego':null) || (['Manhattan','Brooklyn','Queens','Bronx','Staten Island'].includes(locality)?'New York':null);
   const fields={title:String(title).slice(0,200),address:addressText,city,neighborhood:locality&&locality!==city?locality:null,price:number(offer.price??offer.priceSpecification?.price),beds:number(property.numberOfBedrooms),baths:number(property.numberOfBathroomsTotal),sqft: /^(FTK|SQF|ft2|sqft)$/i.test(property.floorSize?.unitCode||property.floorSize?.unitText||'')?number(property.floorSize):null,lat:number(property.geo?.latitude),lng:number(property.geo?.longitude)};
-  return Object.fromEntries(Object.entries(fields).filter(([,v])=>v!==null&&v!==''));
+  const result = Object.fromEntries(Object.entries(fields).filter(([,v])=>v!==null&&v!==''));
+  // Furnished Finder also renders labeled property facts outside JSON-LD.
+  // Scope to the main listing, excluding navigation and related rentals.
+  if (sourceURL && /(^|\.)furnishedfinder\.com$/.test(new URL(sourceURL).hostname)) {
+    const clean = html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
+    const heading = /<h1\b[^>]*>([\s\S]*?)<\/h1>/i.exec(clean);
+    if (heading) {
+      const plain = value => decode(value.replace(/<[^>]*>/g, ' ')).replace(/&nbsp;|\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+      const text = plain(clean.slice(heading.index + heading[0].length)).split(/Property availability|Similar rentals|House rules/i)[0];
+      const facts = {
+        title: plain(heading[1]).slice(0, 200),
+        price: number(text.match(/\$\s*([\d,]+(?:\.\d+)?)\s*\/\s*month\b/i)?.[1]),
+        beds: number(text.match(/\b(\d+)\s+Bedrooms?\b/i)?.[1]),
+        baths: number(text.match(/\b(\d+(?:\.\d+)?)\s+Bathrooms?\b/i)?.[1]),
+        sqft: number(text.match(/\b([\d,]+)\s+Sq\.\s*Ft\.?/i)?.[1]),
+        city: text.match(/\bin\s+(San Diego|San Francisco|New York),\s*(?:CA|NY)\b/i)?.[1]
+      };
+      for (const [key, value] of Object.entries(facts)) if (result[key] == null && value != null && value !== '') result[key] = value;
+    }
+  }
+  return result;
 }
 export async function fetchListing(raw, fetcher=fetch) {
   let url=listingURL(raw);
@@ -55,7 +75,7 @@ export async function fetchListing(raw, fetcher=fetch) {
     const reader=response.body.getReader();let size=0;const chunks=[];
     try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>2000000)throw new Error('Listing page is too large to import.');chunks.push(value);}}finally{await reader.cancel();}
     const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}
-    const fields=extractListing(new TextDecoder().decode(bytes));
+    const fields=extractListing(new TextDecoder().decode(bytes), url.href);
     return {fields,message:Object.keys(fields).length?'Imported available public metadata. Review every field before saving; missing fields need manual entry.':'No listing metadata was available. Enter the details manually.'};
   }
   throw new Error('The listing redirected too many times.');
