@@ -406,3 +406,5 @@ header { justify-content: flex-end; }
 
 /* Keep navigation visible while preserving its responsive space in the layout. */
 .top-nav { position: sticky; top: 0; z-index: 1000; background: var(--canvas); }
+
+.results-bar { justify-content: flex-end; }

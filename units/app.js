@@ -44,7 +44,6 @@ function render() {
   const units = filtered();
   $('#guests-select').value = String(state.guests);
   $('#guests-select').disabled = !state.connected;
-  $('#result-count').textContent = `${units.length} ${units.length === 1 ? 'unit' : 'units'}${state.city ? ' in '+state.city : ' across all cities'}`;
   $('#results').className = state.view === 'list' ? 'list' : '';
   $('#results').hidden = state.view === 'map'; $('#map').hidden = state.view !== 'map'; $('#map-note').hidden = state.view !== 'map';
   document.querySelectorAll('[data-view]').forEach(b=>{b.classList.toggle('active',b.dataset.view===state.view);b.setAttribute('aria-pressed',String(b.dataset.view===state.view));});
@@ -52,9 +51,7 @@ function render() {
     $('#results').innerHTML = `<div class="empty"><div class="empty-icon">${uiIcon('building')}</div><h2>${state.units.length ? 'No units match these filters' : 'No units saved'}</h2><p>${state.units.length ? 'Try a different city, neighborhood, or budget.' : 'Add a listing link or enter unit details manually.'}</p><button class="primary" id="empty-add">${state.units.length ? 'Clear filters' : uiIcon('plus') + 'Add unit'}</button></div>`;
     $('#empty-add').onclick = () => { if (!state.units.length) return openEditor(); state.city=''; for (const id of ['neighborhood','beds','max-price','status','search']) $('#'+id).value=''; render(); };
   } else {
-    const groups = new Map();
-    for (const u of units) { const key = `${u.city} · ${u.neighborhood}`; if (!groups.has(key)) groups.set(key,[]); groups.get(key).push(u); }
-    $('#results').innerHTML = [...groups].map(([name,items])=>`<h2 class="group-title">${cityIcon(items[0].city)}${escape(name)} <small>${items.length} ${items.length===1?'unit':'units'}</small></h2><div class="cards">${items.map(card).join('')}</div>`).join('');
+    $('#results').innerHTML = `<div class="cards">${units.map(card).join('')}</div>`;
   }
   if (state.view === 'map') renderMap(units);
 }
