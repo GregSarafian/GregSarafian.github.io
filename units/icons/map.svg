@@ -1,17 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="title"><title id="title">Map view — folded map with location pin</title><defs>
-    <linearGradient id="orange" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffb75b"/><stop offset=".5" stop-color="#ff9235"/><stop offset="1" stop-color="#f66b1e"/></linearGradient>
-    <linearGradient id="cream" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#fff2c9"/><stop offset="1" stop-color="#ffd18b"/></linearGradient>
-    <linearGradient id="blue" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#52d6ff"/><stop offset=".5" stop-color="#32adf4"/><stop offset="1" stop-color="#3b77e8"/></linearGradient>
-    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d9e3f1"/><stop offset=".5" stop-color="#b1c2da"/><stop offset="1" stop-color="#829cbe"/></linearGradient>
-    <linearGradient id="green" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#9cdcc5"/><stop offset="1" stop-color="#4aa99b"/></linearGradient>
-    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".65"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-  </defs>
-  <g>
-    <path d="m7 23 16-5 18 6 16-5v33l-16 5-18-6-16 5z" fill="url(#metal)" stroke-linejoin="round"/>
-    <path d="m23 18 18 6v33l-18-6z" fill="#eef2f8"/>
-    <path d="m9 39 12-4 21 7 13-4" stroke="#fff" stroke-opacity=".8" stroke-width="3" fill="none"/>
-    <path d="m16 23 4 27m28-26-4 29" stroke="#fff" stroke-opacity=".6" stroke-width="2"/>
-    <path d="M44 19c0 9-12 18-12 18S20 28 20 19a12 12 0 0 1 24 0" fill="url(#orange)"/>
-    <circle cx="32" cy="19" r="4.8" fill="url(#cream)"/>
-    <path d="M23 17a9 9 0 0 1 9-7" stroke="#ffe4b5" stroke-opacity=".7" stroke-width="2" fill="none" stroke-linecap="round"/>
-  </g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3.5 5.5 5.7-2 5.6 2 5.7-2v15l-5.7 2-5.6-2-5.7 2zM9.2 3.5v15M14.8 5.5v15"/></svg>

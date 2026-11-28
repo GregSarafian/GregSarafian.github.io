@@ -1,3 +1,4 @@
+const uiIcon = name => `<svg class="ui-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="/units/icons/ui.svg?v=1#${name}"></use></svg>`;
 const $ = s => document.querySelector(s);
 const cities = ['San Diego', 'New York', 'San Francisco'];
 const cityIcons = { 'San Diego': 'san-diego', 'New York': 'new-york', 'San Francisco': 'san-francisco' };
@@ -50,7 +51,7 @@ function render() {
   $('#results').hidden = state.view === 'map'; $('#map').hidden = state.view !== 'map'; $('#map-note').hidden = state.view !== 'map';
   document.querySelectorAll('[data-view]').forEach(b=>{b.classList.toggle('active',b.dataset.view===state.view);b.setAttribute('aria-pressed',String(b.dataset.view===state.view));});
   if (!units.length) {
-    $('#results').innerHTML = `<div class="empty"><div class="empty-icon">▧</div><h2>${state.units.length ? 'No units match these filters' : 'No units saved'}</h2><p>${state.units.length ? 'Try a different city, neighborhood, or budget.' : 'Add a listing link or enter unit details manually.'}</p><button class="primary" id="empty-add">${state.units.length ? 'Clear filters' : '+ Add unit'}</button></div>`;
+    $('#results').innerHTML = `<div class="empty"><div class="empty-icon">${uiIcon('building')}</div><h2>${state.units.length ? 'No units match these filters' : 'No units saved'}</h2><p>${state.units.length ? 'Try a different city, neighborhood, or budget.' : 'Add a listing link or enter unit details manually.'}</p><button class="primary" id="empty-add">${state.units.length ? 'Clear filters' : uiIcon('plus') + 'Add unit'}</button></div>`;
     $('#empty-add').onclick = () => { if (!state.units.length) return openEditor(); state.city=''; for (const id of ['neighborhood','beds','max-price','status','search']) $('#'+id).value=''; render(); };
   } else {
     const groups = new Map();
@@ -61,11 +62,11 @@ function render() {
 }
 function card(u) {
   const link = safeLink(u.url);
-  return `<article class="card"><div class="card-top"><span class="badge">${escape(u.status)}</span><button class="edit" data-edit="${u.id}" aria-label="Edit ${escape(u.title)}">···</button></div><div><h3>${escape(u.title)}</h3><p class="address">${escape(u.address || u.neighborhood)}</p></div><div class="price-row"><div><small>Monthly rent</small><strong>${money(u.price)}</strong></div><div><small>Your share</small><strong class="purple">${money(u.price/(state.roommates+1))}</strong></div></div><div class="unit-details"><span>${u.beds === 0 ? 'Studio' : `${u.beds} beds`}</span>${u.baths!==null?`<span>${u.baths} baths</span>`:''}${u.sqft?`<span>${u.sqft.toLocaleString()} ft²</span>`:''}</div><div class="card-bottom">${link?`<a href="${escape(link)}" target="_blank" rel="noopener noreferrer">View listing</a>`:'<span>Added manually</span>'}<span>${u.available?escape(u.available):'Availability TBD'}</span></div></article>`;
+  return `<article class="card"><div class="card-top"><span class="badge">${escape(u.status)}</span><button class="edit" data-edit="${u.id}" aria-label="Edit ${escape(u.title)}">${uiIcon('more')}</button></div><div><h3>${escape(u.title)}</h3><p class="address">${escape(u.address || u.neighborhood)}</p></div><div class="price-row"><div><small>Monthly rent</small><strong>${money(u.price)}</strong></div><div><small>Your share</small><strong class="purple">${money(u.price/(state.roommates+1))}</strong></div></div><div class="unit-details"><span>${u.beds === 0 ? 'Studio' : `${u.beds} beds`}</span>${u.baths!==null?`<span>${u.baths} baths</span>`:''}${u.sqft?`<span>${u.sqft.toLocaleString()} ft²</span>`:''}</div><div class="card-bottom">${link?`<a href="${escape(link)}" target="_blank" rel="noopener noreferrer">View listing</a>`:'<span>Added manually</span>'}<span>${u.available?escape(u.available):'Availability TBD'}</span></div></article>`;
 }
 function renderMap(units) {
   if (!window.L) { $('#map-note').textContent = 'Map could not load. Check your connection and reload.'; return; }
-  if (!map) { map = L.map('map').setView([37.5,-98.5],4); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map); markers = L.featureGroup().addTo(map); }
+  if (!map) { map = L.map('map', {zoomControl:false}).setView([37.5,-98.5],4); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map); L.control.zoom({zoomInText:uiIcon('plus'),zoomOutText:uiIcon('minus')}).addTo(map); markers = L.featureGroup().addTo(map); }
   markers.clearLayers();
   const located = units.filter(u=>u.lat!==null&&u.lng!==null);
   for (const u of located) {
