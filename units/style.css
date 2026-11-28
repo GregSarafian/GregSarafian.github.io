@@ -349,3 +349,12 @@ header { justify-content: flex-end; }
 .top-nav .nav-actions { position: relative; }
 .nav-actions .menu-wrap { position: static; }
 .nav-actions #menu { top: calc(100% + 10px); right: 0; }
+
+/* Listing attributes follow the reference's outline icon + label layout. */
+.unit-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; margin-top: 24px; padding-top: 20px; color: var(--text); font-size: 14px; line-height: 1.5; }
+.unit-attribute { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.unit-attribute .ui-icon { width: 24px; height: 24px; flex: 0 0 24px; }
+.list .unit-details { grid-column: 2 / -1; grid-row: 2; display: flex; flex-wrap: wrap; gap: 16px 28px; padding-top: 12px; }
+.list .card-bottom { grid-row: 1; }
+@media (max-width: 1200px) { .list .unit-details { padding-top: 16px; } }
+@media (max-width: 420px) { .unit-details { gap: 14px 12px; } .unit-attribute { gap: 8px; } }
