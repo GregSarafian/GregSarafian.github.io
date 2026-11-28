@@ -387,3 +387,19 @@ header { justify-content: flex-end; }
   .nav-actions #add { padding: 9px 10px; font-size: 13px; }
   #guests-select { min-width: 98px; padding-left: 12px; padding-right: 26px; font-size: 13px; }
 }
+
+/* Equal outer tracks center the city selector independently of the actions. */
+.top-nav { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.top-nav .brand { justify-self: start; }
+.top-nav .city-nav { justify-self: center; }
+.top-nav .nav-actions { justify-self: end; margin-left: 0; }
+.city-nav .nav.active { padding-left: 24px; padding-right: 24px; }
+@media (max-width: 1320px) {
+  .top-nav { grid-template-columns: minmax(0, 1fr) auto; gap: 16px; }
+  .top-nav .nav-actions { grid-column: 2; grid-row: 1; }
+  .top-nav .city-nav { grid-column: 1 / -1; grid-row: 2; width: max-content; max-width: 100%; overflow-x: auto; }
+}
+@media (max-width: 800px) {
+  .city-nav .nav.active { padding-left: 20px; padding-right: 20px; }
+}
+@media (max-width: 600px) { .top-nav { gap: 12px; } }
