@@ -408,3 +408,13 @@ header { justify-content: flex-end; }
 .top-nav { position: sticky; top: 0; z-index: 1000; background: var(--canvas); }
 
 .results-bar { justify-content: flex-end; }
+
+/* Keep search, sorting, and filters together in one responsive toolbar. */
+.toolbar { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 12px; }
+.toolbar .results-bar { margin: 0 0 0 auto; align-items: center; }
+.toolbar .results-bar > div { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; }
+.toolbar .results-bar input { height: 36px; padding-top: 0; padding-bottom: 0; }
+.toolbar .views { flex-shrink: 0; }
+@media (max-width: 600px) {
+  .toolbar .results-bar { margin-left: 0; max-width: 100%; }
+}
