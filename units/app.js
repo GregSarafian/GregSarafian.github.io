@@ -50,7 +50,7 @@ function render() {
   $('#results').hidden = state.view === 'map'; $('#map').hidden = state.view !== 'map'; $('#map-note').hidden = state.view !== 'map';
   document.querySelectorAll('[data-view]').forEach(b=>{b.classList.toggle('active',b.dataset.view===state.view);b.setAttribute('aria-pressed',String(b.dataset.view===state.view));});
   if (!units.length) {
-    $('#results').innerHTML = `<div class="empty"><div class="empty-icon">▧</div><h2>${state.units.length ? 'No units match these filters' : 'Make room for what’s next.'}</h2><p>${state.units.length ? 'Try a different city, neighborhood, or budget.' : 'Save the places that catch your eye. Compare the details, split the rent, and find your next home.'}</p><button class="primary" id="empty-add">${state.units.length ? 'Clear filters' : '+ Add your first unit'}</button></div>`;
+    $('#results').innerHTML = `<div class="empty"><div class="empty-icon">▧</div><h2>${state.units.length ? 'No units match these filters' : 'No units saved'}</h2><p>${state.units.length ? 'Try a different city, neighborhood, or budget.' : 'Add a listing link or enter unit details manually.'}</p><button class="primary" id="empty-add">${state.units.length ? 'Clear filters' : '+ Add unit'}</button></div>`;
     $('#empty-add').onclick = () => { if (!state.units.length) return openEditor(); state.city=''; for (const id of ['neighborhood','beds','max-price','status','search']) $('#'+id).value=''; render(); };
   } else {
     const groups = new Map();

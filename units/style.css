@@ -302,3 +302,6 @@ dialog label { color: var(--secondary); }
 .view-art { display: block; width: 26px; height: 26px; opacity: .65; transition: opacity 140ms; }
 .views button.active .view-art, .views button:hover .view-art, .views button:focus-visible .view-art { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .view-art { transition: none; } }
+
+/* Header retains only connection status and settings. */
+header { justify-content: flex-end; }
