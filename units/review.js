@@ -2,9 +2,11 @@ const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&
 const money=value=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(value);
 export function setupReview(request,onSaved) {
  const dialog=document.querySelector('#review-dialog'),body=document.querySelector('#review-body'),status=document.querySelector('#review-status'),button=document.querySelector('#review-button');
+ const badge=button.querySelector('.review-badge');
+ function updateCount(count){badge.textContent=String(count);badge.hidden=count===0;button.setAttribute('aria-label',`Review, ${count} ${count===1?'listing':'listings'} to review`);}
  async function refresh(open=false){
   const data=await request('/review');
-  button.textContent=`Review${data.candidates.length?' · '+data.candidates.length:''}`;
+  updateCount(data.candidates.length);
   if(!open)return;
   status.textContent=data.lastRun?`Last search: ${new Date(data.lastRun.at).toLocaleString()} · ${data.lastRun.summary}`:'Daily search results will appear here.';
   body.innerHTML=data.candidates.length?data.candidates.map(c=>{
@@ -19,5 +21,5 @@ export function setupReview(request,onSaved) {
   const controls=[...body.querySelectorAll('button')];controls.forEach(b=>b.disabled=true);
   try{await request(`/review/${target.dataset.reviewId}/${target.dataset.reviewAction}`,{method:'POST'});if(target.dataset.reviewAction==='accept')await onSaved();await refresh(true);}catch(error){status.textContent=error.message;}finally{controls.forEach(b=>b.disabled=false);}
  });
- return ()=>refresh().catch(()=>{button.textContent='Review';});
+ return ()=>refresh().catch(()=>{badge.hidden=true;button.setAttribute('aria-label','Review');});
 }

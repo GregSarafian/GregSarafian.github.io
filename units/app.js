@@ -1,4 +1,4 @@
-import {setupReview} from './review.js?v=2';
+import {setupReview} from './review.js?v=3';
 import { isAvailableNow } from './listing-status.js';
 import { syncListingHighlights, resetListingHighlights } from './listing-highlights.js?v=2';
 import { standardizedAttributes } from './attributes.js?v=3';
