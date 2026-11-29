@@ -496,3 +496,11 @@ header { justify-content: flex-end; }
 .guest-control #guests-select { min-width: 82px; width: 82px; padding-left: 40px; padding-right: 24px; }
 .rent-share { display: flex; align-items: center; justify-content: flex-end; gap: 5px; }
 .rent-share .ui-icon { width: 16px; height: 16px; flex-shrink: 0; }
+
+.card-bottom { align-items: center; gap: 12px; }
+.card-bottom > span { margin-left: auto; }
+.card-bottom .edit { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; }
+@media (min-width: 1001px) {
+  .list .card { grid-template-columns: 150px minmax(0, 1fr); }
+  .list .listing-heading, .list .unit-details, .list .card-bottom { grid-column: 2; }
+}
