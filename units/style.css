@@ -673,3 +673,11 @@ header { justify-content: flex-end; }
 .toolbar .search-pill > .ui-icon, .toolbar .guest-control > .ui-icon { color: #858585; }
 .toolbar .guest-control #guests-select { width: 92px; min-width: 92px; padding-left: 40px; padding-right: 36px; font-size: 14px; font-weight: 500; }
 .toolbar #budget-button:hover, .toolbar .filters select:not(:disabled):hover, .toolbar .sort-label:hover { background-color: var(--hover); }
+
+.map-pin-marker { border: 0; background: none; }
+.map-pin-label { position: absolute; bottom: 10px; left: 0; transform: translateX(-50%); padding: 6px 10px; border: 2px solid var(--surface); border-radius: 99px; background: var(--accent); color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; box-shadow: 0 2px 6px #0003; }
+.map-pin-point { position: absolute; left: -6px; bottom: 1px; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 11px solid var(--accent); }
+.map-listings { max-height: 300px; overflow-y: auto; }
+.map-listings > div + div { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
+.apple-map-pin { display: flex; flex-direction: column; gap: 3px; }
+.apple-map-pin::after { content: ''; align-self: center; border: 6px solid transparent; border-top-color: var(--accent); margin-bottom: -12px; }

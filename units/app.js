@@ -1,3 +1,4 @@
+import { resolveMapLocations, groupMapLocations } from './map-locations.js';
 import { budgetBounds, withinBudget, budgetHistogram } from './budget.js';
 const uiIcon = name => `<svg class="ui-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="/units/icons/ui.svg?v=4#${name}"></use></svg>`;
 const $ = s => document.querySelector(s);
@@ -9,6 +10,7 @@ const state = { units: [], guests: 1, city: '', view: 'cards', connected: false,
 let api = localStorage.getItem('units-api') || window.UNITS_API;
 let token = sessionStorage.getItem('units-token') || '';
 let editing = null, viewing = null, map, markers;
+let mapRenderVersion=0;
 const photoLookups = new Map();
 const money = n => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n);
 const escape = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -105,6 +107,7 @@ function previewLocation(u) {
     const lookup=geocodeQueue.then(()=>request('/geocode',{method:'POST',body:JSON.stringify({address,city:u.city})}));
     geocodeQueue=lookup.catch(()=>{}).then(()=>new Promise(resolve=>setTimeout(resolve,2200)));
     miniLocations.set(key,lookup);
+    lookup.catch(()=>miniLocations.delete(key));
   }
   return miniLocations.get(key);
 }
@@ -138,18 +141,28 @@ function card(u) {
   const link = safeLink(u.url);
   return `<article class="card" data-open="${escape(u.id)}" tabindex="0" aria-label="View ${escape(u.title)}">${photo(u,true)}<div class="listing-heading"><div class="listing-title"><h3>${escape(u.title)}</h3><p class="address">${escape(u.address || u.neighborhood)}</p></div><div class="listing-rent"><strong aria-label="${escape(money(u.price))} per month">${money(u.price)}<span class="rent-period"> / mo</span></strong><span class="rent-share">${uiIcon('people')}<span>${money(u.price/state.guests)} each</span></span></div></div><div class="unit-details" aria-label="Unit attributes"><span class="unit-attribute">${uiIcon('bed')}<span>${u.beds === 0 ? 'Studio' : `${u.beds} ${u.beds === 1 ? 'bedroom' : 'bedrooms'}`}</span></span>${u.baths!=null?`<span class="unit-attribute">${uiIcon('bath')}<span>${u.baths} ${u.baths === 1 ? 'bathroom' : 'bathrooms'}</span></span>`:''}${u.sqft?`<span class="unit-attribute">${uiIcon('area')}<span>${u.sqft.toLocaleString()} sq ft</span></span>`:''}</div><div class="card-bottom">${link?`<a href="${escape(link)}" target="_blank" rel="noopener noreferrer">View listing</a>`:'<span>Added manually</span>'}<span>${u.available?escape(u.available):'Availability TBD'}</span><button class="edit" data-edit="${u.id}" aria-label="Edit ${escape(u.title)}">${uiIcon('more')}</button></div></article>`;
 }
-function renderMap(units) {
+async function renderMap(units) {
+  const version=++mapRenderVersion;
   if (!window.L) { $('#map-note').textContent = 'Map could not load. Check your connection and reload.'; return; }
   if (!map) { map = L.map('map', {zoomControl:false}).setView([37.5,-98.5],4); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map); L.control.zoom({zoomInText:uiIcon('plus'),zoomOutText:uiIcon('minus')}).addTo(map); markers = L.featureGroup().addTo(map); }
   markers.clearLayers();
-  const located = units.filter(u=>u.lat!==null&&u.lng!==null);
-  for (const u of located) {
-    const popup = document.createElement('div'), title = document.createElement('strong'), detail = document.createElement('p'), edit = document.createElement('button');
-    title.textContent=u.title; detail.textContent=`${money(u.price)} / month · ${money(u.price/state.guests)} each`; edit.textContent='View unit'; edit.onclick=()=>openDetails(u.id); const preview=document.createElement('div'); preview.innerHTML=photo(u); popup.append(preview,title,detail,edit);
-    L.marker([u.lat,u.lng],{icon:L.divIcon({className:'map-price',html:money(u.price),iconSize:null})}).bindPopup(popup).addTo(markers);
+  requestAnimationFrame(()=>map.invalidateSize());
+  $('#map-note').textContent=units.length?'Locating listings…':'No listings to map.';
+  const located=await resolveMapLocations(units,previewLocation);
+  if(version!==mapRenderVersion||state.view!=='map')return;
+  for(const group of groupMapLocations(located)) {
+    const u=group[0],popup=document.createElement('div');
+    popup.className='map-listings';
+    for(const unit of group){
+      const item=document.createElement('div'),title=document.createElement('strong'),detail=document.createElement('p'),button=document.createElement('button');
+      title.textContent=unit.title;detail.textContent=`${money(unit.price)} / month${unit.approximate?' · Approximate neighborhood location':''}`;button.textContent='View unit';button.onclick=()=>openDetails(unit.id);item.append(title,detail,button);popup.append(item);
+    }
+    const label=group.length>1?`${group.length} units`:money(u.price);
+    L.marker([u.lat,u.lng],{title:group.map(unit=>unit.title).join(', '),icon:L.divIcon({className:'map-pin-marker',html:`<span class="map-pin-label">${label}</span><span class="map-pin-point"></span>`,iconSize:[0,0],iconAnchor:[0,0],popupAnchor:[0,-34]})}).bindPopup(popup).addTo(markers);
   }
-  requestAnimationFrame(()=>{map.invalidateSize(); if(located.length) map.fitBounds(markers.getBounds(),{padding:[50,50],maxZoom:14}); else map.setView(({ 'San Diego':[32.82,-117.2], 'New York':[40.73,-73.98], 'San Francisco':[37.77,-122.43] })[state.city]||[37.5,-98.5],state.city?11:4);});
-  $('#map-note').textContent = `${located.length} of ${units.length} units mapped. ${units.length-located.length ? 'Edit units and use “Find address on map” to add missing locations.' : 'Map labels show total monthly rent.'}`;
+  requestAnimationFrame(()=>{if(version!==mapRenderVersion)return;map.invalidateSize();if(located.length)map.fitBounds(markers.getBounds(),{padding:[50,50],maxZoom:14});else map.setView(({'San Diego':[32.82,-117.2],'New York':[40.73,-73.98],'San Francisco':[37.77,-122.43]})[state.city]||[37.5,-98.5],state.city?11:4);});
+  const approximate=located.filter(u=>u.approximate).length;
+  $('#map-note').textContent=`${located.length} of ${units.length} units mapped.${approximate?' '+approximate+' use approximate neighborhood locations.':''}${located.length<units.length?' Some locations could not be found; add a street address or coordinates in Edit.':''}`;
 }
 function clearDetailMaps() {
   for(let i=miniMaps.length-1;i>=0;i--)if($('#detail-content').contains(miniMaps[i].getContainer())){miniMaps[i].remove();miniMaps.splice(i,1);}
