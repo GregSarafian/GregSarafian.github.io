@@ -2,10 +2,10 @@ import { validateUnit, fetchListing, importListingText, missingListingFields } f
 const hash = async value => [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 const error = (message,status=400) => Object.assign(new Error(message),{status});
 async function body(request) {
-  if(Number(request.headers.get('content-length'))>20000)throw error('Request too large.',413);
+  if(Number(request.headers.get('content-length'))>60000)throw error('Request too large.',413);
   const reader=request.body?.getReader();if(!reader)return {};
   let text='',size=0;const decoder=new TextDecoder();
-  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>20000)throw error('Request too large.',413);text+=decoder.decode(value,{stream:true});}text+=decoder.decode();return JSON.parse(text);}catch(e){if(e.status)throw e;throw error('Invalid JSON request.');}finally{await reader.cancel();}
+  try{while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>60000)throw error('Request too large.',413);text+=decoder.decode(value,{stream:true});}text+=decoder.decode();return JSON.parse(text);}catch(e){if(e.status)throw e;throw error('Invalid JSON request.');}finally{await reader.cancel();}
 }
 async function rateLimit(db,key,limit,seconds) {
   const now=Math.floor(Date.now()/1000),bucket=Math.floor(now/seconds),id=`${key}:${bucket}`;

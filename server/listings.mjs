@@ -12,6 +12,9 @@ export function validateUnit(input) {
   if (!out.title || !out.neighborhood || !cities.includes(out.city) || !statuses.includes(out.status)) throw new Error('Enter a name, neighborhood, supported city, and status.');
   if (out.url) { const url = new URL(out.url); if (!['http:','https:'].includes(url.protocol) || url.username || url.password) throw new Error('Use a public http or https listing link.'); }
   if (out.imageUrl && !photoURL(out.imageUrl)) throw new Error('Use a public HTTPS photo URL.');
+  if(input.images!==undefined && (!Array.isArray(input.images)||input.images.length>20||input.images.some(url=>!photoURL(url))))throw new Error('Use up to 20 public HTTPS photo URLs.');
+  out.images=[...new Set(input.images||[])];
+  if(out.images.length)out.imageUrl=out.images[0];
   for (const [key,min,max,required] of [['price',1,1000000,true],['beds',0,30,true],['baths',0,30,false],['sqft',1,100000,false],['lat',-90,90,false],['lng',-180,180,false]]) {
     const n = input[key];
     if (n == null && !required) {out[key]=null;continue;}
@@ -42,7 +45,7 @@ export function photoURL(value, base) {
 }
 function imageCandidates(value) {
   if (Array.isArray(value)) return value.flatMap(imageCandidates);
-  if (value && typeof value === 'object') return imageCandidates(value.contentUrl || value.url || value['@id']);
+  if (value && typeof value === 'object') return imageCandidates(value.contentUrl || value.url || value.src || value.photoUrl || value['@id']);
   return typeof value === 'string' ? [value] : [];
 }
 export function extractListing(html, sourceURL = '') {
@@ -66,6 +69,9 @@ export function extractListing(html, sourceURL = '') {
   const result = Object.fromEntries(Object.entries(fields).filter(([,v])=>v!==null&&v!==''));
   const details=detailedFields(html,sourceURL);
   for(const [key,value] of Object.entries(details)) if(result[key]==null) result[key]=value;
+  const gallery=[...new Set([...imageCandidates(details.images),...imageCandidates(property.image),...imageCandidates(property.photo)].map(value=>photoURL(value,sourceURL)).filter(Boolean))].slice(0,20);
+  delete result.images;
+  if(gallery.length){result.images=gallery;result.imageUrl=gallery[0];}
   if(locality) Object.assign(result,locationFields(locality));
   if(result.imageUrl) { result.imageUrl=photoURL(result.imageUrl,sourceURL); if(!result.imageUrl)delete result.imageUrl; }
   const limits={price:[1,1000000],beds:[0,30],baths:[0,30],sqft:[1,100000],lat:[-90,90],lng:[-180,180]};
@@ -106,7 +112,8 @@ export async function fetchListing(raw, fetcher=fetch) {
 
 export function missingListingFields(unit, fields) {
   const patch={};
-  if(!unit.imageUrl && fields.imageUrl)patch.imageUrl=fields.imageUrl;
+  if(!unit.images?.length && fields.images?.length){patch.images=fields.images;patch.imageUrl=fields.images[0];}
+  else if(!unit.imageUrl && fields.imageUrl)patch.imageUrl=fields.imageUrl;
   if(!unit.address && fields.address)patch.address=fields.address;
   // Keep manually entered locations. Coordinates without an address may be obfuscated.
   if(!unit.address && fields.address && unit.lat==null && unit.lng==null && fields.lat!=null && fields.lng!=null){patch.lat=fields.lat;patch.lng=fields.lng;}

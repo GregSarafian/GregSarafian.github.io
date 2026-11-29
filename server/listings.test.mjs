@@ -77,3 +77,14 @@ test('application address and nested coordinates belong to the selected property
  const fields=extractListing(html,'https://www.furnishedfinder.com/property/123_1');
  assert.equal(fields.address,'123 Coast St, Encinitas, CA');assert.equal(fields.lat,33.04);assert.equal(fields.lng,-117.29);
 });
+
+test('gallery images take priority over share previews and exclude other properties',()=>{
+ const html='<meta property="og:image" content="https://photos.example.com/share.jpg"><img alt="Furnished Finder property 123_1 photo 1" src="/one.jpg"><img alt="Furnished Finder property 123_1 photo 2" src="/two.jpg"><img alt="Furnished Finder property 123_1 photo 2" src="/two.jpg"><img alt="Furnished Finder property 456_1 photo 1" src="/wrong.jpg">';
+ const fields=extractListing(html,'https://www.furnishedfinder.com/property/123_1');
+ assert.deepEqual(fields.images,['https://www.furnishedfinder.com/one.jpg','https://www.furnishedfinder.com/two.jpg']);assert.equal(fields.imageUrl,fields.images[0]);
+});
+test('multiple photos round-trip validation and reject invalid arrays',()=>{
+ const images=['https://photos.example.com/1.jpg','https://photos.example.com/2.jpg'];
+ assert.deepEqual(validateUnit({...valid,images}).images,images);assert.equal(validateUnit({...valid,images}).imageUrl,images[0]);
+ for(const bad of ['url',[null],['javascript:alert(1)'],Array(21).fill(images[0])])assert.throws(()=>validateUnit({...valid,images:bad}));
+});

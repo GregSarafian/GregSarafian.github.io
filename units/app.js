@@ -41,7 +41,7 @@ async function fillMissingListingFields() {
   const snapshot = state.units;
   for (const unit of snapshot) {
     if (state.units !== snapshot || !state.connected) return;
-    if ((unit.imageUrl && unit.address) || !unit.url) continue;
+    if ((unit.images?.length && unit.address) || !unit.url) continue;
     if (!listingLookups.has(unit.id)) {
       listingLookups.set(unit.id, request('/units/'+unit.id+'/enrich', {method:'POST'}).then(data=>data.fields).catch(()=>({})));
     }
@@ -133,9 +133,19 @@ function observeMiniMaps(units, root=document) {
   root.querySelectorAll('[data-map-unit]').forEach(node=>observer.observe(node));
 }
 function photo(u, withMap=false) {
-  const src = safeLink(u.imageUrl);
-  return `<div class="unit-photo">${src ? `<img src="${escape(src)}" alt="${escape(u.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}<span class="photo-placeholder" ${src ? 'hidden' : ''}>${uiIcon('building')}<span>Photo unavailable</span></span>${withMap?mapPreview(u):''}</div>`;
+  const images=(u.images?.length?u.images:[u.imageUrl]).map(safeLink).filter(Boolean),src=images[0];
+  return `<div class="unit-photo" data-gallery="${escape(u.id)}" data-photo-index="0">${src ? `<img src="${escape(src)}" alt="${escape(u.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}<span class="photo-placeholder" ${src ? 'hidden' : ''}>${uiIcon('building')}<span>Photo unavailable</span></span>${images.length>1?`<button type="button" class="photo-prev photo-arrow" data-photo-step="-1" aria-label="Previous photo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><button type="button" class="photo-next photo-arrow" data-photo-step="1" aria-label="Next photo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button><span class="photo-count" aria-live="polite">1 / ${images.length}</span>`:''}${withMap?mapPreview(u):''}</div>`;
 }
+document.addEventListener('click',event=>{
+  const button=event.target.closest('[data-photo-step]');if(!button)return;
+  const gallery=button.closest('[data-gallery]'),unit=state.units.find(u=>u.id===gallery.dataset.gallery);
+  const images=(unit?.images||[]).map(safeLink).filter(Boolean);if(images.length<2)return;
+  const index=(Number(gallery.dataset.photoIndex)+Number(button.dataset.photoStep)+images.length)%images.length;
+  gallery.dataset.photoIndex=index;
+  const img=gallery.querySelector(':scope > img');img.hidden=false;img.src=images[index];img.alt=`${unit.title} — photo ${index+1}`;
+  gallery.querySelector('.photo-placeholder').hidden=true;
+  gallery.querySelector('.photo-count').textContent=`${index+1} / ${images.length}`;
+});
 document.addEventListener('error', event => {
   if (event.target.matches?.('.unit-photo > img')) { event.target.hidden = true; event.target.nextElementSibling.hidden = false; }
 }, true);
@@ -201,7 +211,8 @@ document.addEventListener('click',event=>{const button=event.target.closest('[da
 function openEditor(id) {
   if (!state.connected) { settings(); return; }
   editing = id || null; const form = $('#unit-form'); form.reset();
-  if(id) { const unit=state.units.find(u=>u.id===id); for(const [key,value] of Object.entries(unit)) if(form.elements.namedItem(key)) form.elements.namedItem(key).value=value??''; }
+  if(id) { const unit=state.units.find(u=>u.id===id); for(const [key,value] of Object.entries(unit)) if(form.elements.namedItem(key)) form.elements.namedItem(key).value=key==='images'?(value||[]).join('\n'):value??''; }
+  if(id){const unit=state.units.find(u=>u.id===id);form.elements.images.value=(unit.images?.length?unit.images:[unit.imageUrl]).filter(Boolean).join('\n');}
   else if(state.city) form.elements.city.value=state.city;
   syncCountOptions();
   $('#editor-title').textContent=id?'Edit unit':'Add a unit'; $('#delete').hidden=!id; $('#form-error').textContent=''; $('#import-message').textContent='Paste a listing to import details, or enter everything below.'; $('#editor').showModal();
@@ -252,9 +263,9 @@ $('#guests-select').onchange=async()=>{
 };
 $('#settings-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const proposed=new URL($('#api-url').value);if(proposed.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(proposed.hostname))throw new Error('Use HTTPS for your server.');api=proposed.origin;const data=await request('/login',{method:'POST',body:JSON.stringify({password:$('#password').value})});token=data.token;sessionStorage.setItem('units-token',token);localStorage.setItem('units-api',api);$('#password').value='';$('#settings').close();await load();}catch(error){$('#settings-message').textContent=error.message;}finally{button.disabled=false;}};
 $('#logout').onclick=async()=>{try{await request('/logout',{method:'POST'});}catch{}token='';sessionStorage.removeItem('units-token');state.units=[];state.guests=1;state.connected=false;$('#settings').close();await load();};
-$('#unit-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const unit=Object.fromEntries(new FormData(e.target));if(unit.beds==='')throw new Error('Select the number of bedrooms.');for(const key of ['price','beds','baths','sqft','lat','lng'])unit[key]=unit[key]===''?null:Number(unit[key]);await request(editing?'/units/'+editing:'/units',{method:editing?'PUT':'POST',body:JSON.stringify(unit)});$('#editor').close();await load();}catch(error){$('#form-error').textContent=error.message;}finally{button.disabled=false;}};
+$('#unit-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const unit=Object.fromEntries(new FormData(e.target));unit.images=unit.images.split(/\n/).map(s=>s.trim()).filter(Boolean);unit.imageUrl=unit.images[0]||'';if(unit.beds==='')throw new Error('Select the number of bedrooms.');for(const key of ['price','beds','baths','sqft','lat','lng'])unit[key]=unit[key]===''?null:Number(unit[key]);await request(editing?'/units/'+editing:'/units',{method:editing?'PUT':'POST',body:JSON.stringify(unit)});$('#editor').close();await load();}catch(error){$('#form-error').textContent=error.message;}finally{button.disabled=false;}};
 $('#delete').onclick=async()=>{if(!confirm('Delete this unit? This cannot be undone.'))return;try{await request('/units/'+editing,{method:'DELETE'});$('#editor').close();await load();}catch(e){$('#form-error').textContent=e.message;}};
-$('#import').onclick=async()=>{const b=$('#import');b.disabled=true;$('#import-message').textContent='Reading listing details…';try{const data=await request('/import',{method:'POST',body:JSON.stringify({url:$('#unit-form').elements.url.value,text:$('#import-text').value.trim()})});for(const [k,v]of Object.entries(data.fields))if(v!==null&&v!==''&&$('#unit-form').elements.namedItem(k))$('#unit-form').elements.namedItem(k).value=v;syncCountOptions();$('#import-message').textContent=data.message;}catch(e){$('#import-message').textContent=e.message+' You can paste the listing text below and retry Auto-fill, or enter details manually.';}finally{b.disabled=false;}};
+$('#import').onclick=async()=>{const b=$('#import');b.disabled=true;$('#import-message').textContent='Reading listing details…';try{const data=await request('/import',{method:'POST',body:JSON.stringify({url:$('#unit-form').elements.url.value,text:$('#import-text').value.trim()})});for(const [k,v]of Object.entries(data.fields))if(v!==null&&v!==''&&$('#unit-form').elements.namedItem(k))$('#unit-form').elements.namedItem(k).value=k==='images'?v.join('\n'):v;if(!data.fields.images?.length&&data.fields.imageUrl)$('#unit-form').elements.images.value=data.fields.imageUrl;syncCountOptions();$('#import-message').textContent=data.message;}catch(e){$('#import-message').textContent=e.message+' You can paste the listing text below and retry Auto-fill, or enter details manually.';}finally{b.disabled=false;}};
 $('#geocode').onclick=async()=>{const b=$('#geocode');b.disabled=true;try{const f=$('#unit-form');if(!f.elements.address.value.trim())throw new Error('Enter a street address first.');const data=await appleGeocode(request,f.elements.address.value,f.elements.city.value);f.elements.lat.value=data.lat;f.elements.lng.value=data.lng;$('#form-error').textContent='Map location found. Verify the address and coordinates before saving.';}catch(e){$('#form-error').textContent=e.message;}finally{b.disabled=false;}};
 new ResizeObserver(updateCityIndicator).observe($('.city-nav'));
 window.addEventListener('resize',updateCityIndicator);

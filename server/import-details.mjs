@@ -55,7 +55,7 @@ export function detailedFields(html, sourceURL='') {
   if(sourceId && /furnishedfinder\.com\//.test(sourceURL)) {
     for(const image of html.matchAll(/<img\b[^>]*>/gi)) {
       const attrs={};for(const match of image[0].matchAll(/([\w:-]+)\s*=\s*(["'])(.*?)\2/g))attrs[match[1].toLowerCase()]=match[3].replace(/&amp;/g,'&');
-      if(attrs.alt?.includes('property '+sourceId+' photo ') && (attrs.src||attrs['data-src'])) {fields.imageUrl=attrs.src||attrs['data-src'];break;}
+      if(attrs.alt?.includes('property '+sourceId+' photo ') && (attrs.src||attrs['data-src'])) {(fields.images ||= []).push(attrs['data-src']||attrs.src);}
     }
   }
 
@@ -72,6 +72,7 @@ export function detailedFields(html, sourceURL='') {
     const address=item.address||item;
     const data={title:item.name||item.title,address:typeof address==='string'?address:[address.streetAddress,address.city||address.addressLocality,address.state||address.addressRegion,address.zipcode||address.postalCode].filter(Boolean).join(', '),beds:numeric(item.bedrooms??item.bedroomCount??item.numberOfBedrooms),baths:numeric(item.bathrooms??item.bathroomCount??item.numberOfBathroomsTotal),sqft:numeric(item.livingArea??item.squareFeet??item.sqft),price:numeric(item.monthlyRent??item.rent),lat:numeric(item.latitude),lng:numeric(item.longitude),available:dateOnly(item.availableDate),imageUrl:item.imgSrc||item.photoUrl};
     delete data.address;delete data.lat;delete data.lng;
+    if(Array.isArray(item.photos||item.images))fields.images=item.photos||item.images;
     Object.assign(data,propertyLocation(item),locationFields(address.city||address.addressLocality));
     for(const [key,value]of Object.entries(data))if(value!=null&&value!=='')fields[key]=value;
   }

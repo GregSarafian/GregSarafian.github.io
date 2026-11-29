@@ -702,3 +702,10 @@ header { justify-content: flex-end; }
 #budget-dialog .dialog-actions { margin-top: 16px; padding-top: 14px; gap: 8px; }
 #budget-dialog .dialog-actions button { font-size: 13px; padding: 8px 12px; min-height: 36px; }
 #budget-dialog #budget-error:empty { display: none; }
+
+.photo-arrow { position: absolute; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 1px solid #ffffff80; background: #ffffffed; color: #222; font-size: 27px; line-height: 1; box-shadow: 0 2px 8px #0002; z-index: 2; }
+.photo-prev { left: 10px; }
+.photo-next { right: 10px; }
+.photo-count { position: absolute; right: 12px; bottom: 12px; background: #0009; color: #fff; border-radius: 999px; padding: 5px 9px; font-size: 12px; font-variant-numeric: tabular-nums; pointer-events: none; }
+
+.photo-arrow { display: inline-flex; align-items: center; justify-content: center; }
