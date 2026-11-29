@@ -1,0 +1,60 @@
+import {WorkflowEntrypoint} from 'cloudflare:workers';
+import worker from './worker.mjs';
+import {SEARCH_TRACKS,fairLeads,chicagoDate,isSearchTime,discover,verifyListing} from './cloud-search.mjs';
+import {searchProfile,ingestRun} from './daily-search.mjs';
+import {canonicalListing} from './research-import.mjs';
+const paidStep={retries:{limit:0,delay:'10 seconds',backoff:'constant'},timeout:'4 minutes'};
+const safeError=error=>String(error?.message||'Search failed').slice(0,500);
+export class RentalSearch extends WorkflowEntrypoint {
+ async run(event,step){
+  const date=chicagoDate(new Date(event.timestamp));
+  if(date>searchProfile.moveInEnd)return {state:'expired',message:'Move-in dates need updating.'};
+  const claimed=await step.do('claim daily run',async()=>{
+   const result=await this.env.DB.prepare("INSERT OR IGNORE INTO cloud_search_runs (date,instance_id,state,started_at) VALUES (?,?,'running',?)").bind(date,event.instanceId,new Date().toISOString()).run();
+   return Boolean(result.meta?.changes);
+  });
+  if(!claimed)return {state:'skipped',message:'A cloud search already started for this date.'};
+  try {
+   const seen=await step.do('load existing listings',async()=>{
+    const saved=await this.env.DB.prepare('SELECT data FROM units').all(),review=await this.env.DB.prepare('SELECT source_url FROM review_candidates').all();
+    return [...new Set([...saved.results.flatMap(r=>{try{return [canonicalListing(JSON.parse(r.data).url)];}catch{return [];}}),...review.results.map(r=>r.source_url)])];
+   });
+   const found=new Set(),groups=[],gaps=[],sources=[],candidates=[];let discoveries=0,verified=0;
+   for(const [index,track] of SEARCH_TRACKS.entries()){
+    const result=await step.do('discover track '+index,paidStep,async()=>{try{return await discover(this.env,track,seen);}catch(error){return {urls:[],error:safeError(error)};}});
+    if(result.error)gaps.push(track.area+' / '+track.beds+': '+result.error);else discoveries++;
+    if(result.notes)gaps.push(track.area+' / '+track.beds+': '+result.notes);
+    groups.push((result.urls||[]).filter(url=>!seen.includes(url)));
+    for(const url of result.urls||[])if(!seen.includes(url))found.add(url);
+   }
+   // At most 9 discovery calls and 20 verification calls; no automatic retries of paid calls.
+   const urls=fairLeads(groups,20);
+   for(let offset=0;offset<urls.length;offset+=3){
+    const batch=urls.slice(offset,offset+3);
+    const results=await Promise.all(batch.map((url,index)=>step.do('verify property '+(offset+index),paidStep,async()=>{try{return {candidate:await verifyListing(this.env,url)};}catch(error){return {error:safeError(error)};}})));
+    for(const [index,result]of results.entries()){
+     sources.push(batch[index]);verified++;
+     if(result.candidate&&candidates.length<15)candidates.push(result.candidate);
+     else if(result.error)gaps.push(batch[index]+': '+result.error);
+    }
+   }
+   if(found.size>urls.length)gaps.push(`${found.size-urls.length} additional leads deferred by daily verification limit.`);
+   const failed=discoveries===0;
+   const summary=`Cloudflare: ${discoveries}/9 search tracks completed; ${verified} new listing verification attempts; ${candidates.length} verified matches.${failed?' Search failed; check API billing or service status.':''}`;
+   const report=await step.do('persist review results',async()=>{
+    const result=await ingestRun(this.env.DB,{date,summary,sources,blindSpots:gaps,candidates});
+    await this.env.DB.prepare('UPDATE cloud_search_runs SET state=?,finished_at=?,report=? WHERE date=?').bind(failed?'failed':'completed',new Date().toISOString(),JSON.stringify(result),date).run();
+    return result;
+   });
+   return {state:failed?'failed':'completed',...report};
+  }catch(error){
+   await step.do('record failure',async()=>{await this.env.DB.prepare("UPDATE cloud_search_runs SET state='failed',finished_at=?,report=? WHERE date=?").bind(new Date().toISOString(),JSON.stringify({summary:safeError(error)}),date).run();});
+   throw error;
+  }
+ }
+}
+export default {...worker,async scheduled(event,env,ctx){
+ const now=new Date(event.scheduledTime);
+ if(!isSearchTime(now)||chicagoDate(now)>searchProfile.moveInEnd)return;
+ ctx.waitUntil(env.RENTAL_SEARCH.create({id:'rentals-'+chicagoDate(now)}));
+}};

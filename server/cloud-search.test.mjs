@@ -1,0 +1,35 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {chicagoDate,isSearchTime,discoveredURLs,researchCandidate,SEARCH_TRACKS,discover,fairLeads} from './cloud-search.mjs';
+test('cloud schedule selects 9am Chicago across DST and keeps local dates',()=>{
+ assert.equal(chicagoDate(new Date('2026-11-30T02:00:00Z')),'2026-11-29');
+ assert.equal(isSearchTime(new Date('2026-11-30T15:00:00Z')),true);
+ assert.equal(isSearchTime(new Date('2026-11-30T14:00:00Z')),false);
+ assert.equal(isSearchTime(new Date('2026-07-01T14:00:00Z')),true);
+ assert.equal(isSearchTime(new Date('2026-07-01T15:00:00Z')),false);
+ assert.equal(SEARCH_TRACKS.length,9);
+});
+test('discovery only accepts exact property URLs actually observed by search',()=>{
+ const url='https://www.furnishedfinder.com/property/123_1';
+ const result=discoveredURLs({status:'completed',output:[{type:'web_search_call',action:{sources:[{url}]}},{type:'message',content:[{type:'output_text',text:JSON.stringify({urls:[url,url+'?x=1','https://www.furnishedfinder.com/property/999_1','https://evil.test/property/123_1'],notes:'Coverage'})}]}]});
+ assert.deepEqual(result.urls,[url]);
+ assert.throws(()=>discoveredURLs({status:'incomplete'}));
+});
+test('cloud verification rejects unopened pages, unknown photos and prohibited pets',()=>{
+ const url='https://www.furnishedfinder.com/property/123_1',now=new Date('2026-11-29T17:00:00Z');
+ const result={exactPageOpened:true,galleryTotal:1,fields:{title:'Home',price:4000,beds:2,baths:1,neighborhood:'Encinitas',images:['https://www.furnishedfinder.com/_pdp_/123/1/a.jpg'],attributes:[{kind:'policy',label:'Pets',value:'Allowed'}]},evidence:['monthly rent','bedrooms','bathrooms','neighborhood','Pets'].map(field=>({field,text:'Verified fact'})),warnings:[]};
+ assert.equal(researchCandidate(url,result,now).unit.images.length,1);
+ assert.throws(()=>researchCandidate(url,{...result,disqualifications:['Seasonal rent exceeds budget']},now),/Seasonal rent/);
+ assert.throws(()=>researchCandidate(url,{...result,exactPageOpened:false},now),/not opened/);
+ assert.throws(()=>researchCandidate(url,{...result,galleryTotal:2},now),/Incomplete/);
+ assert.throws(()=>researchCandidate(url,{...result,galleryTotal:null},now),/gallery/);
+ result.fields.attributes[0].value='Not Allowed';assert.throws(()=>researchCandidate(url,result,now),/pets/);
+});
+test('discovery uses bounded paid calls and surfaces provider errors',async()=>{
+ await assert.rejects(discover({OPENAI_API_KEY:'test'},SEARCH_TRACKS[0],[],async(url,options)=>{const body=JSON.parse(options.body);assert.equal(body.max_tool_calls,4);assert.equal(body.max_output_tokens,2200);assert.equal(body.store,false);return new Response('',{status:429});}),/HTTP 429/);
+});
+
+test('verification budget is shared across search areas instead of exhausted by first track',()=>{
+ assert.deepEqual(fairLeads([['a','b','c'],['d','a'],['e','f']],5),['a','d','e','b','f']);
+ assert.deepEqual(fairLeads([]),[]);
+});

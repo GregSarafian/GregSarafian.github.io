@@ -57,7 +57,8 @@ export default { async fetch(request,env,ctx) {
       const {results}=await env.DB.prepare("SELECT id,data,created_at FROM review_candidates WHERE state='pending' ORDER BY created_at DESC").all();
       const latest=await env.DB.prepare('SELECT data,created_at FROM search_runs ORDER BY created_at DESC LIMIT 1').first();
       const seen=await env.DB.prepare('SELECT source_url,state FROM review_candidates').all();
-      return json({seen:seen.results,profile:searchProfile,candidates:results.map(row=>({...JSON.parse(row.data),id:row.id,createdAt:row.created_at})),lastRun:latest?{...JSON.parse(latest.data),at:latest.created_at}:null});
+      const cloudRun=env.RENTAL_SEARCH?await env.DB.prepare('SELECT date,state,started_at,finished_at FROM cloud_search_runs ORDER BY date DESC LIMIT 1').first():null;
+      return json({cloudRun,seen:seen.results,profile:searchProfile,candidates:results.map(row=>({...JSON.parse(row.data),id:row.id,createdAt:row.created_at})),lastRun:latest?{...JSON.parse(latest.data),at:latest.created_at}:null});
     }
     if(path==='/api/search-runs'&&request.method==='POST'){
       await rateLimit(env.DB,'search-run',10,3600);

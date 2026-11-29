@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "sarafian-units",
-  "main": "server/worker.mjs",
+  "main": "server/cloud-worker.mjs",
   "compatibility_date": "2026-11-01",
   "workers_dev": true,
   "vars": {
@@ -14,5 +14,17 @@
       "migrations_dir": "server/migrations",
       "database_id": "92f560bf-34c0-4e1e-bf61-b272e8f8a6d6"
     }
-  ]
+  ],
+  "workflows": [
+    {
+      "name": "units-daily-search",
+      "binding": "RENTAL_SEARCH",
+      "class_name": "RentalSearch"
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "0 14,15 * * *"
+    ]
+  }
 }
