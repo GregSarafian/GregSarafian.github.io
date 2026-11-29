@@ -473,3 +473,15 @@ header { justify-content: flex-end; }
   .list .unit-photo { margin-bottom: 16px; }
   .list .card > div:not(.unit-photo) { margin-top: 12px; }
 }
+
+/* Align rent with the title and keep the per-guest amount below it. */
+.listing-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-top: 18px; }
+.listing-title { min-width: 0; }
+.card .listing-title h3 { margin: 0 0 5px; }
+.card .listing-title .address { margin: 0; }
+.listing-rent { flex-shrink: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.listing-rent strong { display: block; font-size: 16px; line-height: 1.4; font-weight: 500; white-space: nowrap; }
+.rent-period, .rent-share { font-size: 12px; font-weight: 400; color: var(--muted); }
+.rent-share { display: block; margin-top: 5px; }
+.list .listing-heading { grid-column: 3 / -1; grid-row: 1; margin-top: 0; }
+@media (max-width: 1000px) { .list .listing-heading { grid-column: 2; grid-row: auto; } }
