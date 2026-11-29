@@ -494,8 +494,8 @@ header { justify-content: flex-end; }
 .guest-control > .ui-icon { position: absolute; left: 12px; pointer-events: none; color: var(--text); }
 .guest-control:has(select:disabled) > .ui-icon { color: var(--muted); }
 .guest-control #guests-select { min-width: 82px; width: 82px; padding-left: 40px; padding-right: 24px; }
-.rent-share { display: flex; align-items: center; justify-content: flex-end; gap: 5px; }
-.rent-share .ui-icon { width: 16px; height: 16px; flex-shrink: 0; }
+.rent-share { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; white-space: nowrap; }
+.rent-share .ui-icon { width: 16px; height: 16px; flex: 0 0 16px; }
 
 .card-bottom { align-items: center; gap: 12px; }
 .card-bottom > span { margin-left: auto; }
