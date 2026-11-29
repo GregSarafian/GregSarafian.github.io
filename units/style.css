@@ -580,3 +580,22 @@ header { justify-content: flex-end; }
 .coordinate-fields label { min-width: 0; }
 
 .photo-map .photo-map-link { inset: 0 0 14px; padding: 0; background: transparent; border-radius: 0; box-shadow: none; }
+
+/* City labels compress before the navigation wraps. */
+.city-label .city-name-full, .city-label .city-name-short { font: inherit; opacity: 1; }
+.city-label .city-name-short { display: none; }
+@media (max-width: 1320px) {
+  .city-label .city-name-full, .city-nav .city-count { display: none; }
+  .city-label .city-name-short { display: inline; }
+}
+@media (min-width: 1101px) and (max-width: 1320px) {
+  .top-nav { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .top-nav .city-nav { grid-column: 2; grid-row: 1; }
+  .top-nav .nav-actions { grid-column: 3; grid-row: 1; }
+}
+@media (max-width: 600px) {
+  .city-label .city-name-short { display: none; }
+  .city-nav .city-label { gap: 0; }
+  .city-nav .all-cities-icon { margin: 0; width: 28px; height: 28px; }
+  .city-nav .nav { justify-content: center; min-width: 48px; }
+}

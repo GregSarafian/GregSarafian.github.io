@@ -2,6 +2,7 @@ import { budgetBounds, withinBudget, budgetHistogram } from './budget.js';
 const uiIcon = name => `<svg class="ui-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="/units/icons/ui.svg?v=4#${name}"></use></svg>`;
 const $ = s => document.querySelector(s);
 const cities = ['San Diego', 'New York', 'San Francisco'];
+const cityShortNames = { 'San Diego': 'SD', 'New York': 'NYC', 'San Francisco': 'SF' };
 const cityIcons = { 'San Diego': 'san-diego', 'New York': 'new-york', 'San Francisco': 'san-francisco' };
 const cityIcon = city => `<img class="city-art" src="/units/icons/${cityIcons[city]}.svg?v=3" alt="" width="32" height="32">`;
 const state = { units: [], guests: 1, city: '', view: 'cards', connected: false, budget: {min: 0, max: null} };
@@ -56,7 +57,7 @@ function render() {
   const {min,max}=state.budget;
   $('#budget-button').innerHTML = `${max!==null ? (min ? money(min)+' – '+money(max) : 'Up to '+money(max)) : min ? money(min)+'+' : 'Budget'} <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>`;
   $('#budget-button').classList.toggle('is-filtered', min>0 || max!==null);
-  $('#cities').innerHTML = cities.map(city => `<button class="nav ${state.city === city ? 'active' : ''}" data-city="${city}"><span class="city-label">${cityIcon(city)}${city}</span><span class="city-count">${state.units.filter(u=>u.city===city).length}</span></button>`).join('');
+  $('#cities').innerHTML = cities.map(city => `<button class="nav ${state.city === city ? 'active' : ''}" data-city="${city}" aria-label="${city}" title="${city}"><span class="city-label">${cityIcon(city)}<span class="city-name-full">${city}</span><span class="city-name-short" aria-hidden="true">${cityShortNames[city]}</span></span><span class="city-count">${state.units.filter(u=>u.city===city).length}</span></button>`).join('');
   $('[data-city=""]').classList.toggle('active', !state.city); $('#all-count').textContent = state.units.length;
   const neighborhood = $('#neighborhood').value;
   $('#neighborhood').innerHTML = '<option value="">All neighborhoods</option>' + [...new Set(state.units.filter(u => !state.city || u.city === state.city).map(u => u.neighborhood))].sort().map(n => `<option>${escape(n)}</option>`).join('');
