@@ -66,3 +66,14 @@ test('Furnished Finder gallery photo must match the requested property',()=>{
  const html='<img alt="Furnished Finder property other photo 1" src="https://photos.example.com/wrong.jpg"><img alt="Furnished Finder property 1002917_1 photo 1" src="https://photos.example.com/right.jpg">';
  assert.equal(extractListing(html,'https://www.furnishedfinder.com/property/1002917_1').imageUrl,'https://photos.example.com/right.jpg');
 });
+
+test('locality-only metadata is not a street address; publisher addresses are ignored',()=>{
+ const html='<script type="application/ld+json">'+JSON.stringify([{'@type':'Organization',address:{streetAddress:'900 Publisher St'}},{'@type':'Apartment',address:{addressLocality:'Encinitas',addressRegion:'CA'}}])+'</script>';
+ const result=extractListing(html);
+ assert.equal(result.address,undefined);assert.equal(result.neighborhood,'Encinitas');
+});
+test('application address and nested coordinates belong to the selected property',()=>{
+ const html='<script type="application/json">'+JSON.stringify({property:{id:'123_1',bedrooms:1,address:{addressLine1:'123 Coast St',city:'Encinitas',state:'CA'},location:{lat:33.04,lng:-117.29}}})+'</script>';
+ const fields=extractListing(html,'https://www.furnishedfinder.com/property/123_1');
+ assert.equal(fields.address,'123 Coast St, Encinitas, CA');assert.equal(fields.lat,33.04);assert.equal(fields.lng,-117.29);
+});

@@ -61,3 +61,20 @@ test('Apple Maps configuration requires authentication and reports missing setup
  assert.match(response.headers.get('Cache-Control'),/no-store/);
  sqlite.close();
 });
+
+test('automatic enrichment persists missing address and preserves existing listing details',async()=>{
+ const {call,sqlite}=fixture();
+ const {token}=await (await call('/login','POST',{password:'test-only-password-long'})).json();
+ const {id}=await (await call('/units','POST',{...unit,url:'https://www.furnishedfinder.com/property/123_1'},token)).json();
+ const previousFetch=globalThis.fetch;
+ globalThis.fetch=async()=>new Response('<script type="application/ld+json">'+JSON.stringify({'@type':'Apartment',name:'Source title',address:{streetAddress:'123 Coast St',addressLocality:'Encinitas',addressRegion:'CA'},geo:{latitude:33.04,longitude:-117.29},offers:{price:9999}})+'</script>',{headers:{'content-type':'text/html'}});
+ try {
+  assert.equal((await call('/units/'+id+'/enrich','POST')).status,401);
+  const response=await call('/units/'+id+'/enrich','POST',undefined,token);
+  assert.equal(response.status,200);assert.equal((await response.json()).fields.address,'123 Coast St, Encinitas, CA');
+  const saved=(await (await call('/workspace','GET',undefined,token)).json()).units[0];
+  assert.equal(saved.title,'Test');assert.equal(saved.price,4000);assert.equal(saved.lat,33.04);
+  await call('/units/'+id,'PUT',{...saved,address:'456 Manual St',lat:33.1,lng:-117.2},token);
+  const again=await (await call('/units/'+id+'/enrich','POST',undefined,token)).json();assert.deepEqual(again.fields,{});
+ } finally {globalThis.fetch=previousFetch;sqlite.close();}
+});

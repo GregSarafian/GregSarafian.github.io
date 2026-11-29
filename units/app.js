@@ -12,7 +12,7 @@ let api = localStorage.getItem('units-api') || window.UNITS_API;
 let token = sessionStorage.getItem('units-token') || '';
 let editing = null, viewing = null, map;
 let mapRenderVersion=0;
-const photoLookups = new Map();
+const listingLookups = new Map();
 const money = n => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n);
 const escape = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeLink = s => { try { const u = new URL(s); return ['http:', 'https:'].includes(u.protocol) ? u.href : ''; } catch { return ''; } };
@@ -35,19 +35,19 @@ async function load() {
     notice(error.message === 'Failed to fetch' ? 'Server unavailable. Open settings to connect your rental workspace.' : error.message);
   }
   render();
-  if (state.connected) void fillMissingPhotos();
+  if (state.connected) void fillMissingListingFields();
 }
-async function fillMissingPhotos() {
+async function fillMissingListingFields() {
   const snapshot = state.units;
   for (const unit of snapshot) {
     if (state.units !== snapshot || !state.connected) return;
-    if (unit.imageUrl || !unit.url) continue;
-    if (!photoLookups.has(unit.url)) {
-      photoLookups.set(unit.url, request('/import', {method:'POST',body:JSON.stringify({url:unit.url})}).then(data=>data.fields.imageUrl || '').catch(()=>''));
+    if ((unit.imageUrl && unit.address) || !unit.url) continue;
+    if (!listingLookups.has(unit.id)) {
+      listingLookups.set(unit.id, request('/units/'+unit.id+'/enrich', {method:'POST'}).then(data=>data.fields).catch(()=>({})));
     }
-    const imageUrl = await photoLookups.get(unit.url);
+    const fields = await listingLookups.get(unit.id);
     if (state.units !== snapshot || !state.connected) return;
-    if (imageUrl) { unit.imageUrl = imageUrl; render(); }
+    if (Object.keys(fields).length) { Object.assign(unit,fields); render(); }
   }
 }
 function filtered() {

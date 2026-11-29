@@ -1,4 +1,4 @@
-import { detailedFields, locationFields } from './import-details.mjs';
+import { detailedFields, locationFields, propertyLocation } from './import-details.mjs';
 export const cities = ['San Diego', 'New York', 'San Francisco'];
 export const statuses = ['Saved', 'Contacted', 'Tour scheduled', 'Applied', 'Passed'];
 export function validateUnit(input) {
@@ -49,7 +49,8 @@ export function extractListing(html, sourceURL = '') {
   const nodes=[];
   function walk(x,depth=0) {if(!x||typeof x!=='object'||depth>12||nodes.length>2000)return;if(Array.isArray(x)){for(const item of x)walk(item,depth+1);return;}nodes.push(x);for(const [key,value] of Object.entries(x))if(!/itemListElement|similar|related|recommend/i.test(key))walk(value,depth+1);}
   for (const match of html.matchAll(/<script\b[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {try{walk(JSON.parse(match[1]));}catch{}}
-  const property = nodes.find(n=>n.address && (n.numberOfBedrooms!=null || /Apartment|House|Residence|Accommodation/i.test([n['@type']].flat().join(' ')))) || nodes.find(n=>n.address) || {};
+  const propertyNodes=nodes.filter(n=> !/Organization|Person|LocalBusiness/i.test([n['@type']].flat().join(' ')));
+  const property = propertyNodes.find(n=>n.address && (n.numberOfBedrooms!=null || /Apartment|House|Residence|Accommodation/i.test([n['@type']].flat().join(' ')))) || propertyNodes.find(n=>n.address) || {};
   const offer = [property.offers].flat().find(n=>n?.price || n?.priceSpecification) || {};
   const meta={};
   for(const match of html.matchAll(/<meta\b[^>]*>/gi)){const attrs={};for(const a of match[0].matchAll(/([\w:-]+)\s*=\s*(["'])(.*?)\2/g))attrs[a[1].toLowerCase()]=decode(a[3]);if(attrs.property||attrs.name)meta[attrs.property||attrs.name]=attrs.content;}
@@ -60,6 +61,8 @@ export function extractListing(html, sourceURL = '') {
   const locality=typeof address==='object'?address.addressLocality:'';
   const city = cities.find(c=>c===locality) || (['Encinitas','La Jolla','Pacific Beach'].includes(locality)?'San Diego':null) || (['Manhattan','Brooklyn','Queens','Bronx','Staten Island'].includes(locality)?'New York':null);
   const fields={imageUrl,title:String(title).slice(0,200),address:addressText,city,neighborhood:locality&&locality!==city?locality:null,price:number(offer.price??offer.priceSpecification?.price),beds:number(property.numberOfBedrooms),baths:number(property.numberOfBathroomsTotal),sqft: /^(FTK|SQF|ft2|sqft)$/i.test(property.floorSize?.unitCode||property.floorSize?.unitText||'')?number(property.floorSize):null,lat:number(property.geo?.latitude),lng:number(property.geo?.longitude)};
+  delete fields.address;delete fields.lat;delete fields.lng;
+  Object.assign(fields,propertyLocation(property));
   const result = Object.fromEntries(Object.entries(fields).filter(([,v])=>v!==null&&v!==''));
   const details=detailedFields(html,sourceURL);
   for(const [key,value] of Object.entries(details)) if(result[key]==null) result[key]=value;
@@ -99,4 +102,13 @@ export async function fetchListing(raw, fetcher=fetch) {
     return {fields,missing,message:Object.keys(fields).length?`Imported available listing details.${missing.length?' Not found: '+missing.join(', ')+'.':''} Review before saving.`:'No listing details were available. Enter the details manually.'};
   }
   throw new Error('The listing redirected too many times.');
+}
+
+export function missingListingFields(unit, fields) {
+  const patch={};
+  if(!unit.imageUrl && fields.imageUrl)patch.imageUrl=fields.imageUrl;
+  if(!unit.address && fields.address)patch.address=fields.address;
+  // Keep manually entered locations. Coordinates without an address may be obfuscated.
+  if(!unit.address && fields.address && unit.lat==null && unit.lng==null && fields.lat!=null && fields.lng!=null){patch.lat=fields.lat;patch.lng=fields.lng;}
+  return patch;
 }

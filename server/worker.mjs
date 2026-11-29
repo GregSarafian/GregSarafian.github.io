@@ -1,4 +1,4 @@
-import { validateUnit, fetchListing, importListingText } from './listings.mjs';
+import { validateUnit, fetchListing, importListingText, missingListingFields } from './listings.mjs';
 const hash = async value => [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 const error = (message,status=400) => Object.assign(new Error(message),{status});
 async function body(request) {
@@ -61,6 +61,23 @@ export default { async fetch(request,env,ctx) {
     if(path==='/api/units'&&request.method==='POST'){
       const unit=validateUnit(await body(request)),id=crypto.randomUUID(),createdAt=new Date().toISOString();
       await env.DB.prepare('INSERT INTO units (id,data,created_at) VALUES (?,?,?)').bind(id,JSON.stringify(unit),createdAt).run();return json({...unit,id,createdAt},201);
+    }
+    const refresh=path.match(/^\/api\/units\/([\w-]+)\/enrich$/);
+    if(refresh&&request.method==='POST'){
+      const row=await env.DB.prepare('SELECT data FROM units WHERE id=?').bind(refresh[1]).first();
+      if(!row)throw error('Unit not found.',404);
+      const unit=JSON.parse(row.data);
+      if(!unit.url)return json({fields:{}});
+      await rateLimit(env.DB,'import',30,3600);
+      const imported=await fetchListing(unit.url);
+      const fields=missingListingFields(unit,imported.fields);
+      if(Object.keys(fields).length){
+        const merged=validateUnit({...unit,...fields});
+        // Compare-and-swap avoids overwriting edits made while the source was loading.
+        const result=await env.DB.prepare('UPDATE units SET data=? WHERE id=? AND data=?').bind(JSON.stringify(merged),refresh[1],row.data).run();
+        if(!(result.meta?.changes??result.changes))return json({fields:{}});
+      }
+      return json({fields});
     }
     const match=path.match(/^\/api\/units\/([\w-]+)$/);
     if(match&&['PUT','DELETE'].includes(request.method)){

@@ -7,6 +7,17 @@ export function locationFields(locality) {
   const city=cities.find(c=>c.toLowerCase()===name.toLowerCase()) || Object.keys(groups).find(c=>groups[c].some(n=>n.toLowerCase()===name.toLowerCase()));
   return city ? {city,...(city.toLowerCase()!==name.toLowerCase()?{neighborhood:name}:{})} : {};
 }
+// A locality alone is not a street address and must not become an exact pin.
+export function propertyLocation(item) {
+  const address=item.address||item;
+  const street=typeof address==='string'?address:address.streetAddress||address.addressLine1||'';
+  const fields={};
+  if(typeof street==='string' && /\d/.test(street)) fields.address=typeof address==='string'?street:[street,address.addressLocality||address.city,address.addressRegion||address.state,address.postalCode||address.zipcode].filter(Boolean).join(', ');
+  const geo=item.geo||item.location||item;
+  const lat=numeric(geo.latitude??geo.lat),lng=numeric(geo.longitude??geo.lng??geo.lon);
+  if(lat!==null&&lng!==null&&Math.abs(lat)<=90&&Math.abs(lng)<=180){fields.lat=lat;fields.lng=lng;}
+  return fields;
+}
 function dateOnly(value) {
   if(!value)return null;
   const text=String(value).trim();
@@ -60,7 +71,8 @@ export function detailedFields(html, sourceURL='') {
   if(item) {
     const address=item.address||item;
     const data={title:item.name||item.title,address:typeof address==='string'?address:[address.streetAddress,address.city||address.addressLocality,address.state||address.addressRegion,address.zipcode||address.postalCode].filter(Boolean).join(', '),beds:numeric(item.bedrooms??item.bedroomCount??item.numberOfBedrooms),baths:numeric(item.bathrooms??item.bathroomCount??item.numberOfBathroomsTotal),sqft:numeric(item.livingArea??item.squareFeet??item.sqft),price:numeric(item.monthlyRent??item.rent),lat:numeric(item.latitude),lng:numeric(item.longitude),available:dateOnly(item.availableDate),imageUrl:item.imgSrc||item.photoUrl};
-    Object.assign(data,locationFields(address.city||address.addressLocality));
+    delete data.address;delete data.lat;delete data.lng;
+    Object.assign(data,propertyLocation(item),locationFields(address.city||address.addressLocality));
     for(const [key,value]of Object.entries(data))if(value!=null&&value!=='')fields[key]=value;
   }
   return Object.fromEntries(Object.entries(fields).filter(([,value])=>value!=null&&value!==''));
