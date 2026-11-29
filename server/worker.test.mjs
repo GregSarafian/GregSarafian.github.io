@@ -6,6 +6,7 @@ import worker from './worker.mjs';
 function fixture(){
  const sqlite=new DatabaseSync(':memory:');sqlite.exec(readFileSync(new URL('./migrations/0001_workspace.sql',import.meta.url),'utf8'));
  sqlite.exec(readFileSync(new URL('./migrations/0002_named_sessions.sql',import.meta.url),'utf8'));
+ sqlite.exec(readFileSync(new URL('./migrations/0003_daily_review.sql',import.meta.url),'utf8'));
  function prepare(sql,values=[]){return {bind(...v){return prepare(sql,v);},async first(){return sqlite.prepare(sql).get(...values);},async all(){return {results:sqlite.prepare(sql).all(...values)};},async run(){return sqlite.prepare(sql).run(...values);}};}
  const env={DB:{prepare,batch:async stmts=>Promise.all(stmts.map(s=>s.run()))},ACCESS_CODES:JSON.stringify({Greg:'greg-test-code',Annie:'annie-test-code',John:'john-test-code'}),ALLOWED_ORIGIN:'https://sarafian.me'};
  const call=async(path,method='GET',data,token='',origin='https://sarafian.me')=>worker.fetch(new Request('https://api.example.com/api'+path,{method,headers:{Origin:origin,'Content-Type':'application/json',Authorization:'Bearer '+token},body:data===undefined?undefined:JSON.stringify(data)}),env,{waitUntil(p){p.catch(()=>{});}});
@@ -166,4 +167,16 @@ test('saved listing research refresh preserves notes, likes and status while add
   saved=(await (await call('/workspace','GET',undefined,token)).json()).units[0];
   assert.equal(saved.attributes[0].label,'WiFi');assert.equal(saved.sourceNotes,'Source description');assert.equal(saved.likedBy.Greg,true);
  }finally{globalThis.fetch=oldFetch;sqlite.close();}
+});
+
+test('daily review routes require sign-in and report empty queue before first run',async()=>{
+ const {call,sqlite}=fixture();
+ assert.equal((await call('/review')).status,401);
+ assert.equal((await call('/search-runs','POST',{})).status,401);
+ const {token}=await (await call('/login','POST',{user:'Greg',code:'greg-test-code'})).json();
+ const data=await (await call('/review','GET',undefined,token)).json();
+ assert.deepEqual(data.candidates,[]);assert.equal(data.lastRun,null);assert.equal(data.profile.studioCap,2000);
+ assert.equal((await call('/search-runs','POST',{date:'2026-11-29',candidates:[],summary:'No verified matches',sources:[],blindSpots:['Site blocked']},token)).status,200);
+ assert.equal((await (await call('/review','GET',undefined,token)).json()).lastRun.summary,'No verified matches');
+ sqlite.close();
 });

@@ -1,3 +1,4 @@
+import {setupReview} from './review.js';
 import { isAvailableNow } from './listing-status.js';
 import { syncListingHighlights, resetListingHighlights } from './listing-highlights.js?v=2';
 import { standardizedAttributes } from './attributes.js?v=3';
@@ -25,6 +26,7 @@ async function request(path, options = {}) {
   if (!res.ok) throw new Error(data.error || 'The server could not complete this request.');
   return data;
 }
+const refreshReview=setupReview(request,load);
 function notice(text) { $('#notice').textContent = text; }
 function settings() { $('#api-url').value = api; $('#signin-user').value=state.user||localStorage.getItem('units-user')||'Greg'; $('#signin-title').textContent=state.connected?'Signed in as '+state.user:'Sign in'; $('#logout').hidden=!state.connected; $('#settings-message').textContent = ''; $('#settings').showModal(); }
 async function load() {
@@ -38,6 +40,7 @@ async function load() {
     notice(error.message === 'Failed to fetch' ? 'Server unavailable. Open settings to connect your rental workspace.' : error.message);
   }
   render();
+  void refreshReview();
   if (state.connected) void fillMissingListingFields();
 }
 async function fillMissingListingFields() {

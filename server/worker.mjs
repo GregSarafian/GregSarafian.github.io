@@ -1,3 +1,4 @@
+import {searchProfile,ingestRun,decideCandidate} from './daily-search.mjs';
 import {mergeResearch} from './listing-attributes.mjs';
 import { researchListing } from './research-import.mjs';
 import { validateUnit, fetchListing, importListingText, missingListingFields } from './listings.mjs';
@@ -51,6 +52,18 @@ export default { async fetch(request,env,ctx) {
       const guests=Math.min(4,Math.max(1,(settings?.roommates ?? 0)+1));
       return json({user:session.user_name,units:results.map(row=>({...JSON.parse(row.data),id:row.id,createdAt:row.created_at})),guests,roommates:guests-1});
     }
+    if(path==='/api/review'&&request.method==='GET'){
+      const {results}=await env.DB.prepare("SELECT id,data,created_at FROM review_candidates WHERE state='pending' ORDER BY created_at DESC").all();
+      const latest=await env.DB.prepare('SELECT data,created_at FROM search_runs ORDER BY created_at DESC LIMIT 1').first();
+      const seen=await env.DB.prepare('SELECT source_url,state FROM review_candidates').all();
+      return json({seen:seen.results,profile:searchProfile,candidates:results.map(row=>({...JSON.parse(row.data),id:row.id,createdAt:row.created_at})),lastRun:latest?{...JSON.parse(latest.data),at:latest.created_at}:null});
+    }
+    if(path==='/api/search-runs'&&request.method==='POST'){
+      await rateLimit(env.DB,'search-run',10,3600);
+      return json(await ingestRun(env.DB,await body(request)));
+    }
+    const reviewAction=path.match(/^\/api\/review\/([\w-]+)\/(accept|dismiss)$/);
+    if(reviewAction&&request.method==='POST')return json(await decideCandidate(env.DB,reviewAction[1],reviewAction[2]));
     if(path==='/api/maps-token'&&request.method==='GET'){
       if(!env.APPLE_MAPS_TOKEN)throw error('Apple Maps is not configured yet.',503);
       return json({token:env.APPLE_MAPS_TOKEN});

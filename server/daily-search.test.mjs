@@ -1,0 +1,45 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import {candidate,ingestRun,decideCandidate} from './daily-search.mjs';
+const now=new Date('2026-11-29T15:00:00Z');
+const sample=()=>({unit:{url:'https://www.furnishedfinder.com/property/123_1?budget=4000',title:'Coastal home',neighborhood:'Encinitas',price:4000,beds:2,baths:1,available:'2027-01-15'},evidence:{price:'$4000 monthly',beds:'2 bedrooms',baths:'1 bathroom',neighborhood:'Encinitas'},verifiedAt:now.toISOString(),stayEvidence:'3 month minimum'});
+function fixture(){
+ const sql=new DatabaseSync(':memory:');
+ for(const name of ['0001_workspace','0003_daily_review'])sql.exec(readFileSync(new URL('./migrations/'+name+'.sql',import.meta.url),'utf8'));
+ function prepare(query,args=[]){return {bind(...v){return prepare(query,v);},async first(){return sql.prepare(query).get(...args);},async all(){return {results:sql.prepare(query).all(...args)};},async run(){return sql.prepare(query).run(...args);}};}
+ return {sql,db:{prepare,batch:async statements=>{sql.exec('BEGIN');try{const results=[];for(const s of statements)results.push(await s.run());sql.exec('COMMIT');return results;}catch(e){sql.exec('ROLLBACK');throw e;}}}};
+}
+test('daily criteria enforce rent, baths, locality, freshness and date window',()=>{
+ assert.equal(candidate(sample(),now).unit.url,'https://www.furnishedfinder.com/property/123_1');
+ for(const update of [{price:4001},{baths:null},{baths:0},{neighborhood:'Oceanside'},{available:'2027-03-01'},{attributes:[{kind:'policy',label:'Minimum stay',value:'6 months'}]}]){
+  const input=sample();Object.assign(input.unit,update);assert.throws(()=>candidate(input,now));
+ }
+ const studio=sample();Object.assign(studio.unit,{beds:0,price:2000});assert.equal(candidate(studio,now).unit.beds,0);
+ studio.unit.price=2001;assert.throws(()=>candidate(studio,now));
+ const precise=sample();precise.verifiedAt='2026-11-29T15:00:00.000000+00:00';assert.equal(candidate(precise,now).verifiedAt,now.toISOString());
+ const stale=sample();stale.verifiedAt='2026-11-01';assert.throws(()=>candidate(stale,now));
+ const unverified=sample();delete unverified.evidence.price;assert.throws(()=>candidate(unverified,now));
+ assert.throws(()=>candidate(sample(),new Date('2027-03-01')));
+});
+test('unknown dates and stay terms are explicit review caveats',()=>{
+ const input=sample();delete input.unit.available;delete input.stayEvidence;
+ assert.equal(candidate(input,now).caveats.length,2);
+});
+test('queue deduplicates, remembers dismissals and accepts only once without changing saved data',async()=>{
+ const {sql,db}=fixture();const run={date:'2026-11-29',candidates:[sample()]};
+ assert.equal((await ingestRun(db,run,now)).added,1);
+ assert.equal((await ingestRun(db,run,now)).updated,1);
+ const {id}=sql.prepare('SELECT id FROM review_candidates').get();
+ await decideCandidate(db,id,'accept');await decideCandidate(db,id,'accept');
+ assert.equal(sql.prepare('SELECT count(*) AS n FROM units').get().n,1);
+ assert.equal((await ingestRun(db,run,now)).skipped,1);
+ const next=sample();next.unit.url='https://www.furnishedfinder.com/property/456_1';
+ await ingestRun(db,{...run,candidates:[next]},now);
+ const dismissed=sql.prepare("SELECT id FROM review_candidates WHERE state='pending'").get().id;
+ await decideCandidate(db,dismissed,'dismiss');await decideCandidate(db,dismissed,'accept');
+ assert.equal((await ingestRun(db,{...run,candidates:[next]},now)).skipped,1);
+ assert.equal(sql.prepare('SELECT count(*) AS n FROM units').get().n,1);
+ sql.close();
+});

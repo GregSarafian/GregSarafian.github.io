@@ -104,3 +104,13 @@ source, merges verified fields, and stores typed attributes plus a separate
 `sourceNotes` description. Personal notes, likes, status and concurrent edits
 are preserved. Changed street addresses clear previous coordinates for geocoding.
 The card shows six extra attributes; its expanded view shows all attributes.
+
+### Daily discovery and review queue
+
+Daily Furnished Finder discovery runs via a Codex automation at 9 a.m. America/Chicago.
+Cloudflare D1 stores candidates and run reports; the Units **Review** button lets
+Greg, Annie or John save or dismiss each result. Saved listings and prior queue
+decisions are deduplicated by canonical property/subunit URL. See
+[the daily workflow](../docs/daily-search.md) for criteria, run format, credentials,
+coverage reporting and the local-runner requirement. Apply migration 0003 before
+deploying this feature. No listing is automatically saved to the main workspace.
