@@ -66,6 +66,67 @@ const unknown=/^(unknown|not specified|not listed|unverified|n\/?a)?$/i;
 function normalize(def,item) {
  const label=item.label.trim(),value=item.value.trim(),key=def[0];
  if(unknown.test(value))return null;
+ const clean=value.replace(/\s+/g,' ').replace(/[.!]+$/,'').trim();
+ const positive=/^(yes|true|included|available|provided|present)$/i.test(clean);
+ const negative=/^(no|false|none|not available|unavailable|not provided)$/i.test(clean);
+ if(['deposit','petDeposit','cleaningFee','applicationFee'].includes(key)) {
+  const amount=clean.match(/^(?:USD\s*)?\$?\s*([\d,]+(?:\.\d{1,2})?)(?:\s*(?:USD|dollars))?(.*)$/i);
+  if(amount&&(!amount[2]||/^\s*(?:\(|refundable|non[- ]refundable|per |\/|one[- ]time)/i.test(amount[2]))) {
+   const formatted=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2}).format(Number(amount[1].replace(/,/g,''))).replace(/\.00$/,'');
+   return formatted+amount[2].replace(/non refundable/ig,'non-refundable');
+  }
+  if(/^(none|no fee|free|waived)$/i.test(clean))return 'No fee';
+ }
+ if(key==='parking') {
+  const free=/\bfree\b|no charge|complimentary/i.test(label+' '+clean),site=/premises|on[- ]site/i.test(clean+' '+label);
+  if(/^(free(?: parking)?(?: on premises| on[- ]site)?|(?:parking )?on premises|on[- ]site(?: parking)?|complimentary parking|no charge)$/i.test(clean)||positive)
+   return free?(site?'Free on premises':'Free'):(site?'On premises':'Available · cost not specified');
+ }
+ if(key==='laundry'&&!negative) {
+  if(/^(?:washer(?: and |\/)dryer |washer and dryer |laundry )?(?:in[- ]unit|in the unit)(?: washer(?: and |\/)dryer| laundry)?$/i.test(clean))return 'In-unit';
+  if(/^(?:shared|communal)(?: laundry| washer and dryer| facilities)?$/i.test(clean))return 'Shared';
+  if(/^(?:washer(?: and |\/)dryer |washer and dryer |laundry )?(?:on[- ]site|on premises|in building)(?: laundry| washer and dryer)?$/i.test(clean))return 'On premises';
+ }
+ if(key==='furnished') {
+  if(positive||/^(fully )?furnished$/i.test(clean))return 'Yes';
+  if(negative||/^unfurnished$/i.test(clean))return 'No';
+  if(/^(partially furnished|semi[- ]furnished)$/i.test(clean))return 'Partially furnished';
+ }
+ if(key==='utilities') {
+  if(/^(included|utilities included|included in (?:the )?rent|all utilities included)$/i.test(clean))return 'Included';
+  if(/^(not included|utilities not included|paid separately|tenant pays)$/i.test(clean))return 'Not included';
+ }
+ if(key==='wifi'&&/^(wi-?fi|internet)(?: (?:included|available|provided))?$/i.test(clean))return 'Available';
+ if(key==='ac'&&/^(central (?:air|air conditioning|ac)|central)$/i.test(clean))return 'Central';
+ if(key==='heating'&&/^central(?: heating| heat)?$/i.test(clean))return 'Central';
+ if(key==='fridge'&&/^full[- ]size(?: fridge| refrigerator)?$/i.test(clean))return 'Full-size';
+ if(key==='fans'&&(/^portable fans?$/i.test(clean)||(positive&&/portable/i.test(label))))return 'Portable';
+ if(key==='tv'&&/^smart tv$/i.test(clean))return 'Smart TV';
+ if(key==='accessibility'&&/^wheelchair accessible$/i.test(clean))return 'Wheelchair accessible';
+ if(key==='transit'&&(/^(close|nearby|close to public transportation)$/i.test(clean)||positive))return 'Nearby';
+ if(key==='workspace'&&/^(for laptops|dedicated workspace(?: for laptops)?)$/i.test(clean))return 'Available';
+ if(key==='stairs'&&/^at entrance and\/or inside$/i.test(clean))return 'Entrance and/or interior';
+ if(key==='bathroom'&&/^private (?:bath|bathroom)$/i.test(clean))return 'Private';
+ if(key==='residentPets'&&(positive||negative))return positive?'Yes':'No';
+ if(['occupancy','vehicles'].includes(key)) {
+  const count=clean.match(/^(?:max(?:imum)?\s*)?(\d+)(?:\s*(?:people|persons?|guests?|occupants?|vehicles?|cars?))?$/i);
+  if(count)return count[1]+' '+(key==='occupancy'?(count[1]==='1'?'person':'people'):(count[1]==='1'?'vehicle':'vehicles'));
+ }
+ if(key==='minimumStay') {
+  const duration=clean.match(/^(\d+)\s*(days?|weeks?|months?|mos?)(?:\s*(?:minimum|min))?$/i);
+  if(duration){const unit=/^mo/i.test(duration[2])?'month':duration[2].replace(/s$/i,'').toLowerCase();return `${Number(duration[1])} ${unit}${Number(duration[1])===1?'':'s'}`;}
+ }
+ if(key==='sleeping') {
+  const bed=clean.match(/^(?:bedroom 1\s+)?(king|queen|full|double|twin)(?:[- ]size)?(?: bed)?$/i);
+  if(bed)return bed[1][0].toUpperCase()+bed[1].slice(1).toLowerCase()+' bed';
+ }
+ if(key==='gasElectric'&&/^\$?[\d,]+\s+credit$/i.test(clean))return '$'+Number(clean.replace(/[^\d]/g,'')).toLocaleString('en-US')+' credit';
+ if(key==='kitchenEssentials'&&/^starter kitchen essentials$/i.test(clean))return 'Starter supplies';
+ if(key==='accessibleParking'&&/^disabled parking available$/i.test(clean))return 'Available';
+ if(key==='internetSpeed')return clean.replace(/\s*(mbps|gbps)$/i,(_,unit)=>' '+(unit.toLowerCase()==='mbps'?'Mbps':'Gbps'));
+
+ if(['essentials','shades'].includes(key)&&/^(kitchen,? bath (?:&|and) linen essentials|room darkening shades)$/i.test(clean))return 'Available';
+ if(key==='stairs'&&/^stairs at entrance and\/or inside$/i.test(clean))return 'Entrance and/or interior';
  if(key==='smoking') {
   if(/^no smoking$/i.test(label)&&/^(yes|required|included|not allowed)$/i.test(value))return 'Not allowed';
   if(/^(not allowed|prohibited|no smoking|no)$/i.test(value))return 'Not allowed';
@@ -76,11 +137,11 @@ function normalize(def,item) {
   if(/^(no|not allowed|no pets|prohibited)$/i.test(value))return 'Not allowed';
  }
  if(key==='laundry') {
-  if(/^(no|none|not available|unavailable)$/i.test(value))return 'Not available';
+  if(negative)return 'Not available';
   if(/in[- ]unit|private/.test(value.toLowerCase()))return value;
   if(/^(yes|included|available|washer and dryer|washer\/dryer)$/i.test(value))return /^washer$/i.test(label)?'Washer available; dryer not specified':'Available · location not specified';
  }
- if(/^(yes|included|available)$/i.test(value)) {
+ if(positive) {
   if(/^free parking/i.test(label))return /premises/i.test(label)?'Free on premises':'Free';
   if(/^full[- ]size fridge/i.test(label))return 'Full-size';
   if(/^smart tv$/i.test(label))return 'Smart TV';
@@ -89,7 +150,7 @@ function normalize(def,item) {
   if(key==='furnished')return 'Yes';
   return 'Available';
  }
- if(/^(no|none|not available|unavailable)$/i.test(value))return 'Not available';
+ if(negative)return 'Not available';
  return value;
 }
 export function standardizedAttributes(unit) {
@@ -98,13 +159,17 @@ export function standardizedAttributes(unit) {
   if(typeof item.label!=='string'||typeof item.value!=='string')continue;
   let def=definitions.find(d=>d[3].test(item.label.trim()));
   if(def?.[0]==='climate'&&/fans?/i.test(item.value))def=definitions.find(d=>d[0]==='fans');
+  if(['furnished','kitchen'].includes(def?.[0])&&/^kitchen,? bath (?:&|and) linen essentials$/i.test(item.value))def=definitions.find(d=>d[0]==='essentials');
+  if(def?.[0]==='accessibility'&&/^stairs at entrance and\/or inside$/i.test(item.value))def=definitions.find(d=>d[0]==='stairs');
+  if(def?.[0]==='curtains'&&/^room darkening shades$/i.test(item.value))def=definitions.find(d=>d[0]==='shades');
   // Preserve source-specific extras without inventing a known category.
   def ||= ['other:'+item.label.toLowerCase(),item.label,item.kind==='fee'?'fee':'detail',/.^/];
   const value=normalize(def,item);if(value===null)continue;
   const previous=rows.get(def[0]);
   if(previous?.specified) {
-   if(previous.value===value||value==='Available')continue;
-   if(previous.value==='Available'){previous.value=value;continue;}
+   const generic=['Available','Available · location not specified','Available · cost not specified'];
+   if(previous.value===value||generic.includes(value))continue;
+   if(generic.includes(previous.value)){previous.value=value;continue;}
    if(!previous.value.split(' · ').includes(value))previous.value+=' · '+value;
   }else rows.set(def[0],{key:def[0],label:def[1],icon:def[2],value,specified:true});
  }

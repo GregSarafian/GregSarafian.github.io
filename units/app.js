@@ -1,4 +1,4 @@
-import { standardizedAttributes } from './attributes.js?v=1';
+import { standardizedAttributes } from './attributes.js?v=2';
 import { resolveMapLocations, groupMapLocations, neighborhoodLocation, neighborhoodRadius } from './map-locations.js?v=2';
 import { appleMaps, appleGeocode, appleMapOptions, neighborhoodOverlay } from './apple-maps.js?v=3';
 import { budgetBounds, withinBudget, budgetHistogram } from './budget.js';
