@@ -136,16 +136,46 @@ function photo(u, withMap=false) {
   const images=(u.images?.length?u.images:[u.imageUrl]).map(safeLink).filter(Boolean),src=images[0];
   return `<div class="unit-photo" data-gallery="${escape(u.id)}" data-photo-index="0">${src ? `<img src="${escape(src)}" alt="${escape(u.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}<span class="photo-placeholder" ${src ? 'hidden' : ''}>${uiIcon('building')}<span>Photo unavailable</span></span>${images.length>1?`<button type="button" class="photo-prev photo-arrow" data-photo-step="-1" aria-label="Previous photo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><button type="button" class="photo-next photo-arrow" data-photo-step="1" aria-label="Next photo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button><span class="photo-count" aria-live="polite">1 / ${images.length}</span>`:''}${withMap?mapPreview(u):''}</div>`;
 }
-document.addEventListener('click',event=>{
-  const button=event.target.closest('[data-photo-step]');if(!button)return;
-  const gallery=button.closest('[data-gallery]'),unit=state.units.find(u=>u.id===gallery.dataset.gallery);
+function selectPhoto(gallery, next) {
+  const unit=state.units.find(u=>u.id===gallery.dataset.gallery);
   const images=(unit?.images||[]).map(safeLink).filter(Boolean);if(images.length<2)return;
-  const index=(Number(gallery.dataset.photoIndex)+Number(button.dataset.photoStep)+images.length)%images.length;
+  const index=(next+images.length)%images.length;
   gallery.dataset.photoIndex=index;
   const img=gallery.querySelector(':scope > img');img.hidden=false;img.src=images[index];img.alt=`${unit.title} — photo ${index+1}`;
   gallery.querySelector('.photo-placeholder').hidden=true;
   gallery.querySelector('.photo-count').textContent=`${index+1} / ${images.length}`;
+  const strip=gallery.nextElementSibling;
+  if(strip?.matches('.photo-thumbnails')){
+    strip.querySelectorAll('[data-photo-index]').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.photoIndex)===index)));
+    const active=strip.children[index];
+    if(active.offsetLeft<strip.scrollLeft||active.offsetLeft+active.offsetWidth>strip.scrollLeft+strip.clientWidth)strip.scrollTo({left:active.offsetLeft-strip.clientWidth/2+active.offsetWidth/2,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  }
+}
+document.addEventListener('click',event=>{
+  const button=event.target.closest('[data-photo-step],.photo-thumbnails button');if(!button)return;
+  const gallery=button.closest('[data-gallery]')||button.closest('.photo-thumbnails').previousElementSibling;
+  selectPhoto(gallery,button.hasAttribute('data-photo-step')?Number(gallery.dataset.photoIndex)+Number(button.dataset.photoStep):Number(button.dataset.photoIndex));
 });
+let photoGesture=null;
+const swipedPhotos=new WeakMap();
+document.addEventListener('pointerdown',event=>{
+  if(!event.isPrimary){photoGesture=null;return;}
+  if(event.pointerType==='mouse'||event.target.closest('button,a,.photo-map'))return;
+  const gallery=event.target.closest('[data-gallery]');
+  if(!gallery?.querySelector('[data-photo-step]'))return;
+  photoGesture={gallery,id:event.pointerId,x:event.clientX,y:event.clientY};
+  gallery.setPointerCapture(event.pointerId);
+});
+document.addEventListener('pointerup',event=>{
+  const gesture=photoGesture;photoGesture=null;if(!gesture||event.pointerId!==gesture.id)return;
+  const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y;
+  if(Math.abs(dx)<40||Math.abs(dx)<Math.abs(dy)*1.4)return;
+  selectPhoto(gesture.gallery,Number(gesture.gallery.dataset.photoIndex)+(dx<0?1:-1));
+  swipedPhotos.set(gesture.gallery,Date.now()+500);
+});
+document.addEventListener('pointercancel',()=>{photoGesture=null;});
+// A swipe must not also trigger the card's click-to-expand action.
+document.addEventListener('click',event=>{const gallery=event.target.closest('[data-gallery]');if(gallery&&Date.now()<(swipedPhotos.get(gallery)||0)){event.preventDefault();event.stopImmediatePropagation();}},true);
 document.addEventListener('error', event => {
   if (event.target.matches?.('.unit-photo > img')) { event.target.hidden = true; event.target.nextElementSibling.hidden = false; }
 }, true);
@@ -191,6 +221,9 @@ function openDetails(id) {
   content.innerHTML=card(unit)+`<section class="detail-extra"><dl><div><dt>Location</dt><dd>${escape([unit.neighborhood,unit.city].filter(Boolean).join(', '))}</dd></div><div><dt>Status</dt><dd>${escape(unit.status)}</dd></div><div><dt>Available from</dt><dd>${escape(unit.available||'Not specified')}</dd></div></dl>${unit.notes?`<h3>Notes & amenities</h3><p class="detail-notes">${escape(unit.notes)}</p>`:''}</section>`;
   const cardNode=content.querySelector('.card');cardNode.removeAttribute('data-open');cardNode.removeAttribute('tabindex');cardNode.removeAttribute('aria-label');
   content.querySelector('.edit').remove();
+  const images=(unit.images?.length?unit.images:[unit.imageUrl]).map(safeLink).filter(Boolean);
+  if(images.length>1)content.querySelector('[data-gallery]').insertAdjacentHTML('afterend',`<div class="photo-thumbnails" role="group" aria-label="Listing photos">${images.map((src,index)=>`<button type="button" data-photo-index="${index}" aria-label="Show photo ${index+1} of ${images.length}" aria-pressed="${index===0}"><img src="${escape(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></button>`).join('')}</div>`);
+
   dialog.setAttribute('aria-label',unit.title);
   if(!dialog.open)dialog.showModal();
   observeMiniMaps([unit],content);

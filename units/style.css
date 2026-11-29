@@ -709,3 +709,12 @@ header { justify-content: flex-end; }
 .photo-count { position: absolute; right: 12px; bottom: 12px; background: #0009; color: #fff; border-radius: 999px; padding: 5px 9px; font-size: 12px; font-variant-numeric: tabular-nums; pointer-events: none; }
 
 .photo-arrow { display: inline-flex; align-items: center; justify-content: center; }
+
+.unit-photo { touch-action: pan-y pinch-zoom; }
+.unit-photo > img { -webkit-user-drag: none; user-select: none; }
+.photo-thumbnails { position: relative; display: flex; gap: 8px; overflow-x: auto; padding: 3px 3px 8px; margin: -8px 0 20px; scrollbar-width: thin; }
+.photo-thumbnails button { flex: 0 0 76px; height: 58px; padding: 0; border: 2px solid transparent; border-radius: 9px; overflow: hidden; opacity: .65; box-shadow: none; background: var(--selected); }
+.photo-thumbnails button[aria-pressed="true"] { border-color: var(--accent); opacity: 1; }
+.photo-thumbnails button:hover { opacity: 1; }
+.photo-thumbnails img { display: block; width: 100%; height: 100%; object-fit: cover; }
+@media (max-width: 600px) { .photo-thumbnails button { flex-basis: 64px; height: 50px; } }
