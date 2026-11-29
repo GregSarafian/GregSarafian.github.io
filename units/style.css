@@ -394,7 +394,7 @@ header { justify-content: flex-end; }
 .top-nav .city-nav { justify-self: center; }
 .top-nav .nav-actions { justify-self: end; margin-left: 0; }
 .city-nav .nav.active { padding-left: 24px; padding-right: 24px; }
-@media (max-width: 1320px) {
+@media (max-width: 1600px) {
   .top-nav { grid-template-columns: minmax(0, 1fr) auto; gap: 16px; }
   .top-nav .nav-actions { grid-column: 2; grid-row: 1; }
   .top-nav .city-nav { grid-column: 1 / -1; grid-row: 2; width: max-content; max-width: 100%; overflow-x: auto; }
@@ -589,11 +589,11 @@ header { justify-content: flex-end; }
 /* City labels compress before the navigation wraps. */
 .city-label .city-name-full, .city-label .city-name-short { font: inherit; opacity: 1; }
 .city-label .city-name-short { display: none; }
-@media (max-width: 1320px) {
+@media (max-width: 1600px) {
   .city-label .city-name-full, .city-nav .city-count { display: none; }
   .city-label .city-name-short { display: inline; }
 }
-@media (min-width: 1101px) and (max-width: 1320px) {
+@media (min-width: 1101px) and (max-width: 1600px) {
   .top-nav { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
   .top-nav .city-nav { grid-column: 2; grid-row: 1; }
   .top-nav .nav-actions { grid-column: 3; grid-row: 1; }
@@ -756,3 +756,5 @@ header { justify-content: flex-end; }
 .card-bottom .like-button:hover { background: var(--hover); }
 .card-bottom .edit { order: 1; margin-left: 0; }
 .card-bottom .view-listing, .card-bottom > span { order: 2; margin-left: auto; }
+
+@media (max-width: 600px) { .city-nav, .city-nav #cities { gap: 2px; } .city-nav .nav, .city-nav .nav.active { min-width: 44px; padding-left: 8px; padding-right: 8px; } }

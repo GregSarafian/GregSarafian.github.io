@@ -99,7 +99,7 @@ export default { async fetch(request,env,ctx) {
     if(path==='/api/geocode'&&request.method==='POST'){
       await rateLimit(env.DB,'geocode-second',1,2);await rateLimit(env.DB,'geocode-hour',60,3600);
       const {address,city}=await body(request);if(typeof address!=='string'||address.length>300||typeof city!=='string'||city.length>100)throw error('Enter a valid street address and city.');
-      const url=new URL('https://nominatim.openstreetmap.org/search');url.search=new URLSearchParams({q:`${address}, ${city}, USA`,format:'json',limit:'1',countrycodes:'us'});
+      const url=new URL('https://nominatim.openstreetmap.org/search');url.search=new URLSearchParams({q:`${address}, ${city}, ${city==='Mexico City'?'Mexico':'USA'}`,format:'json',limit:'1',countrycodes:city==='Mexico City'?'mx':'us'});
       const res=await fetch(url,{headers:{'User-Agent':'SarafianUnits/1.0 (https://sarafian.me/units)','Referer':'https://sarafian.me/units'},signal:AbortSignal.timeout(10000)});
       if(!res.ok)throw error('Address lookup is unavailable. You can enter coordinates manually.',502);
       const [place]=await res.json();if(!place)throw error('Address not found. Try a complete street address or enter coordinates manually.');return json({lat:Number(place.lat),lng:Number(place.lon)});

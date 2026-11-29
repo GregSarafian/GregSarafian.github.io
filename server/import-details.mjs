@@ -2,8 +2,8 @@ const plain = value => String(value || '').replace(/<[^>]*>/g,' ').replace(/&nbs
 const numeric = value => { if(value==null || value==='')return null; const n=Number(String(value).replace(/[$,]/g,''));return Number.isFinite(n)?n:null; };
 export function locationFields(locality) {
   const name=String(locality||'').trim();
-  const cities=['San Diego','New York','San Francisco'];
-  const groups={'San Diego':['Encinitas','La Jolla','Pacific Beach','North Park','Little Italy','Ocean Beach','Leucadia','Cardiff-by-the-Sea','Del Mar','Solana Beach','Carlsbad'],'New York':['Manhattan','Brooklyn','Queens','Bronx','Staten Island']};
+  const cities=['San Diego','New York','San Francisco','Mexico City','Hawaii'];
+  const groups={'San Diego':['Encinitas','La Jolla','Pacific Beach','North Park','Little Italy','Ocean Beach','Leucadia','Cardiff-by-the-Sea','Del Mar','Solana Beach','Carlsbad'],'Mexico City':['Ciudad de México','Ciudad de Mexico','CDMX','Roma Norte','Roma Sur','Condesa','Polanco','Coyoacán'],'Hawaii':['Honolulu','Waikiki','Waikīkī','Kailua','Kihei','Lahaina','Hilo','Kailua-Kona','Maui','Oahu','Oʻahu','Kauai','Kauaʻi'],'New York':['Manhattan','Brooklyn','Queens','Bronx','Staten Island']};
   const city=cities.find(c=>c.toLowerCase()===name.toLowerCase()) || Object.keys(groups).find(c=>groups[c].some(n=>n.toLowerCase()===name.toLowerCase()));
   return city ? {city,...(city.toLowerCase()!==name.toLowerCase()?{neighborhood:name}:{})} : {};
 }

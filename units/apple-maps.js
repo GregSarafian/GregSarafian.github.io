@@ -14,7 +14,7 @@ export function appleMaps(request) {
 }
 export async function appleGeocode(request,address,city) {
   const kit=await appleMaps(request);
-  const response=await new kit.Geocoder({getsUserLocation:false}).lookup(`${address}, ${city}, USA`);
+  const response=await new kit.Geocoder({getsUserLocation:false}).lookup(`${address}, ${city}, ${city==='Mexico City'?'Mexico':'USA'}`);
   const place=response.results?.[0], point=place?.coordinate;
   if(!point)throw new Error('Address not found. Try a complete street address or enter coordinates manually.');
   return {lat:point.latitude,lng:point.longitude,regionSpan:place.region?.span ? {latitudeDelta:place.region.span.latitudeDelta,longitudeDelta:place.region.span.longitudeDelta} : null};

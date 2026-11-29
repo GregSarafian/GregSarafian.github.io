@@ -88,3 +88,10 @@ test('multiple photos round-trip validation and reject invalid arrays',()=>{
  assert.deepEqual(validateUnit({...valid,images}).images,images);assert.equal(validateUnit({...valid,images}).imageUrl,images[0]);
  for(const bad of ['url',[null],['javascript:alert(1)'],Array(21).fill(images[0])])assert.throws(()=>validateUnit({...valid,images:bad}));
 });
+
+test('Mexico City and Hawaii can be saved and recognized from listing localities',()=>{
+ for(const city of ['Mexico City','Hawaii'])assert.equal(validateUnit({...valid,city}).city,city);
+ for(const [locality,city] of [['Ciudad de México','Mexico City'],['Honolulu','Hawaii']]){
+  const fields=extractListing('<script type="application/ld+json">'+JSON.stringify({'@type':'Apartment',address:{addressLocality:locality}})+'</script>');assert.equal(fields.city,city);
+ }
+});
