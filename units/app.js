@@ -1,7 +1,7 @@
 import { resolveMapLocations, groupMapLocations, neighborhoodLocation, neighborhoodRadius } from './map-locations.js?v=2';
 import { appleMaps, appleGeocode, appleMapOptions, neighborhoodOverlay } from './apple-maps.js?v=3';
 import { budgetBounds, withinBudget, budgetHistogram } from './budget.js';
-const uiIcon = name => `<svg class="ui-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="/units/icons/ui.svg?v=7#${name}"></use></svg>`;
+const uiIcon = name => `<svg class="ui-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="/units/icons/ui.svg?v=8#${name}"></use></svg>`;
 const $ = s => document.querySelector(s);
 const cities = ['San Diego', 'New York', 'San Francisco', 'Mexico City', 'Hawaii'];
 const cityShortNames = { 'San Diego': 'SD', 'New York': 'NYC', 'San Francisco': 'SF', 'Mexico City': 'CDMX', 'Hawaii': 'HI' };
@@ -86,7 +86,7 @@ function render() {
     $('#results').innerHTML = `<div class="empty"><div class="empty-icon">${uiIcon('building')}</div><h2>${!state.connected?'Sign in':state.units.length ? 'No units match these filters' : 'No units saved'}</h2><p>${!state.connected?'Choose your name and enter your access code.':state.units.length ? 'Try a different city, neighborhood, or budget.' : 'Add a listing link or enter unit details manually.'}</p><button class="primary" id="empty-add">${!state.connected?'Sign in':state.units.length ? 'Clear filters' : uiIcon('plus') + 'Add unit'}</button></div>`;
     $('#empty-add').onclick = () => { if(!state.connected)return settings(); if (!state.units.length) return openEditor(); state.city=''; state.budget={min:0,max:null}; for (const id of ['neighborhood','beds','status','search']) $('#'+id).value=''; render(); };
   } else {
-    $('#results').innerHTML = `<div class="cards">${units.map(card).join('')}</div>`;
+    $('#results').innerHTML = `<div class="cards">${units.map(unit=>card(unit)).join('')}</div>`;
   }
   if (state.view === 'map') renderMap(units); else observeMiniMaps(units,$('#results'));
   if ($('#unit-detail').open && viewing) openDetails(viewing);
@@ -213,9 +213,28 @@ function availabilityLabel(value) {
 function likedProfiles(unit) {
   return ['Greg','Annie','John'].filter(name=>unit.likedBy?.[name]).map(name=>`<span class="like-profile" role="img" aria-label="Liked by ${name}" title="Liked by ${name}">${name==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':name[0]}</span>`).join('');
 }
-function card(u) {
+function attributeIcon(attribute) {
+  const text=attribute.label.toLowerCase();
+  if(/wifi|internet/.test(text))return 'wifi';
+  if(/parking|garage/.test(text))return 'parking';
+  if(/pet/.test(text))return 'pets';
+  if(/\bwasher|\bdryer|laundry/.test(text))return 'laundry';
+  if(/kitchen|fridge|microwave|dishwasher|stove|oven/.test(text))return 'kitchen';
+  if(/stay|lease/.test(text))return 'calendar';
+  if(attribute.kind==='fee')return 'fee';
+  if(/utilities|heat|air conditioning|cooling/.test(text))return 'utilities';
+  if(/patio|deck|balcony|outdoor|yard/.test(text))return 'outdoor';
+  return 'check';
+}
+function extraAttributes(unit,expanded) {
+  const attributes=unit.attributes||[];
+  const visible=expanded?attributes:attributes.slice(0,6);
+  return visible.map(item=>`<span class="unit-attribute" title="${escape(item.label)}">${uiIcon(attributeIcon(item))}<span>${escape(item.label)}${item.value&&!/^yes$/i.test(item.value)?`: ${escape(item.value)}`:''}</span></span>`).join('')+(!expanded&&attributes.length>visible.length?`<button type="button" class="more-attributes" data-show-details="${escape(unit.id)}">View all ${attributes.length} details</button>`:'');
+}
+document.addEventListener('click',event=>{const button=event.target.closest('[data-show-details]');if(button)openDetails(button.dataset.showDetails);});
+function card(u,expanded=false) {
   const link = safeLink(u.url);
-  return `<article class="card" data-open="${escape(u.id)}" tabindex="0" aria-label="View ${escape(u.title)}">${photo(u,true)}<div class="listing-heading"><p class="listing-availability">${escape(availabilityLabel(u.available))}</p><div class="listing-title"><h3>${escape(u.title)}</h3><p class="address">${escape(u.address || u.neighborhood)}</p></div><div class="listing-rent"><strong aria-label="${escape(money(u.price))} per month">${money(u.price)}<span class="rent-period"> / mo</span></strong><span class="rent-share">${uiIcon('people')}<span>${money(u.price/state.guests)} each</span></span></div></div><div class="unit-details" aria-label="Unit attributes"><span class="unit-attribute${state.guests > u.beds ? ' bedrooms-over-capacity' : ''}">${uiIcon('bed')}<span>${u.beds === 0 ? 'Studio' : `${u.beds} ${u.beds === 1 ? 'bedroom' : 'bedrooms'}`}</span></span>${u.baths!=null?`<span class="unit-attribute">${uiIcon('bath')}<span>${u.baths} ${u.baths === 1 ? 'bathroom' : 'bathrooms'}</span></span>`:''}${u.sqft?`<span class="unit-attribute">${uiIcon('area')}<span>${u.sqft.toLocaleString()} sq ft</span></span>`:''}</div><div class="card-bottom"><div class="listing-actions" role="group" aria-label="Listing actions"><button type="button" class="like-button" data-like="${escape(u.id)}" aria-label="Like ${escape(u.title)}" aria-pressed="${!!u.likedBy?.[state.user]}">${uiIcon('heart')}</button><button type="button" class="note-button" data-note="${escape(u.id)}" aria-label="Add note to ${escape(u.title)}">${uiIcon('note-plus')}</button><button type="button" class="edit" data-edit="${u.id}" aria-label="Edit ${escape(u.title)}">${uiIcon('pencil')}</button></div><div class="liked-profiles" data-liked-by="${escape(u.id)}">${likedProfiles(u)}</div>${link?`<a class="view-listing" href="${escape(link)}" target="_blank" rel="noopener noreferrer">Original Listing ${uiIcon('arrow-up-right')}</a>`:'<span>Added manually</span>'}</div></article>`;
+  return `<article class="card" data-open="${escape(u.id)}" tabindex="0" aria-label="View ${escape(u.title)}">${photo(u,true)}<div class="listing-heading"><p class="listing-availability">${escape(availabilityLabel(u.available))}</p><div class="listing-title"><h3>${escape(u.title)}</h3><p class="address">${escape(u.address || u.neighborhood)}</p></div><div class="listing-rent"><strong aria-label="${escape(money(u.price))} per month">${money(u.price)}<span class="rent-period"> / mo</span></strong><span class="rent-share">${uiIcon('people')}<span>${money(u.price/state.guests)} each</span></span></div></div><div class="unit-details" aria-label="Unit attributes"><span class="unit-attribute${state.guests > u.beds ? ' bedrooms-over-capacity' : ''}">${uiIcon('bed')}<span>${u.beds === 0 ? 'Studio' : `${u.beds} ${u.beds === 1 ? 'bedroom' : 'bedrooms'}`}</span></span>${u.baths!=null?`<span class="unit-attribute">${uiIcon('bath')}<span>${u.baths} ${u.baths === 1 ? 'bathroom' : 'bathrooms'}</span></span>`:''}${u.sqft?`<span class="unit-attribute">${uiIcon('area')}<span>${u.sqft.toLocaleString()} sq ft</span></span>`:''}${extraAttributes(u,expanded)}</div><div class="card-bottom"><div class="listing-actions" role="group" aria-label="Listing actions"><button type="button" class="like-button" data-like="${escape(u.id)}" aria-label="Like ${escape(u.title)}" aria-pressed="${!!u.likedBy?.[state.user]}">${uiIcon('heart')}</button><button type="button" class="note-button" data-note="${escape(u.id)}" aria-label="Add note to ${escape(u.title)}">${uiIcon('note-plus')}</button><button type="button" class="edit" data-edit="${u.id}" aria-label="Edit ${escape(u.title)}">${uiIcon('pencil')}</button></div><div class="liked-profiles" data-liked-by="${escape(u.id)}">${likedProfiles(u)}</div>${link?`<a class="view-listing" href="${escape(link)}" target="_blank" rel="noopener noreferrer">Original Listing ${uiIcon('arrow-up-right')}</a>`:'<span>Added manually</span>'}</div></article>`;
 }
 async function renderMap(units) {
   const version=++mapRenderVersion;
@@ -249,7 +268,7 @@ function clearDetailMaps() {
 }
 let detailTransition=0, detailMoving=false;
 function populateDetailContent(content,unit) {
-  content.innerHTML=card(unit)+`<section class="detail-extra"><dl><div><dt>Location</dt><dd>${escape([unit.neighborhood,unit.city].filter(Boolean).join(', '))}</dd></div><div><dt>Status</dt><dd>${escape(unit.status)}</dd></div><div><dt>Available from</dt><dd>${escape(unit.available||'Not specified')}</dd></div></dl>${unit.notes?`<h3>Notes & amenities</h3><p class="detail-notes">${escape(unit.notes)}</p>`:''}</section>`;
+  content.innerHTML=card(unit,true)+`<section class="detail-extra"><dl><div><dt>Location</dt><dd>${escape([unit.neighborhood,unit.city].filter(Boolean).join(', '))}</dd></div><div><dt>Status</dt><dd>${escape(unit.status)}</dd></div><div><dt>Available from</dt><dd>${escape(unit.available||'Not specified')}</dd></div></dl>${unit.sourceNotes?`<h3>About this listing</h3><p class="detail-notes">${escape(unit.sourceNotes)}</p>`:''}${unit.notes?`<h3>Notes</h3><p class="detail-notes">${escape(unit.notes)}</p>`:''}</section>`;
   const cardNode=content.querySelector('.card');cardNode.removeAttribute('data-open');cardNode.removeAttribute('tabindex');cardNode.removeAttribute('aria-label');
 
   const images=(unit.images?.length?unit.images:[unit.imageUrl]).map(safeLink).filter(Boolean);
@@ -336,9 +355,9 @@ function syncCountOptions() {
   }
 }
 document.addEventListener('click',event=>{const button=event.target.closest('[data-count]');if(!button)return;const input=$('#unit-form').elements[button.dataset.count];input.value=button.dataset.count==='baths'&&input.value===button.dataset.value?'':button.dataset.value;syncCountOptions();});
-let importVersion=0;
+let importVersion=0,editorAttributes=[];
 function openEditor(id) {
-  importVersion++;
+  importVersion++;editorAttributes=id?(state.units.find(u=>u.id===id)?.attributes||[]):[];
   if (!state.connected) { settings(); return; }
   editing = id || null; const form = $('#unit-form'); form.reset();
   if(id) { const unit=state.units.find(u=>u.id===id); for(const [key,value] of Object.entries(unit)) if(form.elements.namedItem(key)) form.elements.namedItem(key).value=key==='images'?(value||[]).join('\n'):value??''; }
@@ -394,7 +413,7 @@ $('#guests-select').onchange=async()=>{
 };
 $('#settings-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const proposed=new URL($('#api-url').value);if(proposed.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(proposed.hostname))throw new Error('Use HTTPS for your server.');api=proposed.origin;const data=await request('/login',{method:'POST',body:JSON.stringify({user:$('#signin-user').value,code:$('#password').value})});token=data.token;state.user=data.user;localStorage.setItem('units-user',data.user);sessionStorage.setItem('units-token',token);localStorage.setItem('units-api',api);$('#password').value='';$('#settings').close();await load();}catch(error){$('#settings-message').textContent=error.message;}finally{button.disabled=false;}};
 $('#logout').onclick=async()=>{try{await request('/logout',{method:'POST'});}catch{}token='';sessionStorage.removeItem('units-token');state.units=[];state.guests=1;state.connected=false;state.user='';$('#settings').close();await load();};
-$('#unit-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const unit=Object.fromEntries(new FormData(e.target));unit.images=unit.images.split(/\n/).map(s=>s.trim()).filter(Boolean);unit.imageUrl=unit.images[0]||'';if(unit.beds==='')throw new Error('Select the number of bedrooms.');for(const key of ['price','beds','baths','sqft','lat','lng'])unit[key]=unit[key]===''?null:Number(unit[key]);await request(editing?'/units/'+editing:'/units',{method:editing?'PUT':'POST',body:JSON.stringify(unit)});$('#editor').close();await load();}catch(error){$('#form-error').textContent=error.message;}finally{button.disabled=false;}};
+$('#unit-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const unit=Object.fromEntries(new FormData(e.target));unit.attributes=editorAttributes;unit.images=unit.images.split(/\n/).map(s=>s.trim()).filter(Boolean);unit.imageUrl=unit.images[0]||'';if(unit.beds==='')throw new Error('Select the number of bedrooms.');for(const key of ['price','beds','baths','sqft','lat','lng'])unit[key]=unit[key]===''?null:Number(unit[key]);await request(editing?'/units/'+editing:'/units',{method:editing?'PUT':'POST',body:JSON.stringify(unit)});$('#editor').close();await load();}catch(error){$('#form-error').textContent=error.message;}finally{button.disabled=false;}};
 $('#delete').onclick=async()=>{if(!confirm('Delete this unit? This cannot be undone.'))return;try{await request('/units/'+editing,{method:'DELETE'});$('#editor').close();await load();}catch(e){$('#form-error').textContent=e.message;}};
 $('#editor').addEventListener('close',()=>{importVersion++;});
 $('#import').onclick=async()=>{
@@ -402,6 +421,7 @@ $('#import').onclick=async()=>{
   const initial=Object.fromEntries([...new FormData(form)]);
   const current=()=>version===importVersion&&$('#editor').open&&form.elements.url.value===url;
   const apply=data=>{
+    if(data.fields.attributes?.length)editorAttributes=data.fields.attributes;
     for(const [key,value] of Object.entries(data.fields)) {
       const input=form.elements.namedItem(key);
       if(input&&value!=null&&value!==''&&input.value===initial[key]) {input.value=key==='images'?value.join('\n'):value;initial[key]=input.value;}

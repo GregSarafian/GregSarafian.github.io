@@ -1,3 +1,4 @@
+import {mergeResearch} from './listing-attributes.mjs';
 import { researchListing } from './research-import.mjs';
 import { validateUnit, fetchListing, importListingText, missingListingFields } from './listings.mjs';
 const hash = async value => [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))].map(b=>b.toString(16).padStart(2,'0')).join('');
@@ -66,6 +67,28 @@ export default { async fetch(request,env,ctx) {
       const unit=validateUnit(await body(request)),id=crypto.randomUUID(),createdAt=new Date().toISOString();
       await env.DB.prepare('INSERT INTO units (id,data,created_at) VALUES (?,?,?)').bind(id,JSON.stringify(unit),createdAt).run();return json({...unit,id,createdAt},201);
     }
+    const researchRefresh=path.match(/^\/api\/units\/([\w-]+)\/research$/);
+    if(researchRefresh&&request.method==='POST') {
+      const row=await env.DB.prepare('SELECT data FROM units WHERE id=?').bind(researchRefresh[1]).first();
+      if(!row)throw error('Unit not found.',404);
+      const original=JSON.parse(row.data);
+      if(!original.url)throw error('This listing has no source URL.');
+      await rateLimit(env.DB,'research-minute',2,60);
+      await rateLimit(env.DB,'research-day',30,86400);
+      const result=await researchListing(original.url,env);
+      if(!Object.keys(result.fields).length)throw error('No verified listing details were found.');
+      // Re-read after research so notes and likes added during the request survive.
+      const latest=await env.DB.prepare('SELECT data FROM units WHERE id=?').bind(researchRefresh[1]).first();
+      if(!latest)throw error('Unit was deleted during research.',409);
+      const current=JSON.parse(latest.data);
+      if(current.url!==original.url)throw error('Listing URL changed during research. Retry.',409);
+      for(const key of Object.keys(result.fields))if(JSON.stringify(current[key])!==JSON.stringify(original[key]))delete result.fields[key];
+      const merged=mergeResearch(current,result);
+      const saved={...merged,...validateUnit(merged)};
+      const update=await env.DB.prepare('UPDATE units SET data=? WHERE id=? AND data=?').bind(JSON.stringify(saved),researchRefresh[1],latest.data).run();
+      if(!(update.meta?.changes??update.changes))throw error('Listing changed while saving. Retry.',409);
+      return json({fields:result.fields,missing:result.missing,attributeCount:saved.attributes.length,photoCount:saved.images.length});
+    }
     const refresh=path.match(/^\/api\/units\/([\w-]+)\/enrich$/);
     if(refresh&&request.method==='POST'){
       const row=await env.DB.prepare('SELECT data FROM units WHERE id=?').bind(refresh[1]).first();
@@ -76,7 +99,7 @@ export default { async fetch(request,env,ctx) {
       const imported=await fetchListing(unit.url);
       const fields=missingListingFields(unit,imported.fields);
       if(Object.keys(fields).length){
-        const merged=validateUnit({...unit,...fields});
+        const merged={...unit,...validateUnit({...unit,...fields})};
         // Compare-and-swap avoids overwriting edits made while the source was loading.
         const result=await env.DB.prepare('UPDATE units SET data=? WHERE id=? AND data=?').bind(JSON.stringify(merged),refresh[1],row.data).run();
         if(!(result.meta?.changes??result.changes))return json({fields:{}});
@@ -105,7 +128,7 @@ export default { async fetch(request,env,ctx) {
     const match=path.match(/^\/api\/units\/([\w-]+)$/);
     if(match&&['PUT','DELETE'].includes(request.method)){
       const row=await env.DB.prepare('SELECT id,data FROM units WHERE id=?').bind(match[1]).first();if(!row)throw error('Unit not found.',404);
-      if(request.method==='PUT'){const input=await body(request);const unit=validateUnit({...input,liked:input.liked??JSON.parse(row.data).liked??false});await env.DB.prepare("UPDATE units SET data=json_set(?,'$.likedBy',json(coalesce(json_extract(data,'$.likedBy'),'{}')),'$.liked',json(coalesce(json_extract(data,'$.liked'),'false'))) WHERE id=?").bind(JSON.stringify(unit),match[1]).run();}
+      if(request.method==='PUT'){const input=await body(request);const unit=validateUnit({...JSON.parse(row.data),...input,liked:input.liked??JSON.parse(row.data).liked??false});await env.DB.prepare("UPDATE units SET data=json_set(?,'$.likedBy',json(coalesce(json_extract(data,'$.likedBy'),'{}')),'$.liked',json(coalesce(json_extract(data,'$.liked'),'false'))) WHERE id=?").bind(JSON.stringify(unit),match[1]).run();}
       else await env.DB.prepare('DELETE FROM units WHERE id=?').bind(match[1]).run();
       return json({ok:true});
     }

@@ -833,3 +833,9 @@ button:not(.nav):not(.detail-peek):not(.photo-arrow), .view-listing, .brand, .to
 
 #import-evidence { font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 #import-evidence a { color: var(--accent); }
+
+.unit-attribute { min-width: 0; align-items: flex-start; }
+.unit-attribute > .ui-icon { flex-shrink: 0; margin-top: 2px; }
+.more-attributes { grid-column: 1 / -1; justify-self: start; border: 0; padding: 0; background: transparent; box-shadow: none; color: var(--secondary); font-size: 13px; text-decoration: underline; }
+.detail-view-content .unit-details { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+@media(max-width:700px) { .detail-view-content .unit-details { grid-template-columns: repeat(2,minmax(0,1fr)); } }

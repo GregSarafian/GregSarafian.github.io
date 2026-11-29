@@ -34,3 +34,11 @@ test('research normalizes observed monthly price and written availability dates'
  const data=parseResearch(response([field('price','$3,300/month'),field('available','Nov. 30, 2026')]),url);
  assert.equal(data.fields.price,3300);assert.equal(data.fields.available,'2026-11-30');
 });
+
+test('structured amenities require evidence for the exact source property',()=>{
+ const input=response([]);
+ const message=input.output[1].content[0],data=JSON.parse(message.text);
+ data.attributes=[{kind:'amenity',label:'WiFi',value:'Included',sourceUrl:url,evidence:'WiFi'}, {kind:'fee',label:'Deposit',value:'$500',sourceUrl:url.replace('1002917','999'),evidence:'Deposit $500'}];
+ message.text=JSON.stringify(data);
+ assert.deepEqual(parseResearch(input,url).fields.attributes,[{kind:'amenity',label:'WiFi',value:'Included'}]);
+});

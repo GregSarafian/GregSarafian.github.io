@@ -1,12 +1,15 @@
+import {validateAttributes} from './listing-attributes.mjs';
 import { detailedFields, locationFields, propertyLocation } from './import-details.mjs';
 export const cities = ['San Diego', 'New York', 'San Francisco', 'Mexico City', 'Hawaii'];
 export const statuses = ['Saved', 'Contacted', 'Tour scheduled', 'Applied', 'Passed'];
 export function validateUnit(input) {
   if (!input || typeof input !== 'object') throw new Error('A listing is required.');
   const out = {};
+  out.attributes=validateAttributes(input.attributes);
+  if(input.lastResearchedAt)out.lastResearchedAt=String(input.lastResearchedAt).slice(0,30);
   if(input.liked!==undefined&&typeof input.liked!=='boolean')throw new Error('Invalid liked value.');
   out.liked=input.liked??false;
-  for (const [key, max] of Object.entries({ title:200, city:100, neighborhood:100, address:300, url:2000, imageUrl:2000, status:30, notes:5000, available:10 })) {
+  for (const [key, max] of Object.entries({ title:200, city:100, neighborhood:100, address:300, url:2000, imageUrl:2000, status:30, notes:5000, sourceNotes:5000, available:10 })) {
     if (input[key] != null && typeof input[key] !== 'string') throw new Error(`Invalid ${key}.`);
     out[key] = (input[key] || '').trim();
     if (out[key].length > max) throw new Error(`${key} is too long.`);

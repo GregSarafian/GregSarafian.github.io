@@ -148,3 +148,22 @@ test('URL research requires authentication and does not save units when unconfig
   assert.equal((await (await call('/workspace','GET',undefined,token)).json()).units.length,0);
  } finally {sqlite.close();}
 });
+
+test('saved listing research refresh preserves notes, likes and status while adding attributes',async()=>{
+ const {call,sqlite,env}=fixture(),oldFetch=globalThis.fetch;
+ try {
+  env.OPENAI_API_KEY='test-key';
+  const url='https://www.furnishedfinder.com/property/1002917_1';
+  const {token}=await (await call('/login','POST',{user:'Greg',code:'greg-test-code'})).json();
+  const {id}=await (await call('/units','POST',{...unit,url,notes:'Personal note',status:'Contacted'},token)).json();
+  await call('/units/'+id+'/like','PUT',{liked:true},token);
+  const result={listingUrl:url,fields:[{field:'price',value:'3300',sourceUrl:url,evidence:'$3,300 /month'},{field:'notes',value:'Source description',sourceUrl:url,evidence:'Description'}],images:[],attributes:[{kind:'amenity',label:'WiFi',value:'Included',sourceUrl:url,evidence:'WiFi'}],warnings:[]};
+  globalThis.fetch=async()=>Response.json({status:'completed',output:[{type:'web_search_call',action:{url}},{type:'message',content:[{type:'output_text',text:JSON.stringify(result)}]}]});
+  assert.equal((await call('/units/'+id+'/research','POST',{},token)).status,200);
+  let saved=(await (await call('/workspace','GET',undefined,token)).json()).units[0];
+  assert.equal(saved.price,3300);assert.equal(saved.notes,'Personal note');assert.equal(saved.status,'Contacted');assert.equal(saved.likedBy.Greg,true);assert.equal(saved.sourceNotes,'Source description');assert.equal(saved.attributes[0].label,'WiFi');
+  await call('/units/'+id,'PUT',{...unit,price:3400},token);
+  saved=(await (await call('/workspace','GET',undefined,token)).json()).units[0];
+  assert.equal(saved.attributes[0].label,'WiFi');assert.equal(saved.sourceNotes,'Source description');assert.equal(saved.likedBy.Greg,true);
+ }finally{globalThis.fetch=oldFetch;sqlite.close();}
+});

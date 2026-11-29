@@ -86,7 +86,7 @@ photos are missing (or the site blocks access), it calls the authenticated
 Set the server-only key with `npx wrangler secret put OPENAI_API_KEY`.
 The default model is `gpt-5.4-mini`; `OPENAI_IMPORT_MODEL` can override it.
 The OpenAI Responses API uses domain-restricted web search and structured output,
-with at most 4 tool calls, 5,000 output tokens, and a 90-second request timeout.
+with at most 4 tool calls, 9,000 output tokens, and a 90-second request timeout.
 Research is limited to 2 requests/minute and 30/day across the workspace.
 These bounds limit usage, but are not a dollar-denominated spending cap.
 
@@ -98,3 +98,9 @@ FF image URLs must match the property/subunit path. No research call saves a uni
 the user reviews the form and saves it. Copied-text import remains available and
 does not call OpenAI. Research is only invoked for explicit Auto-fill, not when
 loading saved listings or during background enrichment.
+
+Saved listing refresh: authenticated `POST /api/units/:id/research` researches the
+source, merges verified fields, and stores typed attributes plus a separate
+`sourceNotes` description. Personal notes, likes, status and concurrent edits
+are preserved. Changed street addresses clear previous coordinates for geocoding.
+The card shows six extra attributes; its expanded view shows all attributes.
