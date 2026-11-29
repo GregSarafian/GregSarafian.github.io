@@ -69,7 +69,7 @@ export function extractListing(html, sourceURL = '') {
   const result = Object.fromEntries(Object.entries(fields).filter(([,v])=>v!==null&&v!==''));
   const details=detailedFields(html,sourceURL);
   for(const [key,value] of Object.entries(details)) if(result[key]==null) result[key]=value;
-  const gallery=[...new Set([...imageCandidates(details.images),...imageCandidates(property.image),...imageCandidates(property.photo)].map(value=>photoURL(value,sourceURL)).filter(Boolean))].slice(0,20);
+  const gallery=[...new Set((details.images?.length ? imageCandidates(details.images) : [...imageCandidates(property.image),...imageCandidates(property.photo)]).map(value=>photoURL(value,sourceURL)).filter(Boolean))].slice(0,20);
   delete result.images;
   if(gallery.length){result.images=gallery;result.imageUrl=gallery[0];}
   if(locality) Object.assign(result,locationFields(locality));
