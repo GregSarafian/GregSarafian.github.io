@@ -810,7 +810,7 @@ header { justify-content: flex-end; }
   #results.list .card > .card-bottom { align-self: stretch; margin-top: auto; padding-top: 18px; }
 }
 
-.top-nav .brand-logo { display: block; width: 91px; height: 40px; object-fit: contain; }
+.top-nav .brand-logo { display: block; width: 72.8px; height: 32px; object-fit: contain; }
 [data-theme="dark"] .top-nav .brand-logo { filter: invert(1); }
 
 /* Default hover feedback preserves each control's normal fill and selected state. */
