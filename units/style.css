@@ -806,3 +806,15 @@ header { justify-content: flex-end; }
 #note-text { width: 100%; resize: vertical; }
 #note-error { color: #c92a2a; font-size: 13px; }
 .card-bottom { flex-wrap: wrap; }
+
+/* Stretch each grid row and let shorter cards push their actions to its baseline. */
+#results .cards { align-items: stretch; }
+#results:not(.list) .cards > .card { display: flex; flex-direction: column; }
+#results:not(.list) .card > .unit-photo { flex-shrink: 0; }
+#results:not(.list) .card > .card-bottom { margin-top: auto; padding-top: 18px; }
+#results.list .card > .card-bottom { align-self: end; }
+@media (max-width: 600px) {
+  #results.list .cards > .card { display: flex; flex-direction: column; }
+  #results.list .card > .unit-photo { flex-shrink: 0; }
+  #results.list .card > .card-bottom { align-self: stretch; margin-top: auto; padding-top: 18px; }
+}
