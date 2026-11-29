@@ -793,3 +793,16 @@ header { justify-content: flex-end; }
 #unit-detail.detail-opening #detail-neighbors { animation: detail-neighbors-in 440ms ease both; }
 @keyframes detail-backdrop-in { from { background: transparent; backdrop-filter: blur(0); } to { background: rgb(0 0 0 / 45%); backdrop-filter: blur(3px); } }
 @keyframes detail-neighbors-in { 0%, 35% { opacity: 0; } 100% { opacity: 1; } }
+
+.listing-actions { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.card-bottom .listing-actions button { order: initial; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 36px; width: 36px; min-width: 36px; height: 36px; min-height: 36px; margin: 0; padding: 0; border: 1px solid var(--control-outline); border-radius: 50%; background: var(--control); color: var(--text); box-shadow: 0 2px 3px rgb(0 0 0 / 3%); }
+.card-bottom .listing-actions button:hover { background: var(--hover); }
+.card-bottom .listing-actions .like-button[aria-pressed="true"] { color: #e23445; }
+.listing-actions .ui-icon { width: 18px; height: 18px; }
+.note-button .ui-icon { transform: rotate(-10deg); --note-fill: none; }
+.note-button:hover .ui-icon, .note-button:focus-visible .ui-icon { --note-fill: #fff29b; color: #806b22; }
+#note-dialog { width: min(420px, calc(100vw - 32px)); }
+#note-listing { font-size: 13px; margin: -6px 0 18px; }
+#note-text { width: 100%; resize: vertical; }
+#note-error { color: #c92a2a; font-size: 13px; }
+.card-bottom { flex-wrap: wrap; }

@@ -1,7 +1,7 @@
 import { resolveMapLocations, groupMapLocations, neighborhoodLocation, neighborhoodRadius } from './map-locations.js?v=2';
 import { appleMaps, appleGeocode, appleMapOptions, neighborhoodOverlay } from './apple-maps.js?v=3';
 import { budgetBounds, withinBudget, budgetHistogram } from './budget.js';
-const uiIcon = name => `<svg class="ui-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="/units/icons/ui.svg?v=6#${name}"></use></svg>`;
+const uiIcon = name => `<svg class="ui-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="/units/icons/ui.svg?v=7#${name}"></use></svg>`;
 const $ = s => document.querySelector(s);
 const cities = ['San Diego', 'New York', 'San Francisco', 'Mexico City', 'Hawaii'];
 const cityShortNames = { 'San Diego': 'SD', 'New York': 'NYC', 'San Francisco': 'SF', 'Mexico City': 'CDMX', 'Hawaii': 'HI' };
@@ -191,6 +191,20 @@ document.addEventListener('click',async event=>{
   catch(error){notice(error.message);}
   finally{pendingLikes.delete(id);paint(!!unit.liked,false);}
 });
+let noting=null;
+document.addEventListener('click',event=>{
+  const button=event.target.closest('[data-note]');if(!button)return;
+  const unit=state.units.find(u=>u.id===button.dataset.note);if(!unit)return;
+  noting=unit.id;$('#note-listing').textContent=unit.title;$('#note-text').value='';$('#note-error').textContent='';$('#note-dialog').showModal();$('#note-text').focus();
+});
+$('#note-form').onsubmit=async event=>{
+  event.preventDefault();const button=event.submitter,id=noting;button.disabled=true;
+  try{
+    const data=await request('/units/'+id+'/notes',{method:'POST',body:JSON.stringify({note:$('#note-text').value})});
+    const unit=state.units.find(u=>u.id===id);if(unit)unit.notes=data.notes;
+    $('#note-dialog').close();render();
+  }catch(error){$('#note-error').textContent=error.message;}finally{button.disabled=false;}
+};
 function availabilityLabel(value) {
   if(!value)return 'Availability TBD';
   const date=new Date(`${value}T12:00:00Z`);
@@ -198,7 +212,7 @@ function availabilityLabel(value) {
 }
 function card(u) {
   const link = safeLink(u.url);
-  return `<article class="card" data-open="${escape(u.id)}" tabindex="0" aria-label="View ${escape(u.title)}">${photo(u,true)}<div class="listing-heading"><p class="listing-availability">${escape(availabilityLabel(u.available))}</p><div class="listing-title"><h3>${escape(u.title)}</h3><p class="address">${escape(u.address || u.neighborhood)}</p></div><div class="listing-rent"><strong aria-label="${escape(money(u.price))} per month">${money(u.price)}<span class="rent-period"> / mo</span></strong><span class="rent-share">${uiIcon('people')}<span>${money(u.price/state.guests)} each</span></span></div></div><div class="unit-details" aria-label="Unit attributes"><span class="unit-attribute${state.guests > u.beds ? ' bedrooms-over-capacity' : ''}">${uiIcon('bed')}<span>${u.beds === 0 ? 'Studio' : `${u.beds} ${u.beds === 1 ? 'bedroom' : 'bedrooms'}`}</span></span>${u.baths!=null?`<span class="unit-attribute">${uiIcon('bath')}<span>${u.baths} ${u.baths === 1 ? 'bathroom' : 'bathrooms'}</span></span>`:''}${u.sqft?`<span class="unit-attribute">${uiIcon('area')}<span>${u.sqft.toLocaleString()} sq ft</span></span>`:''}</div><div class="card-bottom"><button type="button" class="like-button" data-like="${escape(u.id)}" aria-label="Like ${escape(u.title)}" aria-pressed="${!!u.liked}">${uiIcon('heart')}</button>${link?`<a class="view-listing" href="${escape(link)}" target="_blank" rel="noopener noreferrer">Original Listing ${uiIcon('arrow-up-right')}</a>`:'<span>Added manually</span>'}<button class="edit" data-edit="${u.id}" aria-label="Edit ${escape(u.title)}">${uiIcon('more')}</button></div></article>`;
+  return `<article class="card" data-open="${escape(u.id)}" tabindex="0" aria-label="View ${escape(u.title)}">${photo(u,true)}<div class="listing-heading"><p class="listing-availability">${escape(availabilityLabel(u.available))}</p><div class="listing-title"><h3>${escape(u.title)}</h3><p class="address">${escape(u.address || u.neighborhood)}</p></div><div class="listing-rent"><strong aria-label="${escape(money(u.price))} per month">${money(u.price)}<span class="rent-period"> / mo</span></strong><span class="rent-share">${uiIcon('people')}<span>${money(u.price/state.guests)} each</span></span></div></div><div class="unit-details" aria-label="Unit attributes"><span class="unit-attribute${state.guests > u.beds ? ' bedrooms-over-capacity' : ''}">${uiIcon('bed')}<span>${u.beds === 0 ? 'Studio' : `${u.beds} ${u.beds === 1 ? 'bedroom' : 'bedrooms'}`}</span></span>${u.baths!=null?`<span class="unit-attribute">${uiIcon('bath')}<span>${u.baths} ${u.baths === 1 ? 'bathroom' : 'bathrooms'}</span></span>`:''}${u.sqft?`<span class="unit-attribute">${uiIcon('area')}<span>${u.sqft.toLocaleString()} sq ft</span></span>`:''}</div><div class="card-bottom"><div class="listing-actions" role="group" aria-label="Listing actions"><button type="button" class="like-button" data-like="${escape(u.id)}" aria-label="Like ${escape(u.title)}" aria-pressed="${!!u.liked}">${uiIcon('heart')}</button><button type="button" class="note-button" data-note="${escape(u.id)}" aria-label="Add note to ${escape(u.title)}">${uiIcon('note-plus')}</button><button type="button" class="edit" data-edit="${u.id}" aria-label="Edit ${escape(u.title)}">${uiIcon('pencil')}</button></div>${link?`<a class="view-listing" href="${escape(link)}" target="_blank" rel="noopener noreferrer">Original Listing ${uiIcon('arrow-up-right')}</a>`:'<span>Added manually</span>'}</div></article>`;
 }
 async function renderMap(units) {
   const version=++mapRenderVersion;
@@ -261,7 +275,7 @@ function openDetails(id, source=null) {
   clearDetailMaps();
   content.innerHTML=card(unit)+`<section class="detail-extra"><dl><div><dt>Location</dt><dd>${escape([unit.neighborhood,unit.city].filter(Boolean).join(', '))}</dd></div><div><dt>Status</dt><dd>${escape(unit.status)}</dd></div><div><dt>Available from</dt><dd>${escape(unit.available||'Not specified')}</dd></div></dl>${unit.notes?`<h3>Notes & amenities</h3><p class="detail-notes">${escape(unit.notes)}</p>`:''}</section>`;
   const cardNode=content.querySelector('.card');cardNode.removeAttribute('data-open');cardNode.removeAttribute('tabindex');cardNode.removeAttribute('aria-label');
-  content.querySelector('.edit').remove();
+
   const images=(unit.images?.length?unit.images:[unit.imageUrl]).map(safeLink).filter(Boolean);
   if(images.length>1)content.querySelector('[data-gallery]').insertAdjacentHTML('afterend',`<div class="photo-thumbnails" role="group" aria-label="Listing photos">${images.map((src,index)=>`<button type="button" data-photo-index="${index}" aria-label="Show photo ${index+1} of ${images.length}" aria-pressed="${index===0}"><img src="${escape(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></button>`).join('')}</div>`);
 
@@ -306,7 +320,7 @@ function openEditor(id) {
   syncCountOptions();
   $('#editor-title').textContent=id?'Edit unit':'Add a unit'; $('#delete').hidden=!id; $('#form-error').textContent=''; $('#import-message').textContent='Paste a listing to import details, or enter everything below.'; $('#editor').showModal();
 }
-document.addEventListener('click', e=>{ const city=e.target.closest('[data-city]'), edit=e.target.closest('[data-edit]'), view=e.target.closest('[data-view]'); if(city){state.city=city.dataset.city;$('#neighborhood').value='';render();} if(edit)openEditor(edit.dataset.edit); const listing=e.target.closest('[data-open]'); if(listing&&!e.target.closest('a,button,input,select,.photo-map'))openDetails(listing.dataset.open,listing); if(view){state.view=view.dataset.view;render();} if(e.target.closest('.close')) e.target.closest('dialog').close(); });
+document.addEventListener('click', e=>{ const city=e.target.closest('[data-city]'), edit=e.target.closest('[data-edit]'), view=e.target.closest('[data-view]'); if(city){state.city=city.dataset.city;$('#neighborhood').value='';render();} if(edit){if($('#unit-detail').open)$('#unit-detail').close();openEditor(edit.dataset.edit);} const listing=e.target.closest('[data-open]'); if(listing&&!e.target.closest('a,button,input,select,.photo-map'))openDetails(listing.dataset.open,listing); if(view){state.view=view.dataset.view;render();} if(e.target.closest('.close')) e.target.closest('dialog').close(); });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-open]')){e.preventDefault();openDetails(e.target.dataset.open,e.target);}});
 for(const id of ['neighborhood','beds','status','search','sort']) $('#'+id).addEventListener('input',render);
 let budgetCeiling=10000;

@@ -79,6 +79,16 @@ export default { async fetch(request,env,ctx) {
       }
       return json({fields});
     }
+    const noteMatch=path.match(/^\/api\/units\/([\w-]+)\/notes$/);
+    if(noteMatch&&request.method==='POST'){
+      const {note}=await body(request);if(typeof note!=='string'||!note.trim()||note.length>5000)throw error('Enter a note of up to 5,000 characters.');
+      const row=await env.DB.prepare('SELECT data FROM units WHERE id=?').bind(noteMatch[1]).first();if(!row)throw error('Unit not found.',404);
+      const unit=JSON.parse(row.data),notes=[unit.notes,note.trim()].filter(Boolean).join('\n\n');
+      if(notes.length>5000)throw error('This listing has reached the 5,000-character note limit. Shorten existing notes in Edit first.');
+      const result=await env.DB.prepare("UPDATE units SET data=json_set(data,'$.notes',?) WHERE id=? AND data=?").bind(notes,noteMatch[1],row.data).run();
+      if(!(result.meta?.changes??result.changes))throw error('The listing changed. Please try saving your note again.',409);
+      return json({notes});
+    }
     const like=path.match(/^\/api\/units\/([\w-]+)\/like$/);
     if(like&&request.method==='PUT'){
       const {liked}=await body(request);if(typeof liked!=='boolean')throw error('Invalid liked value.');

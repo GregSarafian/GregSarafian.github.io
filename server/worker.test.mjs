@@ -94,3 +94,14 @@ test('likes persist without changing listing data and survive edits from older f
  saved=(await (await call('/workspace','GET',undefined,token)).json()).units[0];assert.equal(saved.liked,false);
  sqlite.close();
 });
+
+test('quick notes append without replacing amenities or other listing fields',async()=>{
+ const {call,sqlite}=fixture();const {token}=await (await call('/login','POST',{password:'test-only-password-long'})).json();
+ const {id}=await (await call('/units','POST',{...unit,notes:'Amenities: WiFi'},token)).json();
+ const path='/units/'+id+'/notes';
+ assert.equal((await call(path,'POST',{note:'Nice view'})).status,401);
+ assert.equal((await call(path,'POST',{note:'   '},token)).status,400);
+ const response=await call(path,'POST',{note:'Nice view'},token);assert.equal(response.status,200);assert.equal((await response.json()).notes,'Amenities: WiFi\n\nNice view');
+ const saved=(await (await call('/workspace','GET',undefined,token)).json()).units[0];assert.equal(saved.price,unit.price);assert.equal(saved.notes,'Amenities: WiFi\n\nNice view');
+ assert.equal((await call(path,'POST',{note:'x'.repeat(5000)},token)).status,400);sqlite.close();
+});
