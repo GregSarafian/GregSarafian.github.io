@@ -184,3 +184,13 @@ test('daily review routes require sign-in and report empty queue before first ru
  assert.equal((await (await call('/review','GET',undefined,token)).json()).lastRun.summary,'No verified matches');
  sqlite.close();
 });
+
+test('review exposes cloud run failure without leaking internal report data',async()=>{
+ const {call,sqlite,env}=fixture();env.RENTAL_SEARCH={};
+ sqlite.exec(readFileSync(new URL('./migrations/0004_cloud_search.sql',import.meta.url),'utf8'));
+ sqlite.prepare('INSERT INTO cloud_search_runs (date,instance_id,state,started_at,report) VALUES (?,?,?,?,?)').run('2026-11-29','run','failed','2026-11-29T15:00:00Z',JSON.stringify({summary:'API temporarily unavailable',internal:'private'}));
+ const {token}=await (await call('/login','POST',{user:'Greg',code:'greg-test-code'})).json();
+ const response=await call('/review','GET',undefined,token);assert.equal(response.status,200);
+ const data=await response.json();assert.equal(data.cloudRun.state,'failed');assert.equal(data.cloudRun.message,'API temporarily unavailable');assert.equal(data.cloudRun.report,undefined);
+ sqlite.close();
+});
