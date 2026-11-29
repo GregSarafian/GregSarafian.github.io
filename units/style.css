@@ -418,3 +418,34 @@ header { justify-content: flex-end; }
 @media (max-width: 600px) {
   .toolbar .results-bar { margin-left: 0; max-width: 100%; }
 }
+
+/* Aave-style toolbar: outlined pills, quiet search, paired chevrons. */
+.toolbar { gap: 8px; }
+.toolbar .filters { gap: 8px; }
+.toolbar .filters select, .toolbar .filters input, .toolbar .sort-label,
+.toolbar .search-pill, .toolbar .views {
+  height: 40px;
+  border: 1px solid var(--control-outline);
+  border-radius: 999px;
+  background-color: var(--control);
+  box-shadow: 0 2px 3px rgb(0 0 0 / 3%);
+}
+.toolbar .filters select, .toolbar .filters input { font-size: 14px; padding-left: 16px; }
+.toolbar select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='20' viewBox='0 0 16 20' fill='none' stroke='%23858585' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 6 3-3 3 3M5 14l3 3 3-3'/%3E%3C/svg%3E");
+  background-position: right 12px center;
+  padding-right: 36px;
+  cursor: pointer;
+}
+.toolbar .search-pill { display: flex; align-items: center; gap: 10px; padding: 0 16px; width: 190px; max-width: 100%; color: var(--muted); background: transparent; box-shadow: none; }
+.toolbar .search-pill input { width: 100%; min-width: 0; padding: 0; border: 0; background: transparent; box-shadow: none; font-size: 14px; outline: none; }
+.toolbar .search-pill:focus-within, .toolbar .sort-label:focus-within { outline: 2px solid var(--purple); outline-offset: 3px; }
+.toolbar .search-pill .ui-icon { flex-shrink: 0; }
+.toolbar .filter-divider { height: 12px; width: 1px; background: var(--line); margin: 0 2px; }
+.toolbar .results-bar { margin-left: 0; }
+.toolbar .sort-label { display: flex; align-items: center; gap: 4px; padding-left: 16px; color: var(--secondary); font-weight: 500; }
+.toolbar .sort-label select { height: 38px; padding-top: 0; padding-bottom: 0; padding-left: 0; border: 0; background-color: transparent; box-shadow: none; color: var(--text); font-size: 14px; font-weight: 500; outline: none; }
+.toolbar .views { padding: 3px; gap: 2px; background: transparent; }
+.toolbar .views button { height: 32px; min-width: 36px; padding: 4px 8px; color: var(--muted); }
+.toolbar .views button.active { color: var(--text); background: var(--selected); box-shadow: none; }
+@media (max-width: 600px) { .toolbar .filter-divider { display: none; } }
