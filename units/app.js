@@ -52,6 +52,16 @@ function filtered() {
   const items = state.units.filter(u => (!state.city || u.city === state.city) && (!$('#neighborhood').value || u.neighborhood === $('#neighborhood').value) && (bed === '' || (bed === '4' ? u.beds >= 4 : u.beds === Number(bed))) && withinBudget(u.price, state.budget) && (!$('#status').value || u.status === $('#status').value) && [u.title,u.address,u.neighborhood,u.city,u.notes].join(' ').toLowerCase().includes(query));
   return items.sort((a,b) => ({ 'price-asc': a.price-b.price, 'price-desc': b.price-a.price, beds: b.beds-a.beds, size: (b.sqft||0)-(a.sqft||0), recent: b.createdAt.localeCompare(a.createdAt) }[$('#sort').value]));
 }
+function updateCityIndicator() {
+  const nav=$('.city-nav'), active=nav.querySelector('.nav.active');
+  if(!active)return;
+  let indicator=nav.querySelector('.city-indicator');
+  if(!indicator){indicator=document.createElement('span');indicator.className='city-indicator';indicator.setAttribute('aria-hidden','true');nav.append(indicator);}
+  const tabRect=active.getBoundingClientRect(),navRect=nav.getBoundingClientRect();
+  indicator.style.width=`${Math.max(0,tabRect.width-20)}px`;
+  indicator.style.transform=`translateX(${tabRect.left-navRect.left+nav.scrollLeft+10}px)`;
+  if(!indicator.hasAttribute('data-ready'))requestAnimationFrame(()=>indicator.setAttribute('data-ready',''));
+}
 function render() {
   clearMiniMaps();
   const {min,max}=state.budget;
@@ -59,6 +69,7 @@ function render() {
   $('#budget-button').classList.toggle('is-filtered', min>0 || max!==null);
   $('#cities').innerHTML = cities.map(city => `<button class="nav ${state.city === city ? 'active' : ''}" data-city="${city}" aria-label="${city}" title="${city}"><span class="city-label">${cityIcon(city)}<span class="city-name-full">${city}</span><span class="city-name-short" aria-hidden="true">${cityShortNames[city]}</span></span><span class="city-count">${state.units.filter(u=>u.city===city).length}</span></button>`).join('');
   $('[data-city=""]').classList.toggle('active', !state.city); $('#all-count').textContent = state.units.length;
+  updateCityIndicator();
   const neighborhood = $('#neighborhood').value;
   $('#neighborhood').innerHTML = '<option value="">All neighborhoods</option>' + [...new Set(state.units.filter(u => !state.city || u.city === state.city).map(u => u.neighborhood))].sort().map(n => `<option>${escape(n)}</option>`).join('');
   $('#neighborhood').value = [...$('#neighborhood').options].some(o=>o.value===neighborhood) ? neighborhood : '';
@@ -213,6 +224,9 @@ $('#unit-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;b
 $('#delete').onclick=async()=>{if(!confirm('Delete this unit? This cannot be undone.'))return;try{await request('/units/'+editing,{method:'DELETE'});$('#editor').close();await load();}catch(e){$('#form-error').textContent=e.message;}};
 $('#import').onclick=async()=>{const b=$('#import');b.disabled=true;$('#import-message').textContent='Reading listing details…';try{const data=await request('/import',{method:'POST',body:JSON.stringify({url:$('#unit-form').elements.url.value,text:$('#import-text').value.trim()})});for(const [k,v]of Object.entries(data.fields))if(v!==null&&v!==''&&$('#unit-form').elements.namedItem(k))$('#unit-form').elements.namedItem(k).value=v;syncCountOptions();$('#import-message').textContent=data.message;}catch(e){$('#import-message').textContent=e.message+' You can paste the listing text below and retry Auto-fill, or enter details manually.';}finally{b.disabled=false;}};
 $('#geocode').onclick=async()=>{const b=$('#geocode');b.disabled=true;try{const f=$('#unit-form');if(!f.elements.address.value.trim())throw new Error('Enter a street address first.');const data=await request('/geocode',{method:'POST',body:JSON.stringify({address:f.elements.address.value,city:f.elements.city.value})});f.elements.lat.value=data.lat;f.elements.lng.value=data.lng;$('#form-error').textContent='Map location found. Verify the address and coordinates before saving.';}catch(e){$('#form-error').textContent=e.message;}finally{b.disabled=false;}};
+new ResizeObserver(updateCityIndicator).observe($('.city-nav'));
+window.addEventListener('resize',updateCityIndicator);
+document.fonts.ready.then(updateCityIndicator);
 await load();
 const themeMedia = matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(preference) {
