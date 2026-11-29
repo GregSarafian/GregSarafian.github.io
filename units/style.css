@@ -635,3 +635,11 @@ header { justify-content: flex-end; }
   .city-nav .nav, .city-nav .nav.active { min-width: 48px; }
   .city-nav .nav .city-label { gap: 0; }
 }
+
+.city-nav .city-art, .city-nav .all-cities-icon { transition: transform 160ms ease; transform-origin: center; }
+@media (hover: hover) {
+  .city-nav .nav:hover .city-art, .city-nav .nav:hover .all-cities-icon { transform: scale(1.12); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .city-nav .city-art, .city-nav .all-cities-icon { transition: none; }
+}
