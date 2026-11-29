@@ -92,6 +92,10 @@ test('likes persist without changing listing data and survive edits from older f
  await call('/units/'+id,'PUT',{...unit,price:4200},token);
  let saved=(await (await call('/workspace','GET',undefined,token)).json()).units[0];
  assert.equal(saved.likedBy.Greg,true);assert.equal(saved.price,4200);
+ sqlite.prepare("UPDATE units SET data=json_set(data,'$.liked',0) WHERE id=?").run(id);
+ assert.equal((await call('/units/'+id,'PUT',{images:['https://photos.example.com/gallery.jpg']},token)).status,200);
+ saved=(await (await call('/workspace','GET',undefined,token)).json()).units[0];
+ assert.equal(saved.likedBy.Greg,true);assert.equal(saved.price,4200);assert.equal(saved.images.length,1);
  await call(path,'PUT',{liked:false},token);
  saved=(await (await call('/workspace','GET',undefined,token)).json()).units[0];assert.equal(saved.likedBy.Greg,false);
  sqlite.close();
