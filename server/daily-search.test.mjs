@@ -2,9 +2,9 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
-import {candidate,ingestRun,decideCandidate} from './daily-search.mjs';
+import {candidate,ingestRun,decideCandidate,petPermission,removeIneligibleCandidates} from './daily-search.mjs';
 const now=new Date('2026-11-29T15:00:00Z');
-const sample=()=>({unit:{url:'https://www.furnishedfinder.com/property/123_1?budget=4000',title:'Coastal home',neighborhood:'Encinitas',price:4000,beds:2,baths:1,available:'2027-01-15'},evidence:{price:'$4000 monthly',beds:'2 bedrooms',baths:'1 bathroom',neighborhood:'Encinitas'},verifiedAt:now.toISOString(),stayEvidence:'3 month minimum'});
+const sample=()=>({unit:{url:'https://www.furnishedfinder.com/property/123_1?budget=4000',title:'Coastal home',neighborhood:'Encinitas',price:4000,beds:2,baths:1,available:'2027-01-15',attributes:[{kind:'policy',label:'Pets',value:'Allowed'}]},evidence:{price:'$4000 monthly',beds:'2 bedrooms',baths:'1 bathroom',neighborhood:'Encinitas',pets:'Pets Allowed'},verifiedAt:now.toISOString(),stayEvidence:'3 month minimum'});
 function fixture(){
  const sql=new DatabaseSync(':memory:');
  for(const name of ['0001_workspace','0003_daily_review'])sql.exec(readFileSync(new URL('./migrations/'+name+'.sql',import.meta.url),'utf8'));
@@ -13,7 +13,7 @@ function fixture(){
 }
 test('daily criteria enforce rent, baths, locality, freshness and date window',()=>{
  assert.equal(candidate(sample(),now).unit.url,'https://www.furnishedfinder.com/property/123_1');
- for(const update of [{price:4001},{baths:null},{baths:0},{neighborhood:'Oceanside'},{available:'2027-03-01'},{attributes:[{kind:'policy',label:'Minimum stay',value:'6 months'}]}]){
+ for(const update of [{price:4001},{baths:null},{baths:0},{neighborhood:'Oceanside'},{available:'2027-03-01'},{attributes:[{kind:'policy',label:'Pets',value:'Allowed'},{kind:'policy',label:'Minimum stay',value:'6 months'}]}]){
   const input=sample();Object.assign(input.unit,update);assert.throws(()=>candidate(input,now));
  }
  const studio=sample();Object.assign(studio.unit,{beds:0,price:2000});assert.equal(candidate(studio,now).unit.beds,0);
@@ -42,4 +42,18 @@ test('queue deduplicates, remembers dismissals and accepts only once without cha
  assert.equal((await ingestRun(db,{...run,candidates:[next]},now)).skipped,1);
  assert.equal(sql.prepare('SELECT count(*) AS n FROM units').get().n,1);
  sql.close();
+});
+
+test('pets require explicit tenant permission, not resident animals or a deposit',()=>{
+ for(const attributes of [[],[{label:'Pets Live on This Property',value:'Yes'}],[{label:'Pet deposit',value:'$500'}],[{label:'Pets',value:'Not specified'}],[{label:'Pets',value:'Not allowed'}],[{label:'Pets',value:'Allowed'},{label:'Pet policy',value:'No pets'}]])assert.equal(petPermission({attributes}),false);
+ for(const value of ['Allowed','Allowed with approval','Dogs welcome','Pet friendly'])assert.equal(petPermission({attributes:[{label:'Pets',value}]}),true);
+ const missing=sample();delete missing.evidence.pets;assert.throws(()=>candidate(missing,now));
+});
+test('old no-pet queue entries are removed and cannot be accepted',async()=>{
+ const {sql,db}=fixture();const raw=sample();raw.unit.attributes=[{kind:'policy',label:'Pets',value:'Not allowed'}];
+ sql.prepare("INSERT INTO review_candidates VALUES (?,?,?,'pending',?,?,?)").run('old','https://www.furnishedfinder.com/property/999_1',JSON.stringify(raw),'run',now.toISOString(),now.toISOString());
+ await assert.rejects(()=>decideCandidate(db,'old','accept'));
+ assert.equal(await removeIneligibleCandidates(db),1);
+ assert.equal(sql.prepare("SELECT state FROM review_candidates WHERE id='old'").get().state,'dismissed');
+ assert.equal(sql.prepare('SELECT count(*) AS n FROM units').get().n,0);sql.close();
 });

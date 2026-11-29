@@ -1,4 +1,4 @@
-import {searchProfile,ingestRun,decideCandidate} from './daily-search.mjs';
+import {searchProfile,ingestRun,decideCandidate,removeIneligibleCandidates} from './daily-search.mjs';
 import {mergeResearch} from './listing-attributes.mjs';
 import { researchListing } from './research-import.mjs';
 import { validateUnit, fetchListing, importListingText, missingListingFields } from './listings.mjs';
@@ -53,6 +53,7 @@ export default { async fetch(request,env,ctx) {
       return json({user:session.user_name,units:results.map(row=>({...JSON.parse(row.data),id:row.id,createdAt:row.created_at})),guests,roommates:guests-1});
     }
     if(path==='/api/review'&&request.method==='GET'){
+      await removeIneligibleCandidates(env.DB);
       const {results}=await env.DB.prepare("SELECT id,data,created_at FROM review_candidates WHERE state='pending' ORDER BY created_at DESC").all();
       const latest=await env.DB.prepare('SELECT data,created_at FROM search_runs ORDER BY created_at DESC LIMIT 1').first();
       const seen=await env.DB.prepare('SELECT source_url,state FROM review_candidates').all();

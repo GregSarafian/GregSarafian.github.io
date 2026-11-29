@@ -5,9 +5,25 @@ export const searchProfile={
  neighborhoods:['Mission Beach','Pacific Beach','Bird Rock','La Jolla','Del Mar','Solana Beach','Cardiff','Cardiff-by-the-Sea','Encinitas','Leucadia','Carlsbad'],
  monthlyPerBedroom:2000,studioCap:2000,minBaths:1,
  moveInStart:'2027-01-01',moveInEnd:'2027-02-28',stayMonths:3,
- sources:['furnishedfinder.com'],furnished:true
+ sources:['furnishedfinder.com'],furnished:true,petsRequired:true
 };
 const text=(value,max)=>typeof value==='string'?value.trim().slice(0,max):'';
+export function petPermission(unit) {
+ const policies=(unit.attributes||[]).filter(a=>/^(pets|pets allowed|pet policy)$/i.test(a.label));
+ if(policies.some(a=>/^(no|false)$|not allowed|not permitted|prohibited|no pets/i.test(a.value)))return false;
+ return policies.some(a=>/^(yes|true)$|\b(allowed|permitted|welcome|friendly)\b/i.test(a.value));
+}
+export async function removeIneligibleCandidates(db) {
+ const {results}=await db.prepare("SELECT id,data FROM review_candidates WHERE state='pending'").all();
+ let removed=0;
+ for(const row of results) {
+  const data=JSON.parse(row.data);
+  if(petPermission(data.unit)&&data.evidence?.pets)continue;
+  const result=await db.prepare("UPDATE review_candidates SET state='dismissed',updated_at=? WHERE id=? AND state='pending'").bind(new Date().toISOString(),row.id).run();
+  removed+=result.meta?.changes??result.changes??0;
+ }
+ return removed;
+}
 export function candidate(input,now=new Date()) {
  const url=canonicalListing(input?.unit?.url);
  if(new URL(url).hostname!=='www.furnishedfinder.com')throw new Error('Daily search currently supports Furnished Finder only.');
@@ -18,8 +34,9 @@ export function candidate(input,now=new Date()) {
  if(unit.available&&unit.available>searchProfile.moveInEnd)throw new Error('Listing becomes available after the move-in window.');
  if(now.toISOString().slice(0,10)>searchProfile.moveInEnd)throw new Error('Search move-in window has ended. Update the profile before searching again.');
  if((unit.attributes||[]).some(a=>/^(furnished|furnishings)$/i.test(a.label)&&/^(no|unfurnished|not furnished)$/i.test(a.value)))throw new Error('Listing must be furnished.');
+ if(!petPermission(unit))throw new Error('Explicit permission for tenant pets is required; unknown policies and resident pets do not qualify.');
  const evidence={};
- for(const key of ['price','beds','baths','neighborhood']) {
+ for(const key of ['price','beds','baths','neighborhood','pets']) {
   evidence[key]=text(input.evidence?.[key],700);
   if(!evidence[key])throw new Error('Live-page evidence required for '+key+'.');
  }
@@ -43,7 +60,7 @@ export async function ingestRun(db,input,now=new Date()) {
  const runId='coastal-sd:'+input.date;
  const {results:saved}=await db.prepare('SELECT data FROM units').all();
  const savedURLs=new Set(saved.flatMap(row=>{try{return [canonicalListing(JSON.parse(row.data).url)];}catch{return [];}}));
- const result={added:0,updated:0,skipped:0,rejected:[]};
+ const result={added:0,updated:0,skipped:0,removed:await removeIneligibleCandidates(db),rejected:[]};
  for(const [index,raw] of input.candidates.entries()) {
   try {
    const data=candidate(raw,now),url=data.unit.url;
@@ -68,7 +85,9 @@ export async function decideCandidate(db,id,action) {
  if(action==='dismiss'){await db.prepare("UPDATE review_candidates SET state='dismissed',updated_at=? WHERE id=? AND state='pending'").bind(timestamp,id).run();return {state:'dismissed'};}
  const {results}=await db.prepare('SELECT id,data FROM units').all();
  const existing=results.find(r=>{try{return canonicalListing(JSON.parse(r.data).url)===row.source_url;}catch{return false;}});
- const unit=validateUnit(JSON.parse(row.data).unit);
+ const data=JSON.parse(row.data);
+ const unit=validateUnit(data.unit);
+ if(!petPermission(unit)||!data.evidence?.pets)throw new Error('This candidate does not have verified permission for pets.');
  // Both statements run atomically in D1; deterministic ID makes repeated acceptance idempotent.
  await db.batch([
   db.prepare("INSERT OR IGNORE INTO units (id,data,created_at) SELECT ?,?,? WHERE EXISTS (SELECT 1 FROM review_candidates WHERE id=? AND state='pending')").bind(existing?.id||id,JSON.stringify(unit),timestamp,id),
