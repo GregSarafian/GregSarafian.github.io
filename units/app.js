@@ -289,8 +289,7 @@ async function switchDetail(id,direction) {
   } catch {} finally {if(version===detailTransition)detailMoving=false;}
 }
 $('#detail-neighbors').addEventListener('click',event=>{const button=event.target.closest('[data-neighbor]');if(button)switchDetail(button.dataset.neighbor,Number(button.dataset.direction));});
-function openDetails(id, source=null) {
-  const origin=source?.getBoundingClientRect();
+function openDetails(id) {
   const unit=state.units.find(u=>u.id===id);if(!unit)return;
   viewing=id;
   const dialog=$('#unit-detail'),content=$('#detail-content');
@@ -304,12 +303,9 @@ function openDetails(id, source=null) {
     dialog.showModal();$('#detail-edit').focus({preventScroll:true});
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
       const target=panel.getBoundingClientRect(),version=++detailTransition;
-      const from=origin&&origin.width&&origin.height?`translate(${origin.left-target.left}px, ${origin.top-target.top}px) scale(${origin.width/target.width}, ${origin.height/target.height})`:'translate(0, 20px) scale(.97)';
+      const from=`translateY(${window.innerHeight-target.top}px)`;
       detailMoving=true;dialog.classList.add('detail-opening');
-      const oldVisibility=source?.style.visibility;
-      if(source)source.style.visibility='hidden';
-      panel.animate([{transform:from,opacity:.65},{transform:'translate(0, 0) scale(1)',opacity:1}],{duration:440,easing:'cubic-bezier(.22,1,.36,1)'}).finished.catch(()=>{}).finally(()=>{
-        if(source)source.style.visibility=oldVisibility;
+      panel.animate([{transform:from},{transform:'translateY(0)'}],{duration:440,easing:'cubic-bezier(.22,1,.36,1)'}).finished.catch(()=>{}).finally(()=>{
         if(version===detailTransition){detailMoving=false;dialog.classList.remove('detail-opening');}
       });
     }
