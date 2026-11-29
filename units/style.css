@@ -828,3 +828,6 @@ button:not(.nav):not(.detail-peek):not(.photo-arrow), .view-listing, .brand, .to
 @media (max-width: 600px) {
   #results.list .card > .listing-heading { margin-top: 24px; }
 }
+
+.card-bottom .listing-actions .edit:is(:hover, :focus-visible) { color: var(--accent); }
+.card-bottom .listing-actions .like-button[aria-pressed="false"]:is(:hover, :focus-visible) { color: #ee8b95; }
