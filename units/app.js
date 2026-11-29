@@ -184,12 +184,12 @@ document.addEventListener('click',async event=>{
   const button=event.target.closest('[data-like]');if(!button)return;
   const id=button.dataset.like,unit=state.units.find(u=>u.id===id);if(!unit||pendingLikes.has(id))return;
   pendingLikes.add(id);
-  const liked=!unit.liked;
+  const liked=!unit.likedBy?.[state.user];
   const paint=(value,busy)=>document.querySelectorAll('[data-like]').forEach(b=>{if(b.dataset.like===id){b.setAttribute('aria-pressed',String(value));b.disabled=busy;}});
   paint(liked,true);
-  try{await request('/units/'+id+'/like',{method:'PUT',body:JSON.stringify({liked})});unit.liked=liked;notice('');}
+  try{const result=await request('/units/'+id+'/like',{method:'PUT',body:JSON.stringify({liked})});unit.likedBy=result.likedBy;document.querySelectorAll('[data-liked-by]').forEach(node=>{if(node.dataset.likedBy===id)node.innerHTML=likedProfiles(unit);});notice('');}
   catch(error){notice(error.message);}
-  finally{pendingLikes.delete(id);paint(!!unit.liked,false);}
+  finally{pendingLikes.delete(id);paint(!!unit.likedBy?.[state.user],false);}
 });
 let noting=null;
 document.addEventListener('click',event=>{
@@ -210,9 +210,12 @@ function availabilityLabel(value) {
   const date=new Date(`${value}T12:00:00Z`);
   return Number.isNaN(date.getTime())?'Availability TBD':`Available ${new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}).format(date)}`;
 }
+function likedProfiles(unit) {
+  return ['Greg','Annie','John'].filter(name=>unit.likedBy?.[name]).map(name=>`<span class="like-profile" role="img" aria-label="Liked by ${name}" title="Liked by ${name}">${name==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':name[0]}</span>`).join('');
+}
 function card(u) {
   const link = safeLink(u.url);
-  return `<article class="card" data-open="${escape(u.id)}" tabindex="0" aria-label="View ${escape(u.title)}">${photo(u,true)}<div class="listing-heading"><p class="listing-availability">${escape(availabilityLabel(u.available))}</p><div class="listing-title"><h3>${escape(u.title)}</h3><p class="address">${escape(u.address || u.neighborhood)}</p></div><div class="listing-rent"><strong aria-label="${escape(money(u.price))} per month">${money(u.price)}<span class="rent-period"> / mo</span></strong><span class="rent-share">${uiIcon('people')}<span>${money(u.price/state.guests)} each</span></span></div></div><div class="unit-details" aria-label="Unit attributes"><span class="unit-attribute${state.guests > u.beds ? ' bedrooms-over-capacity' : ''}">${uiIcon('bed')}<span>${u.beds === 0 ? 'Studio' : `${u.beds} ${u.beds === 1 ? 'bedroom' : 'bedrooms'}`}</span></span>${u.baths!=null?`<span class="unit-attribute">${uiIcon('bath')}<span>${u.baths} ${u.baths === 1 ? 'bathroom' : 'bathrooms'}</span></span>`:''}${u.sqft?`<span class="unit-attribute">${uiIcon('area')}<span>${u.sqft.toLocaleString()} sq ft</span></span>`:''}</div><div class="card-bottom"><div class="listing-actions" role="group" aria-label="Listing actions"><button type="button" class="like-button" data-like="${escape(u.id)}" aria-label="Like ${escape(u.title)}" aria-pressed="${!!u.liked}">${uiIcon('heart')}</button><button type="button" class="note-button" data-note="${escape(u.id)}" aria-label="Add note to ${escape(u.title)}">${uiIcon('note-plus')}</button><button type="button" class="edit" data-edit="${u.id}" aria-label="Edit ${escape(u.title)}">${uiIcon('pencil')}</button></div>${link?`<a class="view-listing" href="${escape(link)}" target="_blank" rel="noopener noreferrer">Original Listing ${uiIcon('arrow-up-right')}</a>`:'<span>Added manually</span>'}</div></article>`;
+  return `<article class="card" data-open="${escape(u.id)}" tabindex="0" aria-label="View ${escape(u.title)}">${photo(u,true)}<div class="listing-heading"><p class="listing-availability">${escape(availabilityLabel(u.available))}</p><div class="listing-title"><h3>${escape(u.title)}</h3><p class="address">${escape(u.address || u.neighborhood)}</p></div><div class="listing-rent"><strong aria-label="${escape(money(u.price))} per month">${money(u.price)}<span class="rent-period"> / mo</span></strong><span class="rent-share">${uiIcon('people')}<span>${money(u.price/state.guests)} each</span></span></div></div><div class="unit-details" aria-label="Unit attributes"><span class="unit-attribute${state.guests > u.beds ? ' bedrooms-over-capacity' : ''}">${uiIcon('bed')}<span>${u.beds === 0 ? 'Studio' : `${u.beds} ${u.beds === 1 ? 'bedroom' : 'bedrooms'}`}</span></span>${u.baths!=null?`<span class="unit-attribute">${uiIcon('bath')}<span>${u.baths} ${u.baths === 1 ? 'bathroom' : 'bathrooms'}</span></span>`:''}${u.sqft?`<span class="unit-attribute">${uiIcon('area')}<span>${u.sqft.toLocaleString()} sq ft</span></span>`:''}</div><div class="card-bottom"><div class="listing-actions" role="group" aria-label="Listing actions"><button type="button" class="like-button" data-like="${escape(u.id)}" aria-label="Like ${escape(u.title)}" aria-pressed="${!!u.likedBy?.[state.user]}">${uiIcon('heart')}</button><button type="button" class="note-button" data-note="${escape(u.id)}" aria-label="Add note to ${escape(u.title)}">${uiIcon('note-plus')}</button><button type="button" class="edit" data-edit="${u.id}" aria-label="Edit ${escape(u.title)}">${uiIcon('pencil')}</button></div><div class="liked-profiles" data-liked-by="${escape(u.id)}">${likedProfiles(u)}</div>${link?`<a class="view-listing" href="${escape(link)}" target="_blank" rel="noopener noreferrer">Original Listing ${uiIcon('arrow-up-right')}</a>`:'<span>Added manually</span>'}</div></article>`;
 }
 async function renderMap(units) {
   const version=++mapRenderVersion;

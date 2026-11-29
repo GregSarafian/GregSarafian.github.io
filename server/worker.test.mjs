@@ -90,9 +90,9 @@ test('likes persist without changing listing data and survive edits from older f
  assert.equal((await call(path,'PUT',{liked:true},token)).status,200);
  await call('/units/'+id,'PUT',{...unit,price:4200},token);
  let saved=(await (await call('/workspace','GET',undefined,token)).json()).units[0];
- assert.equal(saved.liked,true);assert.equal(saved.price,4200);
+ assert.equal(saved.likedBy.Greg,true);assert.equal(saved.price,4200);
  await call(path,'PUT',{liked:false},token);
- saved=(await (await call('/workspace','GET',undefined,token)).json()).units[0];assert.equal(saved.liked,false);
+ saved=(await (await call('/workspace','GET',undefined,token)).json()).units[0];assert.equal(saved.likedBy.Greg,false);
  sqlite.close();
 });
 
@@ -118,4 +118,22 @@ test('each named user has a distinct code and session identity; legacy login is 
  assert.equal((await call('/login','POST',{user:'Unknown',code:'greg-test-code'})).status,401);
  assert.equal((await call('/login','POST',{password:'test-only-password-long'})).status,401);
  sqlite.close();
+});
+
+test('likes belong to the signed-in user and survive other users toggling and editing',async()=>{
+ const {call,sqlite}=fixture();
+ try {
+  const greg=(await (await call('/login','POST',{user:'Greg',code:'greg-test-code'})).json()).token;
+  const annie=(await (await call('/login','POST',{user:'Annie',code:'annie-test-code'})).json()).token;
+  const {id}=await (await call('/units','POST',unit,greg)).json();
+  const path='/units/'+id+'/like';
+  await call(path,'PUT',{liked:true,user:'John',likedBy:{John:true}},greg);
+  let result=await (await call(path,'PUT',{liked:true},annie)).json();
+  assert.deepEqual(result.likedBy,{Greg:true,Annie:true});
+  await call('/units/'+id,'PUT',{...unit,likedBy:{John:true}},annie);
+  result=await (await call(path,'PUT',{liked:false},greg)).json();
+  assert.deepEqual(result.likedBy,{Greg:false,Annie:true});
+  const saved=(await (await call('/workspace','GET',undefined,annie)).json()).units[0];
+  assert.deepEqual(saved.likedBy,{Greg:false,Annie:true});
+ } finally {sqlite.close();}
 });
