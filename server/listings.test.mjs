@@ -86,7 +86,7 @@ test('gallery images take priority over share previews and exclude other propert
 test('multiple photos round-trip validation and reject invalid arrays',()=>{
  const images=['https://photos.example.com/1.jpg','https://photos.example.com/2.jpg'];
  assert.deepEqual(validateUnit({...valid,images}).images,images);assert.equal(validateUnit({...valid,images}).imageUrl,images[0]);
- for(const bad of ['url',[null],['javascript:alert(1)'],Array(21).fill(images[0])])assert.throws(()=>validateUnit({...valid,images:bad}));
+ for(const bad of ['url',[null],['javascript:alert(1)'],Array(101).fill(images[0])])assert.throws(()=>validateUnit({...valid,images:bad}));
 });
 
 test('Mexico City and Hawaii can be saved and recognized from listing localities',()=>{

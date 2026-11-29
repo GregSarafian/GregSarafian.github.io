@@ -31,6 +31,7 @@ Inspired by Alcove's search → verify → structured run → deduplicated impor
       "images": [], "sourceNotes": "Concise paraphrased description",
       "attributes": [{"kind":"amenity","label":"Laundry","value":"In-unit"},{"kind":"policy","label":"Pets","value":"Allowed"}]
     },
+    "gallery": {"total": 0},
     "verifiedAt": "actual ISO timestamp when the page was opened",
     "evidence": {"price":"brief source-backed fact","beds":"brief source-backed fact","baths":"brief source-backed fact","neighborhood":"brief source-backed fact","pets":"explicit tenant pet permission"},
     "stayEvidence": "Verified minimum stay and any calendar evidence; never imply full-stay availability without it",
@@ -39,10 +40,13 @@ Inspired by Alcove's search → verify → structured run → deduplicated impor
 }
 ```
 
-`available` is an advertised ISO date or empty string when no date is verified. `images` contains up to 20 actual listing gallery URLs. Attribute kinds are amenity, fee, policy, or feature. Unknown optional values remain blank/null. Required numeric fields must be verified. The API rejects old verification timestamps (over 36 hours), over-budget listings, bathroom/locality mismatches and move-ins later than the configured window. Evidence is an audit trail, not independent server verification: the scheduled agent must open the source.
+`available` is an advertised ISO date or empty string when no date is verified. `images` contains up to 100 actual listing gallery URLs. Attribute kinds are amenity, fee, policy, or feature. Unknown optional values remain blank/null. Required numeric fields must be verified. The API rejects old verification timestamps (over 36 hours), over-budget listings, bathroom/locality mismatches and move-ins later than the configured window. Evidence is an audit trail, not independent server verification: the scheduled agent must open the source.
 
 ## Credentials and persistence
 
 `.units-data/automation-credentials.json` contains the existing Greg sign-in credentials with file mode 0600 inside a 0700 directory, ignored by Git. The CLI logs in per run and logs out in a finally block, keeping tokens out of output. If Greg's code changes, update the private file. Never commit or print credentials. Run records, acceptance and dismissals live in Cloudflare D1. Save acceptance is transactional and idempotent. Personal notes/likes on existing saved units are not overwritten.
 
 Search rules live in `server/daily-search.mjs`; changing them requires Worker deployment and updating these instructions and the UI summary. Schedule/pause changes use Codex's automation controls. A run doesn't automatically delete stale candidates: re-check the source before saving an older result.
+
+### Complete photo galleries
+For every candidate, enumerate **all** photos from the exact property/subunit gallery, in source order. Resolve every numbered image link, not just the first two. Record the source gallery count in `gallery.total` alongside `unit`, and check it equals the unique `unit.images` count before importing. Furnished Finder URLs must use that property's `/_pdp_/PROPERTY/SUBUNIT/` path. Never include recommended properties or manufacture filenames. A real two-photo listing is fine; a two-photo subset of a larger gallery is rejected. Up to 100 photos are supported. If the full gallery cannot be obtained, record the blocked listing in the run's blind spots and defer it rather than submitting an incomplete gallery. Use zero only if the source explicitly has no photos.

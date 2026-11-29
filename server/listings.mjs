@@ -17,7 +17,7 @@ export function validateUnit(input) {
   if (!out.title || !out.neighborhood || !cities.includes(out.city) || !statuses.includes(out.status)) throw new Error('Enter a name, neighborhood, supported city, and status.');
   if (out.url) { const url = new URL(out.url); if (!['http:','https:'].includes(url.protocol) || url.username || url.password) throw new Error('Use a public http or https listing link.'); }
   if (out.imageUrl && !photoURL(out.imageUrl)) throw new Error('Use a public HTTPS photo URL.');
-  if(input.images!==undefined && (!Array.isArray(input.images)||input.images.length>20||input.images.some(url=>!photoURL(url))))throw new Error('Use up to 20 public HTTPS photo URLs.');
+  if(input.images!==undefined && (!Array.isArray(input.images)||input.images.length>100||input.images.some(url=>!photoURL(url))))throw new Error('Use up to 100 public HTTPS photo URLs.');
   out.images=[...new Set(input.images||[])];
   if(out.images.length)out.imageUrl=out.images[0];
   for (const [key,min,max,required] of [['price',1,1000000,true],['beds',0,30,true],['baths',0,30,false],['sqft',1,100000,false],['lat',-90,90,false],['lng',-180,180,false]]) {
@@ -74,7 +74,7 @@ export function extractListing(html, sourceURL = '') {
   const result = Object.fromEntries(Object.entries(fields).filter(([,v])=>v!==null&&v!==''));
   const details=detailedFields(html,sourceURL);
   for(const [key,value] of Object.entries(details)) if(result[key]==null) result[key]=value;
-  const gallery=[...new Set((details.images?.length ? imageCandidates(details.images) : [...imageCandidates(property.image),...imageCandidates(property.photo)]).map(value=>photoURL(value,sourceURL)).filter(Boolean))].slice(0,20);
+  const gallery=[...new Set((details.images?.length ? imageCandidates(details.images) : [...imageCandidates(property.image),...imageCandidates(property.photo)]).map(value=>photoURL(value,sourceURL)).filter(Boolean))].slice(0,100);
   delete result.images;
   if(gallery.length){result.images=gallery;result.imageUrl=gallery[0];}
   if(locality) Object.assign(result,locationFields(locality));

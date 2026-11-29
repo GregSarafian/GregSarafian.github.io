@@ -28,6 +28,11 @@ export function candidate(input,now=new Date()) {
  const url=canonicalListing(input?.unit?.url);
  if(new URL(url).hostname!=='www.furnishedfinder.com')throw new Error('Daily search currently supports Furnished Finder only.');
  const unit=validateUnit({...input.unit,url,city:'San Diego',status:'Saved',notes:'',liked:false,lat:null,lng:null});
+ const gallery=input.gallery;
+ if(!gallery||!Number.isInteger(gallery.total)||gallery.total<0||gallery.total>100)throw new Error('Verify the complete source gallery and provide gallery.total (0–100).');
+ if(unit.images.length!==gallery.total)throw new Error(`Incomplete photo gallery: imported ${unit.images.length} of ${gallery.total} source photos.`);
+ const [propertyId,subunitId]=new URL(url).pathname.split('/').pop().split('_');
+ if(unit.images.some(src=>{const photo=new URL(src);return photo.hostname!=='www.furnishedfinder.com'||!photo.pathname.startsWith(`/_pdp_/${propertyId}/${subunitId}/`);}))throw new Error('Gallery photos must belong to this exact Furnished Finder property and subunit.');
  if(unit.baths===null||unit.baths<searchProfile.minBaths)throw new Error('At least one verified bathroom is required.');
  if(unit.price>2000*Math.max(1,unit.beds))throw new Error('Monthly rent exceeds the per-bedroom budget.');
  if(!searchProfile.neighborhoods.some(n=>n.toLowerCase()===unit.neighborhood.toLowerCase()))throw new Error('Listing is outside the coastal search area.');
@@ -53,7 +58,7 @@ export function candidate(input,now=new Date()) {
   const [,count,period]=minStay.value.match(/^(\d+)\s*(months?|days?)/i);
   if(Number(count)>(/^month/i.test(period)?3:92))throw new Error('Minimum stay is longer than three months.');
  }
- return {unit,evidence,verifiedAt,stayEvidence,caveats:[...new Set(caveats)],furnishedBasis:'Furnished Finder listing'};
+ return {unit,gallery:{total:gallery.total},evidence,verifiedAt,stayEvidence,caveats:[...new Set(caveats)],furnishedBasis:'Furnished Finder listing'};
 }
 export async function ingestRun(db,input,now=new Date()) {
  if(!input||!/^\d{4}-\d{2}-\d{2}$/.test(input.date)||!Array.isArray(input.candidates)||input.candidates.length>15)throw new Error('Provide a run date and up to 15 candidates.');

@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import {candidate,ingestRun,decideCandidate,petPermission,removeIneligibleCandidates} from './daily-search.mjs';
 const now=new Date('2026-11-29T15:00:00Z');
-const sample=()=>({unit:{url:'https://www.furnishedfinder.com/property/123_1?budget=4000',title:'Coastal home',neighborhood:'Encinitas',price:4000,beds:2,baths:1,available:'2027-01-15',attributes:[{kind:'policy',label:'Pets',value:'Allowed'}]},evidence:{price:'$4000 monthly',beds:'2 bedrooms',baths:'1 bathroom',neighborhood:'Encinitas',pets:'Pets Allowed'},verifiedAt:now.toISOString(),stayEvidence:'3 month minimum'});
+const sample=()=>({gallery:{total:0},unit:{url:'https://www.furnishedfinder.com/property/123_1?budget=4000',title:'Coastal home',neighborhood:'Encinitas',price:4000,beds:2,baths:1,available:'2027-01-15',attributes:[{kind:'policy',label:'Pets',value:'Allowed'}]},evidence:{price:'$4000 monthly',beds:'2 bedrooms',baths:'1 bathroom',neighborhood:'Encinitas',pets:'Pets Allowed'},verifiedAt:now.toISOString(),stayEvidence:'3 month minimum'});
 function fixture(){
  const sql=new DatabaseSync(':memory:');
  for(const name of ['0001_workspace','0003_daily_review'])sql.exec(readFileSync(new URL('./migrations/'+name+'.sql',import.meta.url),'utf8'));
@@ -56,4 +56,14 @@ test('old no-pet queue entries are removed and cannot be accepted',async()=>{
  assert.equal(await removeIneligibleCandidates(db),1);
  assert.equal(sql.prepare("SELECT state FROM review_candidates WHERE id='old'").get().state,'dismissed');
  assert.equal(sql.prepare('SELECT count(*) AS n FROM units').get().n,0);sql.close();
+});
+
+test('daily imports require complete, unique photos from the exact property and subunit',()=>{
+ const input=sample();delete input.gallery;assert.throws(()=>candidate(input,now),/gallery/);
+ input.gallery={total:3};input.unit.images=['https://www.furnishedfinder.com/_pdp_/123/1/a.jpg','https://www.furnishedfinder.com/_pdp_/123/1/b.jpg'];
+ assert.throws(()=>candidate(input,now),/Incomplete photo gallery/);
+ input.unit.images.push('https://www.furnishedfinder.com/_pdp_/123/2/c.jpg');assert.throws(()=>candidate(input,now),/exact Furnished Finder/);
+ input.unit.images[2]='https://www.furnishedfinder.com/_pdp_/123/1/c.jpg';assert.equal(candidate(input,now).unit.images.length,3);
+ input.unit.images=Array.from({length:25},(_,i)=>`https://www.furnishedfinder.com/_pdp_/123/1/${i}.jpg`);input.gallery.total=25;assert.equal(candidate(input,now).unit.images.length,25);
+ input.unit.images[24]=input.unit.images[0];assert.throws(()=>candidate(input,now),/Incomplete photo gallery/);
 });

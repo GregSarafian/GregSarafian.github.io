@@ -51,7 +51,7 @@ export function parseResearch(response,url) {
     if(!id)return true;
     const image=new URL(src);
     return /(^|\.)furnishedfinder\.com$/.test(image.hostname)&&image.pathname.includes(`/_pdp_/${id[1]}/${id[2]}/`);
-  }))].slice(0,20);
+  }))].slice(0,100);
   if(fields.images.length)fields.imageUrl=fields.images[0];else delete fields.images;
   const missing=Object.entries(labels).filter(([key])=>fields[key]==null).map(([,label])=>label);
   return {fields,missing,evidence,sources:[{url,title:'Original listing'}],warnings:(data.warnings||[]).filter(w=>typeof w==='string').slice(0,6).map(w=>w.slice(0,400)),message:'Researched listing details. Review before saving.'+(missing.length?' Not verified: '+missing.join(', ')+'.':''),method:'research'};
