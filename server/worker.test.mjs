@@ -78,3 +78,19 @@ test('automatic enrichment persists missing address and preserves existing listi
   const again=await (await call('/units/'+id+'/enrich','POST',undefined,token)).json();assert.deepEqual(again.fields,{});
  } finally {globalThis.fetch=previousFetch;sqlite.close();}
 });
+
+test('likes persist without changing listing data and survive edits from older forms',async()=>{
+ const {call,sqlite}=fixture();
+ const {token}=await (await call('/login','POST',{password:'test-only-password-long'})).json();
+ const {id}=await (await call('/units','POST',unit,token)).json();
+ const path='/units/'+id+'/like';
+ assert.equal((await call(path,'PUT',{liked:true})).status,401);
+ assert.equal((await call(path,'PUT',{liked:'yes'},token)).status,400);
+ assert.equal((await call(path,'PUT',{liked:true},token)).status,200);
+ await call('/units/'+id,'PUT',{...unit,price:4200},token);
+ let saved=(await (await call('/workspace','GET',undefined,token)).json()).units[0];
+ assert.equal(saved.liked,true);assert.equal(saved.price,4200);
+ await call(path,'PUT',{liked:false},token);
+ saved=(await (await call('/workspace','GET',undefined,token)).json()).units[0];assert.equal(saved.liked,false);
+ sqlite.close();
+});

@@ -4,6 +4,8 @@ export const statuses = ['Saved', 'Contacted', 'Tour scheduled', 'Applied', 'Pas
 export function validateUnit(input) {
   if (!input || typeof input !== 'object') throw new Error('A listing is required.');
   const out = {};
+  if(input.liked!==undefined&&typeof input.liked!=='boolean')throw new Error('Invalid liked value.');
+  out.liked=input.liked??false;
   for (const [key, max] of Object.entries({ title:200, city:100, neighborhood:100, address:300, url:2000, imageUrl:2000, status:30, notes:5000, available:10 })) {
     if (input[key] != null && typeof input[key] !== 'string') throw new Error(`Invalid ${key}.`);
     out[key] = (input[key] || '').trim();

@@ -1,7 +1,7 @@
 import { resolveMapLocations, groupMapLocations, neighborhoodLocation, neighborhoodRadius } from './map-locations.js?v=2';
 import { appleMaps, appleGeocode, appleMapOptions, neighborhoodOverlay } from './apple-maps.js?v=2';
 import { budgetBounds, withinBudget, budgetHistogram } from './budget.js';
-const uiIcon = name => `<svg class="ui-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="/units/icons/ui.svg?v=5#${name}"></use></svg>`;
+const uiIcon = name => `<svg class="ui-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="/units/icons/ui.svg?v=6#${name}"></use></svg>`;
 const $ = s => document.querySelector(s);
 const cities = ['San Diego', 'New York', 'San Francisco'];
 const cityShortNames = { 'San Diego': 'SD', 'New York': 'NYC', 'San Francisco': 'SF' };
@@ -179,6 +179,18 @@ document.addEventListener('click',event=>{const gallery=event.target.closest('[d
 document.addEventListener('error', event => {
   if (event.target.matches?.('.unit-photo > img')) { event.target.hidden = true; event.target.nextElementSibling.hidden = false; }
 }, true);
+const pendingLikes=new Set();
+document.addEventListener('click',async event=>{
+  const button=event.target.closest('[data-like]');if(!button)return;
+  const id=button.dataset.like,unit=state.units.find(u=>u.id===id);if(!unit||pendingLikes.has(id))return;
+  pendingLikes.add(id);
+  const liked=!unit.liked;
+  const paint=(value,busy)=>document.querySelectorAll('[data-like]').forEach(b=>{if(b.dataset.like===id){b.setAttribute('aria-pressed',String(value));b.disabled=busy;}});
+  paint(liked,true);
+  try{await request('/units/'+id+'/like',{method:'PUT',body:JSON.stringify({liked})});unit.liked=liked;notice('');}
+  catch(error){notice(error.message);}
+  finally{pendingLikes.delete(id);paint(!!unit.liked,false);}
+});
 function availabilityLabel(value) {
   if(!value)return 'Availability TBD';
   const date=new Date(`${value}T12:00:00Z`);
@@ -186,7 +198,7 @@ function availabilityLabel(value) {
 }
 function card(u) {
   const link = safeLink(u.url);
-  return `<article class="card" data-open="${escape(u.id)}" tabindex="0" aria-label="View ${escape(u.title)}">${photo(u,true)}<div class="listing-heading"><p class="listing-availability">${escape(availabilityLabel(u.available))}</p><div class="listing-title"><h3>${escape(u.title)}</h3><p class="address">${escape(u.address || u.neighborhood)}</p></div><div class="listing-rent"><strong aria-label="${escape(money(u.price))} per month">${money(u.price)}<span class="rent-period"> / mo</span></strong><span class="rent-share">${uiIcon('people')}<span>${money(u.price/state.guests)} each</span></span></div></div><div class="unit-details" aria-label="Unit attributes"><span class="unit-attribute${state.guests > u.beds ? ' bedrooms-over-capacity' : ''}">${uiIcon('bed')}<span>${u.beds === 0 ? 'Studio' : `${u.beds} ${u.beds === 1 ? 'bedroom' : 'bedrooms'}`}</span></span>${u.baths!=null?`<span class="unit-attribute">${uiIcon('bath')}<span>${u.baths} ${u.baths === 1 ? 'bathroom' : 'bathrooms'}</span></span>`:''}${u.sqft?`<span class="unit-attribute">${uiIcon('area')}<span>${u.sqft.toLocaleString()} sq ft</span></span>`:''}</div><div class="card-bottom">${link?`<a class="view-listing" href="${escape(link)}" target="_blank" rel="noopener noreferrer">View listing ${uiIcon('arrow-up-right')}</a>`:'<span>Added manually</span>'}<button class="edit" data-edit="${u.id}" aria-label="Edit ${escape(u.title)}">${uiIcon('more')}</button></div></article>`;
+  return `<article class="card" data-open="${escape(u.id)}" tabindex="0" aria-label="View ${escape(u.title)}">${photo(u,true)}<div class="listing-heading"><p class="listing-availability">${escape(availabilityLabel(u.available))}</p><div class="listing-title"><h3>${escape(u.title)}</h3><p class="address">${escape(u.address || u.neighborhood)}</p></div><div class="listing-rent"><strong aria-label="${escape(money(u.price))} per month">${money(u.price)}<span class="rent-period"> / mo</span></strong><span class="rent-share">${uiIcon('people')}<span>${money(u.price/state.guests)} each</span></span></div></div><div class="unit-details" aria-label="Unit attributes"><span class="unit-attribute${state.guests > u.beds ? ' bedrooms-over-capacity' : ''}">${uiIcon('bed')}<span>${u.beds === 0 ? 'Studio' : `${u.beds} ${u.beds === 1 ? 'bedroom' : 'bedrooms'}`}</span></span>${u.baths!=null?`<span class="unit-attribute">${uiIcon('bath')}<span>${u.baths} ${u.baths === 1 ? 'bathroom' : 'bathrooms'}</span></span>`:''}${u.sqft?`<span class="unit-attribute">${uiIcon('area')}<span>${u.sqft.toLocaleString()} sq ft</span></span>`:''}</div><div class="card-bottom"><button type="button" class="like-button" data-like="${escape(u.id)}" aria-label="Like ${escape(u.title)}" aria-pressed="${!!u.liked}">${uiIcon('heart')}</button>${link?`<a class="view-listing" href="${escape(link)}" target="_blank" rel="noopener noreferrer">Original Listing ${uiIcon('arrow-up-right')}</a>`:'<span>Added manually</span>'}<button class="edit" data-edit="${u.id}" aria-label="Edit ${escape(u.title)}">${uiIcon('more')}</button></div></article>`;
 }
 async function renderMap(units) {
   const version=++mapRenderVersion;

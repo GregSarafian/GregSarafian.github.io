@@ -79,10 +79,17 @@ export default { async fetch(request,env,ctx) {
       }
       return json({fields});
     }
+    const like=path.match(/^\/api\/units\/([\w-]+)\/like$/);
+    if(like&&request.method==='PUT'){
+      const {liked}=await body(request);if(typeof liked!=='boolean')throw error('Invalid liked value.');
+      const result=await env.DB.prepare("UPDATE units SET data=json_set(data,'$.liked',json(?)) WHERE id=?").bind(JSON.stringify(liked),like[1]).run();
+      if(!(result.meta?.changes??result.changes))throw error('Unit not found.',404);
+      return json({liked});
+    }
     const match=path.match(/^\/api\/units\/([\w-]+)$/);
     if(match&&['PUT','DELETE'].includes(request.method)){
-      const row=await env.DB.prepare('SELECT id FROM units WHERE id=?').bind(match[1]).first();if(!row)throw error('Unit not found.',404);
-      if(request.method==='PUT'){const unit=validateUnit(await body(request));await env.DB.prepare('UPDATE units SET data=? WHERE id=?').bind(JSON.stringify(unit),match[1]).run();}
+      const row=await env.DB.prepare('SELECT id,data FROM units WHERE id=?').bind(match[1]).first();if(!row)throw error('Unit not found.',404);
+      if(request.method==='PUT'){const input=await body(request);const unit=validateUnit({...input,liked:input.liked??JSON.parse(row.data).liked??false});await env.DB.prepare('UPDATE units SET data=? WHERE id=?').bind(JSON.stringify(unit),match[1]).run();}
       else await env.DB.prepare('DELETE FROM units WHERE id=?').bind(match[1]).run();
       return json({ok:true});
     }
