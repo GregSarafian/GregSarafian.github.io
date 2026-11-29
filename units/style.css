@@ -237,7 +237,7 @@ h1 .purple { display: none; }
 .card, .stats, .empty { background: var(--surface); border: 0; border-radius: 10px; box-shadow: var(--card-shadow); }
 .card { padding: 20px; }
 .card h3 { font-size: 16px; font-weight: 500; }
-.cards { gap: 24px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cards { gap: 24px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .stats { padding: 24px 0; }
 .stats > div, .unit-details, footer, .dialog-actions { border-color: var(--line); }
 .stats strong { font-size: 26px; font-weight: 500; }
@@ -277,6 +277,7 @@ dialog label { color: var(--secondary); }
 .map-price { background: var(--surface); color: var(--text); border: 0; box-shadow: var(--control-shadow); }
 :root[data-theme="light"] .danger, :root[data-theme="light"] #form-error, :root[data-theme="light"] #settings-message { color: #b1394d; }
 @media (max-width: 1200px) {
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   aside { width: 220px; }
   .workspace { margin-left: 220px; }
   main { padding: 28px; }
