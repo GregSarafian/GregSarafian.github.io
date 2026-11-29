@@ -245,13 +245,35 @@ function clearDetailMaps() {
   for(let i=miniMaps.length-1;i>=0;i--)if($('#detail-content').contains(miniMaps[i].element)){miniMaps[i].destroy();miniMaps.splice(i,1);}
 }
 let detailTransition=0, detailMoving=false;
+function populateDetailContent(content,unit) {
+  content.innerHTML=card(unit)+`<section class="detail-extra"><dl><div><dt>Location</dt><dd>${escape([unit.neighborhood,unit.city].filter(Boolean).join(', '))}</dd></div><div><dt>Status</dt><dd>${escape(unit.status)}</dd></div><div><dt>Available from</dt><dd>${escape(unit.available||'Not specified')}</dd></div></dl>${unit.notes?`<h3>Notes & amenities</h3><p class="detail-notes">${escape(unit.notes)}</p>`:''}</section>`;
+  const cardNode=content.querySelector('.card');cardNode.removeAttribute('data-open');cardNode.removeAttribute('tabindex');cardNode.removeAttribute('aria-label');
+
+  const images=(unit.images?.length?unit.images:[unit.imageUrl]).map(safeLink).filter(Boolean);
+  if(images.length>1)content.querySelector('[data-gallery]').insertAdjacentHTML('afterend',`<div class="photo-thumbnails" role="group" aria-label="Listing photos">${images.map((src,index)=>`<button type="button" data-photo-index="${index}" aria-label="Show photo ${index+1} of ${images.length}" aria-pressed="${index===0}"><img src="${escape(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></button>`).join('')}</div>`);
+
+}
 function renderDetailNeighbors(id) {
   const units=filtered(),index=units.findIndex(unit=>unit.id===id);
   const neighbors=index<0?[]:[{unit:units[index-1],direction:-1},{unit:units[index+1],direction:1}];
-  $('#detail-neighbors').innerHTML=neighbors.filter(({unit})=>unit).map(({unit,direction})=>{
-    const src=safeLink(unit.images?.[0]||unit.imageUrl);
-    return `<button type="button" class="detail-peek ${direction<0?'previous':'next'}" data-neighbor="${escape(unit.id)}" data-direction="${direction}" aria-label="${direction<0?'Previous':'Next'} listing: ${escape(unit.title)}">${src?`<img src="${escape(src)}" alt="" referrerpolicy="no-referrer">`:uiIcon('building')}<span class="peek-info"><strong>${escape(unit.title)}</strong><span>${money(unit.price)} / mo</span></span><span class="peek-arrow" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${direction<0?'m14 6-6 6 6 6':'m10 6 6 6-6 6'}"/></svg></span></button>`;
-  }).join('');
+  const host=$('#detail-neighbors');host.replaceChildren();
+  for(const {unit,direction} of neighbors.filter(({unit})=>unit)) {
+    const peek=document.createElement('div');
+    peek.className=`detail-peek ${direction<0?'previous':'next'}`;
+    const preview=document.createElement('div');
+    preview.className='detail-peek-preview';preview.inert=true;preview.setAttribute('aria-hidden','true');
+    const toolbar=$('.detail-panel .detail-toolbar').cloneNode(true);
+    toolbar.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));
+    const content=document.createElement('div');content.className='detail-view-content';
+    populateDetailContent(content,unit);
+    // Offscreen previews do not create additional interactive map instances.
+    content.querySelectorAll('.photo-map').forEach(map=>map.remove());
+    preview.append(toolbar,content);
+    const target=document.createElement('button');target.type='button';target.className='detail-peek-target';
+    target.dataset.neighbor=unit.id;target.dataset.direction=direction;
+    target.setAttribute('aria-label',`${direction<0?'Previous':'Next'} listing: ${unit.title}`);
+    peek.append(preview,target);host.append(peek);
+  }
 }
 async function switchDetail(id,direction) {
   if(detailMoving)return;
@@ -273,11 +295,7 @@ function openDetails(id, source=null) {
   viewing=id;
   const dialog=$('#unit-detail'),content=$('#detail-content');
   clearDetailMaps();
-  content.innerHTML=card(unit)+`<section class="detail-extra"><dl><div><dt>Location</dt><dd>${escape([unit.neighborhood,unit.city].filter(Boolean).join(', '))}</dd></div><div><dt>Status</dt><dd>${escape(unit.status)}</dd></div><div><dt>Available from</dt><dd>${escape(unit.available||'Not specified')}</dd></div></dl>${unit.notes?`<h3>Notes & amenities</h3><p class="detail-notes">${escape(unit.notes)}</p>`:''}</section>`;
-  const cardNode=content.querySelector('.card');cardNode.removeAttribute('data-open');cardNode.removeAttribute('tabindex');cardNode.removeAttribute('aria-label');
-
-  const images=(unit.images?.length?unit.images:[unit.imageUrl]).map(safeLink).filter(Boolean);
-  if(images.length>1)content.querySelector('[data-gallery]').insertAdjacentHTML('afterend',`<div class="photo-thumbnails" role="group" aria-label="Listing photos">${images.map((src,index)=>`<button type="button" data-photo-index="${index}" aria-label="Show photo ${index+1} of ${images.length}" aria-pressed="${index===0}"><img src="${escape(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></button>`).join('')}</div>`);
+  populateDetailContent(content,unit);
 
   renderDetailNeighbors(id);
   dialog.setAttribute('aria-label',unit.title);
