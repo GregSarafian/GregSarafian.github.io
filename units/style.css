@@ -689,3 +689,16 @@ header { justify-content: flex-end; }
 
 .apple-map-pin.approximate::after { display: none; }
 .apple-map-pin.approximate .map-price { border-style: dashed; }
+
+/* Compact, nonmodal budget filter anchored to its trigger. */
+#budget-dialog { position: fixed; inset: auto; margin: 0; width: min(340px, calc(100vw - 24px)); padding: 18px; z-index: 1100; overflow: auto; border: 1px solid var(--line); border-radius: 16px; }
+#budget-dialog .dialog-heading { margin-bottom: 16px; }
+#budget-dialog .dialog-heading h2 { font-size: 17px; font-weight: 600; }
+#budget-dialog .budget-values { margin: 12px 0 8px; font-size: 12px; }
+#budget-dialog .budget-values output { padding: 4px 7px; border-radius: 6px; }
+#budget-dialog #budget-histogram { height: 40px; }
+#budget-dialog .budget-fields { gap: 12px; margin-top: 14px; font-size: 12px; }
+#budget-dialog .budget-fields input { min-width: 0; height: 40px; padding: 8px 10px; font-size: 14px; }
+#budget-dialog .dialog-actions { margin-top: 16px; padding-top: 14px; gap: 8px; }
+#budget-dialog .dialog-actions button { font-size: 13px; padding: 8px 12px; min-height: 36px; }
+#budget-dialog #budget-error:empty { display: none; }

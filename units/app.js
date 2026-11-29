@@ -223,7 +223,20 @@ function paintBudget() {
   $('#budget-histogram').innerHTML=counts.map((count,i)=>`<span style="height:${count/peak*100}%" class="${(i+1)*budgetCeiling/counts.length>=min && i*budgetCeiling/counts.length<=(max??budgetCeiling)?'in-range':''}"></span>`).join('');
   $('#budget-caption').textContent=units.length?'Rent distribution of saved units':'Add units to see their rent distribution';
 }
-$('#budget-button').onclick=()=>{ $('#budget-min').value=state.budget.min||''; $('#budget-max').value=state.budget.max??''; $('#budget-error').textContent=''; paintBudget(); $('#budget-dialog').showModal(); };
+function positionBudget() {
+  const popup=$('#budget-dialog');if(!popup.open)return;
+  const anchor=$('#budget-button').getBoundingClientRect();
+  const width=popup.getBoundingClientRect().width;
+  popup.style.left=`${Math.max(12,Math.min(anchor.left,window.innerWidth-width-12))}px`;
+  popup.style.top=`${anchor.bottom+8}px`;
+  popup.style.maxHeight=`${Math.max(120,window.innerHeight-anchor.bottom-20)}px`;
+}
+$('#budget-dialog').addEventListener('close',()=>$('#budget-button').setAttribute('aria-expanded','false'));
+document.addEventListener('pointerdown',event=>{if($('#budget-dialog').open&&!event.target.closest('#budget-dialog, #budget-button'))$('#budget-dialog').close();});
+document.addEventListener('keydown',event=>{if(event.key==='Escape'&&$('#budget-dialog').open){event.preventDefault();$('#budget-dialog').close();$('#budget-button').focus();}});
+window.addEventListener('resize',positionBudget);
+window.addEventListener('scroll',positionBudget,true);
+$('#budget-button').onclick=()=>{ if($('#budget-dialog').open){$('#budget-dialog').close();return;} $('#budget-min').value=state.budget.min||''; $('#budget-max').value=state.budget.max??''; $('#budget-error').textContent=''; paintBudget(); $('#budget-dialog').show(); $('#budget-button').setAttribute('aria-expanded','true'); positionBudget(); };
 $('#budget-low').oninput=()=>{const upper=$('#budget-max').value===''?budgetCeiling:Number($('#budget-max').value);$('#budget-min').value=Math.min(Number($('#budget-low').value),upper);paintBudget();};
 $('#budget-high').oninput=()=>{const value=Math.max(Number($('#budget-high').value),Number($('#budget-min').value)||0);$('#budget-max').value=value===budgetCeiling?'':value;paintBudget();};
 for(const id of ['budget-min','budget-max'])$('#'+id).addEventListener('input',paintBudget);
