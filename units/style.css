@@ -741,11 +741,11 @@ header { justify-content: flex-end; }
 [data-theme="dark"] .unit-attribute.bedrooms-over-capacity { color: #ff8585; }
 
 /* Nested corner radii share a center: outer radius = inner radius + inset. */
-.card { --card-padding: 20px; --map-inset: 10px; --map-radius: 20px; --photo-radius: calc(var(--map-radius) + var(--map-inset)); padding: var(--card-padding); border-radius: calc(var(--photo-radius) + var(--card-padding)); }
+.card { --card-padding: 10px; --map-inset: 5px; --map-radius: 10px; --photo-radius: calc(var(--map-radius) + var(--map-inset)); padding: var(--card-padding); border-radius: calc(var(--photo-radius) + var(--card-padding)); }
 .card .unit-photo { border-radius: var(--photo-radius); }
 .card .photo-map { left: var(--map-inset); bottom: var(--map-inset); border-radius: var(--map-radius); }
 @media (min-width: 601px) {
-  .list .card { --map-inset: 5px; --map-radius: 14px; }
+  .list .card { --map-inset: 2.5px; --map-radius: 7px; }
 }
 #detail-content .card { --card-padding: 0px; }
 
