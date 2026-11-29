@@ -11,7 +11,6 @@ body{margin:0;font-size:16px}
 button,input,select,textarea{font:inherit}
 button,a,input,select,textarea{-webkit-tap-highlight-color:transparent}
 button{cursor:pointer;border:1px solid var(--line);background:var(--control);color:var(--text);padding:10px 16px;border-radius:24px}
-button:hover{background:var(--hover)}
 button:disabled{opacity:.5;cursor:wait}
 a{color:inherit;text-decoration:none}
 input,select,textarea{background:var(--canvas);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:11px 12px;max-width:100%}
@@ -43,7 +42,6 @@ h1{font-size:40px;letter-spacing:-1.5px;font-weight:550;margin:0 0 10px}
 .muted{color:var(--muted);font-size:14px;line-height:1.6}
 .heading p:last-child{margin:0}
 .primary{background:var(--text);color:var(--canvas);border-color:var(--text);font-weight:550}
-.primary:hover{background:var(--secondary)}
 .stats{display:grid;grid-template-columns:1fr 1.3fr 1.3fr 1.1fr;background:var(--surface);border:1px solid var(--line);border-radius:14px;margin-bottom:32px;padding:25px 0}
 .stats>div{padding:0 24px;border-right:1px solid var(--line)}
 .stats>div:last-child{border:0}
@@ -213,7 +211,6 @@ footer{flex-direction:column}
 body { line-height: 1.4; -webkit-font-smoothing: antialiased; }
 button, input, select, textarea { transition: background-color 140ms, box-shadow 140ms; }
 button { border: 0; border-radius: 160px; font-size: 14px; font-weight: 500; min-height: 36px; box-shadow: var(--control-shadow); }
-button:hover { background: var(--hover); }
 input, select, textarea { border: 0; box-shadow: 0 0 0 1px var(--control-outline); font-size: 14px; }
 input::placeholder, textarea::placeholder { color: var(--muted); opacity: .8; }
 button:focus-visible, input:focus, select:focus, textarea:focus, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
@@ -225,14 +222,12 @@ aside { width: 260px; padding: 24px 10px; border-color: var(--outline); }
 .heading > div > .eyebrow { display: none; }
 .nav { min-height: 36px; padding: 8px 10px; color: var(--secondary); box-shadow: none; }
 .nav.active { background: var(--selected); color: var(--text); font-weight: 500; }
-.nav:hover { background: var(--selected); }
 header { height: 72px; border-bottom: 0; padding: 0 32px; }
 main { padding: 32px; }
 h1 { font-size: 28px; line-height: 36px; font-weight: 500; letter-spacing: -.5px; margin-bottom: 6px; }
 h1 .purple { display: none; }
 .heading { margin-bottom: 32px; }
 .primary { color: var(--primary-text); background: var(--text); box-shadow: none; padding: 9px 14px; }
-.primary:hover { background: var(--text); opacity: .85; }
 .card, .stats, .empty { background: var(--surface); border: 0; border-radius: 10px; box-shadow: var(--card-shadow); }
 .card { padding: 20px; }
 .card h3 { font-size: 16px; font-weight: 500; }
@@ -257,7 +252,6 @@ h1 .purple { display: none; }
 .group-icon { background: var(--selected); color: var(--secondary); }
 .badge { background: var(--selected); color: var(--secondary); border: 0; border-radius: 4px; }
 .edit, .dialog-heading button { min-height: 28px; background: transparent; color: var(--muted); box-shadow: none; }
-.edit:hover, .dialog-heading button:hover { background: var(--selected); }
 .sidebar-bottom { border: 0; border-radius: 14px; margin: auto 10px 0; padding: 20px 16px; background: radial-gradient(ellipse at top left, var(--selected), transparent 75%), var(--control); box-shadow: var(--floating-shadow); }
 .split-icon { color: var(--secondary); }
 .empty { padding: 64px 20px; }
@@ -610,7 +604,7 @@ header { justify-content: flex-end; }
 .city-nav { background: transparent; border-radius: 0; padding: 0; gap: 12px; }
 .city-nav #cities { gap: 12px; }
 .city-nav .nav, .city-nav .nav.active { position: relative; height: 64px; padding: 6px 10px 14px; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--secondary); }
-.city-nav .nav:hover { color: var(--text); background: transparent; }
+.city-nav .nav:hover { color: var(--text);  }
 .city-nav .nav.active { color: var(--text); }
 .city-nav .nav::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: 0; height: 3px; border-radius: 99px; background: transparent; }
 .city-nav .nav.active::after { background: var(--text); }
@@ -677,7 +671,6 @@ header { justify-content: flex-end; }
 .toolbar .search-pill input::placeholder { color: var(--muted); opacity: 1; }
 .toolbar .search-pill > .ui-icon, .toolbar .guest-control > .ui-icon { color: #858585; }
 .toolbar .guest-control #guests-select { width: 92px; min-width: 92px; padding-left: 40px; padding-right: 36px; font-size: 14px; font-weight: 500; }
-.toolbar #budget-button:hover, .toolbar .filters select:not(:disabled):hover, .toolbar .sort-label:hover { background-color: var(--hover); }
 
 .map-pin-marker { border: 0; background: none; }
 .map-pin-label { position: absolute; bottom: 10px; left: 0; transform: translateX(-50%); padding: 6px 10px; border: 2px solid var(--surface); border-radius: 99px; background: var(--accent); color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; box-shadow: 0 2px 6px #0003; }
@@ -723,7 +716,7 @@ header { justify-content: flex-end; }
 .listing-heading .listing-availability { flex-basis: 100%; margin: 0; font-size: 12px; font-weight: 500; color: var(--secondary); }
 .listing-heading .listing-title { flex: 1; }
 .card-bottom .view-listing { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 9px 14px; border: 1px solid var(--control-outline); border-radius: 999px; background: var(--control); color: var(--text); font-size: 13px; font-weight: 500; box-shadow: 0 2px 3px rgb(0 0 0 / 3%); white-space: nowrap; }
-.card-bottom .view-listing:hover { background: var(--hover); text-decoration: none; }
+.card-bottom .view-listing:hover {  text-decoration: none; }
 .card-bottom .view-listing .ui-icon { width: 16px; height: 16px; }
 .card-bottom .edit { margin-left: auto; }
 .card-bottom > span { margin-left: 0; }
@@ -753,7 +746,6 @@ header { justify-content: flex-end; }
 .like-button .ui-icon { fill: none; width: 19px; height: 19px; }
 .card-bottom .like-button[aria-pressed="true"] { color: #e23445; }
 .like-button[aria-pressed="true"] .ui-icon { fill: currentColor; }
-.card-bottom .like-button:hover { background: var(--hover); }
 .card-bottom .edit { order: 1; margin-left: 0; }
 .card-bottom .view-listing, .card-bottom > span { order: 2; margin-left: auto; }
 
@@ -796,7 +788,6 @@ header { justify-content: flex-end; }
 
 .listing-actions { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .card-bottom .listing-actions button { order: initial; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 36px; width: 36px; min-width: 36px; height: 36px; min-height: 36px; margin: 0; padding: 0; border: 1px solid var(--control-outline); border-radius: 50%; background: var(--control); color: var(--text); box-shadow: 0 2px 3px rgb(0 0 0 / 3%); }
-.card-bottom .listing-actions button:hover { background: var(--hover); }
 .card-bottom .listing-actions .like-button[aria-pressed="true"] { color: #e23445; }
 .listing-actions .ui-icon { width: 18px; height: 18px; }
 .note-button .ui-icon { transform: rotate(-10deg); --note-fill: none; }
@@ -821,3 +812,14 @@ header { justify-content: flex-end; }
 
 .top-nav .brand-logo { display: block; width: 91px; height: 40px; object-fit: contain; }
 [data-theme="dark"] .top-nav .brand-logo { filter: invert(1); }
+
+/* Default hover feedback preserves each control's normal fill and selected state. */
+button:not(.nav):not(.detail-peek):not(.photo-arrow), .view-listing, .brand, .toolbar .filters select, .sort-label, .search-pill, .guest-control { transition: scale 160ms ease, box-shadow 160ms ease; }
+@media (hover: hover) and (pointer: fine) {
+  button:not(:disabled):not(.nav):not(.detail-peek):not(.photo-arrow):hover,
+  .view-listing:hover, .brand:hover, .toolbar .filters select:not(:disabled):hover,
+  .sort-label:hover, .search-pill:hover, .guest-control:hover { scale: 1.04; }
+}
+@media (prefers-reduced-motion: reduce) {
+  button:not(.nav):not(.detail-peek):not(.photo-arrow), .view-listing, .brand, .toolbar .filters select, .sort-label, .search-pill, .guest-control { transition: none; }
+}
