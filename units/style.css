@@ -817,3 +817,14 @@ button:not(.nav):not(.detail-peek):not(.photo-arrow), .view-listing, .brand, .to
 @media (prefers-reduced-motion: reduce) {
   button:not(.nav):not(.detail-peek):not(.photo-arrow), .view-listing, .brand, .toolbar .filters select, .sort-label, .search-pill, .guest-control { transition: none; }
 }
+
+/* Keep the tight photo inset while giving listing text its own breathing room. */
+#results .card > .listing-heading,
+#results .card > .unit-details,
+#results .card > .card-bottom { margin-left: 10px; margin-right: 10px; }
+#results .card > .listing-heading { row-gap: 10px; }
+#results:not(.list) .card > .listing-heading { margin-top: 24px; }
+#results .card > .card-bottom { padding-bottom: 10px; }
+@media (max-width: 600px) {
+  #results.list .card > .listing-heading { margin-top: 24px; }
+}
