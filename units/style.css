@@ -650,3 +650,5 @@ header { justify-content: flex-end; }
 .city-nav .city-indicator { position: absolute; left: 0; bottom: 0; height: 3px; border-radius: 99px; background: var(--text); pointer-events: none; }
 .city-nav .city-indicator[data-ready] { transition: transform 240ms cubic-bezier(.22,.8,.25,1), width 240ms cubic-bezier(.22,.8,.25,1); }
 @media (prefers-reduced-motion: reduce) { .city-nav .city-indicator[data-ready] { transition: none; } }
+
+.toolbar .guest-control #guests-select { height: 40px; padding-left: 40px; padding-right: 28px; border: 1px solid var(--control-outline); box-shadow: 0 2px 3px rgb(0 0 0 / 3%); }
