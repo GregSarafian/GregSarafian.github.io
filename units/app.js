@@ -84,7 +84,7 @@ function clearMiniMaps() { for(const observer of miniObservers)observer.disconne
 function mapPreview(u) {
   const exact=Number.isFinite(u.lat)&&Number.isFinite(u.lng);
   const query=exact?`${u.lat},${u.lng}`:[u.address||u.neighborhood,u.city].filter(Boolean).join(', ');
-  return `<div class="photo-map"><div class="mini-map-canvas" data-map-unit="${escape(u.id)}" aria-label="Map of ${escape(query)}"><span class="mini-map-status">Loading map…</span></div><a class="photo-map-link" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}" target="_blank" rel="noopener noreferrer" aria-label="Open map of ${escape(query)}">${u.address?'View map':'Area map'}</a></div>`;
+  return `<div class="photo-map"><div class="mini-map-canvas" data-map-unit="${escape(u.id)}" aria-label="Map of ${escape(query)}"><span class="mini-map-status">Loading map…</span></div><a class="photo-map-link" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}" target="_blank" rel="noopener noreferrer" aria-label="Open map of ${escape(query)}"></a></div>`;
 }
 function previewLocation(u) {
   if(Number.isFinite(u.lat)&&Number.isFinite(u.lng))return Promise.resolve({lat:u.lat,lng:u.lng});
