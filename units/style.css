@@ -652,3 +652,24 @@ header { justify-content: flex-end; }
 @media (prefers-reduced-motion: reduce) { .city-nav .city-indicator[data-ready] { transition: none; } }
 
 .toolbar .guest-control #guests-select { height: 40px; padding-left: 40px; padding-right: 28px; border: 1px solid var(--control-outline); box-shadow: 0 2px 3px rgb(0 0 0 / 3%); }
+
+/* Shared typography, surfaces, and chevrons for every toolbar control. */
+.toolbar { --filter-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='20' viewBox='0 0 16 20' fill='none' stroke='%23858585' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 6 3-3 3 3M5 14l3 3 3-3'/%3E%3C/svg%3E"); }
+.toolbar .filters select, .toolbar #budget-button, .toolbar .sort-label, .toolbar .search-pill {
+  height: 40px; border: 1px solid var(--control-outline); border-radius: 999px;
+  background-color: var(--control); box-shadow: 0 2px 3px rgb(0 0 0 / 3%);
+  color: var(--text); font-size: 14px; font-weight: 500; line-height: 20px;
+}
+.toolbar select, .toolbar #budget-button {
+  background-image: var(--filter-chevron); background-repeat: no-repeat; background-position: right 12px center; background-size: 16px 20px;
+  padding-right: 36px;
+}
+.toolbar #budget-button { padding-left: 16px; display: block; }
+.toolbar .filters select { padding-top: 0; padding-bottom: 0; }
+.toolbar .sort-label { color: var(--secondary); }
+.toolbar .sort-label select { font-size: 14px; font-weight: 500; line-height: 20px; }
+.toolbar .search-pill input { font-size: 14px; font-weight: 500; line-height: 20px; color: var(--text); }
+.toolbar .search-pill input::placeholder { color: var(--muted); opacity: 1; }
+.toolbar .search-pill > .ui-icon, .toolbar .guest-control > .ui-icon { color: #858585; }
+.toolbar .guest-control #guests-select { width: 92px; min-width: 92px; padding-left: 40px; padding-right: 36px; font-size: 14px; font-weight: 500; }
+.toolbar #budget-button:hover, .toolbar .filters select:not(:disabled):hover, .toolbar .sort-label:hover { background-color: var(--hover); }

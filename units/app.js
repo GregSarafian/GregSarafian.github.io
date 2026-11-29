@@ -65,7 +65,7 @@ function updateCityIndicator() {
 function render() {
   clearMiniMaps();
   const {min,max}=state.budget;
-  $('#budget-button').innerHTML = `${max!==null ? (min ? money(min)+' – '+money(max) : 'Up to '+money(max)) : min ? money(min)+'+' : 'Budget'} <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>`;
+  $('#budget-button').innerHTML = `${max!==null ? (min ? money(min)+' – '+money(max) : 'Up to '+money(max)) : min ? money(min)+'+' : 'Budget'}`;
   $('#budget-button').classList.toggle('is-filtered', min>0 || max!==null);
   $('#cities').innerHTML = cities.map(city => `<button class="nav ${state.city === city ? 'active' : ''}" data-city="${city}" aria-label="${city}" title="${city}"><span class="city-label">${cityIcon(city)}<span class="city-name-full">${city}</span><span class="city-name-short" aria-hidden="true">${cityShortNames[city]}</span></span><span class="city-count">${state.units.filter(u=>u.city===city).length}</span></button>`).join('');
   $('[data-city=""]').classList.toggle('active', !state.city); $('#all-count').textContent = state.units.length;
