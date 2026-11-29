@@ -298,6 +298,14 @@ function openDetails(id, source=null) {
   }
   observeMiniMaps([unit],content);
 }
+// Dismiss only gestures that start and end on the empty modal stage.
+let detailBackdropPress=false;
+$('#unit-detail').addEventListener('pointerdown',event=>{detailBackdropPress=event.target===event.currentTarget;});
+$('#unit-detail').addEventListener('pointercancel',()=>{detailBackdropPress=false;});
+$('#unit-detail').addEventListener('click',event=>{
+  if(detailBackdropPress&&event.target===event.currentTarget)event.currentTarget.close();
+  detailBackdropPress=false;
+});
 $('#unit-detail').addEventListener('close',()=>{detailTransition++;detailMoving=false;$('#unit-detail').classList.remove('detail-opening');$('.detail-panel').getAnimations().forEach(animation=>animation.cancel());clearDetailMaps();$('#detail-content').replaceChildren();$('#detail-neighbors').replaceChildren();viewing=null;});
 $('#detail-edit').onclick=()=>{const id=viewing;$('#unit-detail').close();openEditor(id);};
 function syncCountOptions() {
