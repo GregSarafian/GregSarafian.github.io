@@ -29,3 +29,8 @@ test('research keeps API secret server-side and bounds tools and output',async()
  await assert.rejects(researchListing(url,{}),/not configured/);
  await assert.rejects(researchListing(url,{OPENAI_API_KEY:'x'},async()=>new Response('',{status:429})),/usage limit/);
 });
+
+test('research normalizes observed monthly price and written availability dates',()=>{
+ const data=parseResearch(response([field('price','$3,300/month'),field('available','Nov. 30, 2026')]),url);
+ assert.equal(data.fields.price,3300);assert.equal(data.fields.available,'2026-11-30');
+});
