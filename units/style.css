@@ -822,12 +822,6 @@ button:not(.nav):not(.detail-peek):not(.photo-arrow), .view-listing, .brand, .to
 #results .card > .listing-heading,
 #results .card > .unit-details,
 #results .card > .card-bottom { margin-left: 10px; margin-right: 10px; }
-#results .card > .listing-heading { row-gap: 10px; }
-#results:not(.list) .card > .listing-heading { margin-top: 24px; }
-#results .card > .card-bottom { padding-bottom: 10px; }
-@media (max-width: 600px) {
-  #results.list .card > .listing-heading { margin-top: 24px; }
-}
 
 .card-bottom .listing-actions .edit:is(:hover, :focus-visible) { color: var(--accent); }
 .card-bottom .listing-actions .like-button[aria-pressed="false"]:is(:hover, :focus-visible) { color: #ee8b95; }
