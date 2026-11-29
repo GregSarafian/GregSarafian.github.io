@@ -622,3 +622,16 @@ header { justify-content: flex-end; }
   .city-nav .nav .city-label { gap: 0; }
   .city-nav .nav, .city-nav .nav.active { min-width: 56px; }
 }
+
+/* Compact proportions with the open, underlined tab treatment. */
+.city-nav, .city-nav #cities { gap: 4px; }
+.city-nav .nav, .city-nav .nav.active { height: 44px; padding: 4px 12px 8px; }
+.city-nav .nav .city-label { font-size: 14px; gap: 8px; }
+.city-nav .city-art, .city-nav .all-cities-icon { width: 28px; height: 28px; flex: 0 0 28px; }
+@media (max-width: 800px) {
+  .city-nav .nav, .city-nav .nav.active { padding-left: 10px; padding-right: 10px; }
+}
+@media (max-width: 600px) {
+  .city-nav .nav, .city-nav .nav.active { min-width: 48px; }
+  .city-nav .nav .city-label { gap: 0; }
+}
