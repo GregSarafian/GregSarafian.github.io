@@ -156,11 +156,23 @@ function openDetails(id) {
 }
 $('#unit-detail').addEventListener('close',()=>{clearDetailMaps();$('#detail-content').replaceChildren();viewing=null;});
 $('#detail-edit').onclick=()=>{const id=viewing;$('#unit-detail').close();openEditor(id);};
+function syncCountOptions() {
+  for(const name of ['beds','baths']) {
+    const group=document.querySelector(`[data-count-group="${name}"]`),value=$('#unit-form').elements[name].value;
+    group.querySelector('[data-existing-count]')?.remove();
+    if(value!=='' && ![...group.querySelectorAll('[data-count]')].some(button=>button.dataset.value===value)) {
+      const button=document.createElement('button');button.type='button';button.dataset.count=name;button.dataset.value=value;button.dataset.existingCount='';button.textContent=value;group.querySelector('.count-buttons').append(button);
+    }
+    group.querySelectorAll('[data-count]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.value===value)));
+  }
+}
+document.addEventListener('click',event=>{const button=event.target.closest('[data-count]');if(!button)return;const input=$('#unit-form').elements[button.dataset.count];input.value=button.dataset.count==='baths'&&input.value===button.dataset.value?'':button.dataset.value;syncCountOptions();});
 function openEditor(id) {
   if (!state.connected) { settings(); return; }
   editing = id || null; const form = $('#unit-form'); form.reset();
   if(id) { const unit=state.units.find(u=>u.id===id); for(const [key,value] of Object.entries(unit)) if(form.elements.namedItem(key)) form.elements.namedItem(key).value=value??''; }
   else if(state.city) form.elements.city.value=state.city;
+  syncCountOptions();
   $('#editor-title').textContent=id?'Edit unit':'Add a unit'; $('#delete').hidden=!id; $('#form-error').textContent=''; $('#import-message').textContent='Paste a listing to import details, or enter everything below.'; $('#editor').showModal();
 }
 document.addEventListener('click', e=>{ const city=e.target.closest('[data-city]'), edit=e.target.closest('[data-edit]'), view=e.target.closest('[data-view]'); if(city){state.city=city.dataset.city;$('#neighborhood').value='';render();} if(edit)openEditor(edit.dataset.edit); const listing=e.target.closest('[data-open]'); if(listing&&!e.target.closest('a,button,input,select,.photo-map'))openDetails(listing.dataset.open); if(view){state.view=view.dataset.view;render();} if(e.target.closest('.close')) e.target.closest('dialog').close(); });
@@ -196,9 +208,9 @@ $('#guests-select').onchange=async()=>{
 };
 $('#settings-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const proposed=new URL($('#api-url').value);if(proposed.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(proposed.hostname))throw new Error('Use HTTPS for your server.');api=proposed.origin;const data=await request('/login',{method:'POST',body:JSON.stringify({password:$('#password').value})});token=data.token;sessionStorage.setItem('units-token',token);localStorage.setItem('units-api',api);$('#password').value='';$('#settings').close();await load();}catch(error){$('#settings-message').textContent=error.message;}finally{button.disabled=false;}};
 $('#logout').onclick=async()=>{try{await request('/logout',{method:'POST'});}catch{}token='';sessionStorage.removeItem('units-token');state.units=[];state.guests=1;state.connected=false;$('#settings').close();await load();};
-$('#unit-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const unit=Object.fromEntries(new FormData(e.target));for(const key of ['price','beds','baths','sqft','lat','lng'])unit[key]=unit[key]===''?null:Number(unit[key]);await request(editing?'/units/'+editing:'/units',{method:editing?'PUT':'POST',body:JSON.stringify(unit)});$('#editor').close();await load();}catch(error){$('#form-error').textContent=error.message;}finally{button.disabled=false;}};
+$('#unit-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const unit=Object.fromEntries(new FormData(e.target));if(unit.beds==='')throw new Error('Select the number of bedrooms.');for(const key of ['price','beds','baths','sqft','lat','lng'])unit[key]=unit[key]===''?null:Number(unit[key]);await request(editing?'/units/'+editing:'/units',{method:editing?'PUT':'POST',body:JSON.stringify(unit)});$('#editor').close();await load();}catch(error){$('#form-error').textContent=error.message;}finally{button.disabled=false;}};
 $('#delete').onclick=async()=>{if(!confirm('Delete this unit? This cannot be undone.'))return;try{await request('/units/'+editing,{method:'DELETE'});$('#editor').close();await load();}catch(e){$('#form-error').textContent=e.message;}};
-$('#import').onclick=async()=>{const b=$('#import');b.disabled=true;$('#import-message').textContent='Reading listing details…';try{const data=await request('/import',{method:'POST',body:JSON.stringify({url:$('#unit-form').elements.url.value,text:$('#import-text').value.trim()})});for(const [k,v]of Object.entries(data.fields))if(v!==null&&v!==''&&$('#unit-form').elements.namedItem(k))$('#unit-form').elements.namedItem(k).value=v;$('#import-message').textContent=data.message;}catch(e){$('#import-message').textContent=e.message+' You can paste the listing text below and retry Auto-fill, or enter details manually.';}finally{b.disabled=false;}};
+$('#import').onclick=async()=>{const b=$('#import');b.disabled=true;$('#import-message').textContent='Reading listing details…';try{const data=await request('/import',{method:'POST',body:JSON.stringify({url:$('#unit-form').elements.url.value,text:$('#import-text').value.trim()})});for(const [k,v]of Object.entries(data.fields))if(v!==null&&v!==''&&$('#unit-form').elements.namedItem(k))$('#unit-form').elements.namedItem(k).value=v;syncCountOptions();$('#import-message').textContent=data.message;}catch(e){$('#import-message').textContent=e.message+' You can paste the listing text below and retry Auto-fill, or enter details manually.';}finally{b.disabled=false;}};
 $('#geocode').onclick=async()=>{const b=$('#geocode');b.disabled=true;try{const f=$('#unit-form');if(!f.elements.address.value.trim())throw new Error('Enter a street address first.');const data=await request('/geocode',{method:'POST',body:JSON.stringify({address:f.elements.address.value,city:f.elements.city.value})});f.elements.lat.value=data.lat;f.elements.lng.value=data.lng;$('#form-error').textContent='Map location found. Verify the address and coordinates before saving.';}catch(e){$('#form-error').textContent=e.message;}finally{b.disabled=false;}};
 await load();
 const themeMedia = matchMedia('(prefers-color-scheme: dark)');

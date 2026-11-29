@@ -571,3 +571,11 @@ header { justify-content: flex-end; }
   #detail-content .listing-title h3, #detail-content .listing-rent strong { font-size: 20px; }
   #detail-content .photo-map { width: 112px; height: 84px; }
 }
+
+.count-options { border: 0; padding: 0; margin: 0; min-width: 0; }
+.count-options legend { color: var(--secondary); font-size: 14px; padding: 0; margin-bottom: 8px; }
+.count-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.count-buttons button { min-width: 38px; height: 38px; padding: 0 12px; border-radius: 999px; }
+.count-buttons button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--control)); box-shadow: 0 0 0 1px var(--accent); color: var(--text); }
+.coordinate-fields { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 18px; }
+.coordinate-fields label { min-width: 0; }
