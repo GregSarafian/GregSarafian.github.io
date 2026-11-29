@@ -736,3 +736,6 @@ header { justify-content: flex-end; }
 }
 .unit-photo .photo-arrow:focus-visible { opacity: 1; pointer-events: auto; }
 @media (prefers-reduced-motion: reduce) { .unit-photo .photo-arrow { transition: none; } }
+
+.unit-attribute.bedrooms-over-capacity { color: #c92a2a; }
+[data-theme="dark"] .unit-attribute.bedrooms-over-capacity { color: #ff8585; }
