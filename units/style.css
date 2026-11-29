@@ -686,3 +686,6 @@ header { justify-content: flex-end; }
 .map-listings > div + div { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 12px; }
 .apple-map-pin { display: flex; flex-direction: column; gap: 3px; }
 .apple-map-pin::after { content: ''; align-self: center; border: 6px solid transparent; border-top-color: var(--accent); margin-bottom: -12px; }
+
+.apple-map-pin.approximate::after { display: none; }
+.apple-map-pin.approximate .map-price { border-style: dashed; }
