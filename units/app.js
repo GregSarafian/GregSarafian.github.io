@@ -1,5 +1,5 @@
 import { isAvailableNow } from './listing-status.js';
-import { syncListingHighlights, resetListingHighlights } from './listing-highlights.js';
+import { syncListingHighlights, resetListingHighlights } from './listing-highlights.js?v=2';
 import { standardizedAttributes } from './attributes.js?v=2';
 import { resolveMapLocations, groupMapLocations, neighborhoodLocation, neighborhoodRadius } from './map-locations.js?v=2';
 import { appleMaps, appleGeocode, appleMapOptions, neighborhoodOverlay } from './apple-maps.js?v=3';
@@ -256,7 +256,7 @@ async function renderMap(units) {
 function clearDetailMaps() {
   for(let i=miniMaps.length-1;i>=0;i--)if($('#detail-content').contains(miniMaps[i].element)){miniMaps[i].destroy();miniMaps.splice(i,1);}
 }
-let detailTransition=0, detailMoving=false;
+let detailTransition=0, detailMoving=false, detailRefreshPending=false;
 function populateDetailContent(content,unit) {
   content.innerHTML=card(unit,true)+`<section class="detail-extra"><dl><div><dt>Location</dt><dd>${escape([unit.neighborhood,unit.city].filter(Boolean).join(', '))}</dd></div><div><dt>Status</dt><dd>${escape(unit.status)}</dd></div><div><dt>Available from</dt><dd>${escape(unit.available||'Not specified')}</dd></div></dl>${unit.sourceNotes?`<h3>About this listing</h3><p class="detail-notes">${escape(unit.sourceNotes)}</p>`:''}${unit.notes?`<h3>Notes</h3><p class="detail-notes">${escape(unit.notes)}</p>`:''}</section>`;
   const cardNode=content.querySelector('.card');cardNode.removeAttribute('data-open');cardNode.removeAttribute('tabindex');cardNode.removeAttribute('aria-label');
@@ -303,23 +303,36 @@ async function switchDetail(id,direction) {
 $('#detail-neighbors').addEventListener('click',event=>{const button=event.target.closest('[data-neighbor]');if(button)switchDetail(button.dataset.neighbor,Number(button.dataset.direction));});
 function openDetails(id) {
   const unit=state.units.find(u=>u.id===id);if(!unit)return;
-  viewing=id;
   const dialog=$('#unit-detail'),content=$('#detail-content');
+  // Background updates must not replace the moving panel's DOM.
+  if(dialog.classList.contains('detail-opening')){detailRefreshPending=true;return;}
+  viewing=id;
   clearDetailMaps();
   populateDetailContent(content,unit);
 
   renderDetailNeighbors(id);
   dialog.setAttribute('aria-label',unit.title);
   if(!dialog.open){
-    const panel=$('.detail-panel');panel.scrollTop=0;
-    dialog.showModal();$('#detail-edit').focus({preventScroll:true});
-    if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
-      const target=panel.getBoundingClientRect(),version=++detailTransition;
-      const from=`translateY(${window.innerHeight-target.top}px)`;
-      detailMoving=true;dialog.classList.add('detail-opening');
-      panel.animate([{transform:from},{transform:'translateY(0)'}],{duration:440,easing:'cubic-bezier(.22,1,.36,1)'}).finished.catch(()=>{}).finally(()=>{
-        if(version===detailTransition){detailMoving=false;dialog.classList.remove('detail-opening');}
-      });
+    const panel=$('.detail-panel');
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const version=++detailTransition;
+    // Install the starting transform before showModal can paint or focus content.
+    const animation=reduced?null:panel.animate([
+      {transform:'translate3d(0, calc(50dvh + 50%), 0)'},
+      {transform:'translate3d(0, 0, 0)'}
+    ],{duration:480,easing:'cubic-bezier(.22,1,.36,1)',fill:'both'});
+    if(animation){detailMoving=true;dialog.classList.add('detail-opening');}
+    dialog.showModal();
+    $('#detail-edit').focus({preventScroll:true});panel.scrollTop=0;
+    if(animation){
+      animation.finished.then(()=>{
+        if(version!==detailTransition||!dialog.open)return;
+        animation.cancel();
+        detailMoving=false;dialog.classList.remove('detail-opening');
+        if(detailRefreshPending){detailRefreshPending=false;openDetails(viewing);}
+        else {observeMiniMaps([unit],content);syncListingHighlights();}
+      }).catch(()=>{});
+      return;
     }
   }
   observeMiniMaps([unit],content);
@@ -333,7 +346,7 @@ $('#unit-detail').addEventListener('click',event=>{
   if(detailBackdropPress&&event.target===event.currentTarget)event.currentTarget.close();
   detailBackdropPress=false;
 });
-$('#unit-detail').addEventListener('close',()=>{detailTransition++;detailMoving=false;$('#unit-detail').classList.remove('detail-opening');$('.detail-panel').getAnimations().forEach(animation=>animation.cancel());clearDetailMaps();$('#detail-content').replaceChildren();$('#detail-neighbors').replaceChildren();viewing=null;syncListingHighlights();});
+$('#unit-detail').addEventListener('close',()=>{detailTransition++;detailMoving=false;detailRefreshPending=false;$('#unit-detail').classList.remove('detail-opening');$('.detail-panel').getAnimations().forEach(animation=>animation.cancel());clearDetailMaps();$('#detail-content').replaceChildren();$('#detail-neighbors').replaceChildren();viewing=null;syncListingHighlights();});
 $('#detail-edit').onclick=()=>{const id=viewing;$('#unit-detail').close();openEditor(id);};
 function syncCountOptions() {
   for(const name of ['beds','baths']) {

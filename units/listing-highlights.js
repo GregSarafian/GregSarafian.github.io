@@ -6,7 +6,7 @@ export function syncListingHighlights() {
  frame=requestAnimationFrame(()=>{
   for(const [element,handle] of marks)if(!element.isConnected||!element.getClientRects().length){handle.remove();marks.delete(element);}
   for(const element of document.querySelectorAll('[data-listing-highlight]')) {
-   if(marks.has(element)||!element.getClientRects().length)continue;
+   if(marks.has(element)||element.closest('.detail-opening')||!element.getClientRects().length)continue;
    const dark=document.documentElement.dataset.theme==='dark';
    marks.set(element,highlight(element,{
     color:element.dataset.listingHighlight==='red'?'#f17479':dark?'#65dc82':{palette:'mild',swatch:'green'},

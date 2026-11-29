@@ -774,10 +774,11 @@ header { justify-content: flex-end; }
 }
 @media (prefers-reduced-motion: reduce) { .detail-peek { transition: none; } }
 
-.detail-panel { transform-origin: top left; }
-#unit-detail.detail-opening::backdrop { animation: detail-backdrop-in 440ms ease both; }
-#unit-detail.detail-opening #detail-neighbors { animation: detail-neighbors-in 440ms ease both; }
-@keyframes detail-backdrop-in { from { background: transparent; backdrop-filter: blur(0); } to { background: rgb(0 0 0 / 45%); backdrop-filter: blur(3px); } }
+.detail-panel { height: 96dvh; scrollbar-gutter: stable; overflow-anchor: none; }
+#unit-detail.detail-opening .detail-panel { will-change: transform; }
+#unit-detail.detail-opening::backdrop { animation: detail-backdrop-in 480ms ease both; }
+#unit-detail.detail-opening #detail-neighbors { animation: detail-neighbors-in 480ms ease both; }
+@keyframes detail-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes detail-neighbors-in { 0%, 35% { opacity: 0; } 100% { opacity: 1; } }
 
 .listing-actions { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
