@@ -7,12 +7,16 @@
     "test": "node --test server/*.test.mjs",
     "deploy": "wrangler deploy",
     "db:local": "wrangler d1 migrations apply sarafian-units --local",
-    "db:remote": "wrangler d1 migrations apply sarafian-units --remote"
+    "db:remote": "wrangler d1 migrations apply sarafian-units --remote",
+    "vendor:highlighters": "node scripts/vendor-highlighters.mjs"
   },
   "engines": {
     "node": ">=24"
   },
   "devDependencies": {
     "wrangler": "^4.169.0"
+  },
+  "dependencies": {
+    "@highlighters/core": "^2.1.1"
   }
 }

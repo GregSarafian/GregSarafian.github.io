@@ -730,8 +730,8 @@ header { justify-content: flex-end; }
 .unit-photo .photo-arrow:focus-visible { opacity: 1; pointer-events: auto; }
 @media (prefers-reduced-motion: reduce) { .unit-photo .photo-arrow { transition: none; } }
 
-.unit-attribute.bedrooms-over-capacity { color: #c92a2a; }
-[data-theme="dark"] .unit-attribute.bedrooms-over-capacity { color: #ff8585; }
+
+
 
 /* Nested corner radii share a center: outer radius = inner radius + inset. */
 .card { --card-padding: 10px; --map-inset: 5px; --map-radius: 10px; --photo-radius: calc(var(--map-radius) + var(--map-inset)); padding: var(--card-padding); border-radius: calc(var(--photo-radius) + var(--card-padding)); }
@@ -844,3 +844,7 @@ button:not(.nav):not(.detail-peek):not(.photo-arrow), .view-listing, .brand, .to
 .attribute-value { margin-top: 2px; font-size: 12px; color: var(--secondary); }
 .attribute-unspecified .attribute-value { color: var(--muted); }
 .attribute-unspecified > .ui-icon { color: var(--muted); }
+
+.listing-highlight { position: relative; display: inline-block; }
+.listing-availability [data-listing-highlight] { color: var(--text); }
+[data-theme="dark"] [data-listing-highlight] > [data-highlighters-overlay] { mix-blend-mode: screen !important; }

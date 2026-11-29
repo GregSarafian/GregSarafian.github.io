@@ -1,3 +1,5 @@
+import { isAvailableNow } from './listing-status.js';
+import { syncListingHighlights, resetListingHighlights } from './listing-highlights.js';
 import { standardizedAttributes } from './attributes.js?v=2';
 import { resolveMapLocations, groupMapLocations, neighborhoodLocation, neighborhoodRadius } from './map-locations.js?v=2';
 import { appleMaps, appleGeocode, appleMapOptions, neighborhoodOverlay } from './apple-maps.js?v=3';
@@ -91,6 +93,7 @@ function render() {
   }
   if (state.view === 'map') renderMap(units); else observeMiniMaps(units,$('#results'));
   if ($('#unit-detail').open && viewing) openDetails(viewing);
+  syncListingHighlights();
 }
 const miniMaps=[];
 const miniObservers=[];
@@ -208,6 +211,7 @@ $('#note-form').onsubmit=async event=>{
 };
 function availabilityLabel(value) {
   if(!value)return 'Availability TBD';
+  if(isAvailableNow(value))return 'Available Now';
   const date=new Date(`${value}T12:00:00Z`);
   return Number.isNaN(date.getTime())?'Availability TBD':`Available ${new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}).format(date)}`;
 }
@@ -220,7 +224,7 @@ function extraAttributes(unit,expanded) {
 }
 function card(u,expanded=false) {
   const link = safeLink(u.url);
-  return `<article class="card" data-open="${escape(u.id)}" tabindex="0" aria-label="View ${escape(u.title)}">${photo(u,true)}<div class="listing-heading"><p class="listing-availability">${escape(availabilityLabel(u.available))}</p><div class="listing-title"><h3>${escape(u.title)}</h3><p class="address">${escape(u.address || u.neighborhood)}</p></div><div class="listing-rent"><strong aria-label="${escape(money(u.price))} per month">${money(u.price)}<span class="rent-period"> / mo</span></strong><span class="rent-share">${uiIcon('people')}<span>${money(u.price/state.guests)} each</span></span></div></div><div class="unit-details" aria-label="Unit attributes"><span class="unit-attribute${state.guests > u.beds ? ' bedrooms-over-capacity' : ''}">${uiIcon('bed')}<span>${u.beds === 0 ? 'Studio' : `${u.beds} ${u.beds === 1 ? 'bedroom' : 'bedrooms'}`}</span></span><span class="unit-attribute${u.baths==null?' attribute-unspecified':''}">${uiIcon('bath')}<span>${u.baths!=null?`${u.baths} ${u.baths===1?'bathroom':'bathrooms'}`:'Bathrooms: Not specified'}</span></span><span class="unit-attribute${!u.sqft?' attribute-unspecified':''}">${uiIcon('area')}<span>${u.sqft?`${u.sqft.toLocaleString()} sq ft`:'Square feet: Not specified'}</span></span>${extraAttributes(u,expanded)}</div><div class="card-bottom"><div class="listing-actions" role="group" aria-label="Listing actions"><button type="button" class="like-button" data-like="${escape(u.id)}" aria-label="Like ${escape(u.title)}" aria-pressed="${!!u.likedBy?.[state.user]}">${uiIcon('heart')}</button><button type="button" class="note-button" data-note="${escape(u.id)}" aria-label="Add note to ${escape(u.title)}">${uiIcon('note-plus')}</button><button type="button" class="edit" data-edit="${u.id}" aria-label="Edit ${escape(u.title)}">${uiIcon('pencil')}</button></div><div class="liked-profiles" data-liked-by="${escape(u.id)}">${likedProfiles(u)}</div>${link?`<a class="view-listing" href="${escape(link)}" target="_blank" rel="noopener noreferrer">Original Listing ${uiIcon('arrow-up-right')}</a>`:'<span>Added manually</span>'}</div></article>`;
+  return `<article class="card" data-open="${escape(u.id)}" tabindex="0" aria-label="View ${escape(u.title)}">${photo(u,true)}<div class="listing-heading"><p class="listing-availability"><span class="listing-highlight"${isAvailableNow(u.available)?' data-listing-highlight="green"':''}>${escape(availabilityLabel(u.available))}</span></p><div class="listing-title"><h3>${escape(u.title)}</h3><p class="address">${escape(u.address || u.neighborhood)}</p></div><div class="listing-rent"><strong aria-label="${escape(money(u.price))} per month">${money(u.price)}<span class="rent-period"> / mo</span></strong><span class="rent-share">${uiIcon('people')}<span>${money(u.price/state.guests)} each</span></span></div></div><div class="unit-details" aria-label="Unit attributes"><span class="unit-attribute${state.guests > u.beds ? ' bedrooms-over-capacity' : ''}">${uiIcon('bed')}<span class="listing-highlight"${state.guests>u.beds?' data-listing-highlight="red"':''}>${u.beds === 0 ? 'Studio' : `${u.beds} ${u.beds === 1 ? 'bedroom' : 'bedrooms'}`}</span></span><span class="unit-attribute${u.baths==null?' attribute-unspecified':''}">${uiIcon('bath')}<span>${u.baths!=null?`${u.baths} ${u.baths===1?'bathroom':'bathrooms'}`:'Bathrooms: Not specified'}</span></span><span class="unit-attribute${!u.sqft?' attribute-unspecified':''}">${uiIcon('area')}<span>${u.sqft?`${u.sqft.toLocaleString()} sq ft`:'Square feet: Not specified'}</span></span>${extraAttributes(u,expanded)}</div><div class="card-bottom"><div class="listing-actions" role="group" aria-label="Listing actions"><button type="button" class="like-button" data-like="${escape(u.id)}" aria-label="Like ${escape(u.title)}" aria-pressed="${!!u.likedBy?.[state.user]}">${uiIcon('heart')}</button><button type="button" class="note-button" data-note="${escape(u.id)}" aria-label="Add note to ${escape(u.title)}">${uiIcon('note-plus')}</button><button type="button" class="edit" data-edit="${u.id}" aria-label="Edit ${escape(u.title)}">${uiIcon('pencil')}</button></div><div class="liked-profiles" data-liked-by="${escape(u.id)}">${likedProfiles(u)}</div>${link?`<a class="view-listing" href="${escape(link)}" target="_blank" rel="noopener noreferrer">Original Listing ${uiIcon('arrow-up-right')}</a>`:'<span>Added manually</span>'}</div></article>`;
 }
 async function renderMap(units) {
   const version=++mapRenderVersion;
@@ -319,6 +323,7 @@ function openDetails(id) {
     }
   }
   observeMiniMaps([unit],content);
+  syncListingHighlights();
 }
 // Dismiss only gestures that start and end on the empty modal stage.
 let detailBackdropPress=false;
@@ -328,7 +333,7 @@ $('#unit-detail').addEventListener('click',event=>{
   if(detailBackdropPress&&event.target===event.currentTarget)event.currentTarget.close();
   detailBackdropPress=false;
 });
-$('#unit-detail').addEventListener('close',()=>{detailTransition++;detailMoving=false;$('#unit-detail').classList.remove('detail-opening');$('.detail-panel').getAnimations().forEach(animation=>animation.cancel());clearDetailMaps();$('#detail-content').replaceChildren();$('#detail-neighbors').replaceChildren();viewing=null;});
+$('#unit-detail').addEventListener('close',()=>{detailTransition++;detailMoving=false;$('#unit-detail').classList.remove('detail-opening');$('.detail-panel').getAnimations().forEach(animation=>animation.cancel());clearDetailMaps();$('#detail-content').replaceChildren();$('#detail-neighbors').replaceChildren();viewing=null;syncListingHighlights();});
 $('#detail-edit').onclick=()=>{const id=viewing;$('#unit-detail').close();openEditor(id);};
 function syncCountOptions() {
   for(const name of ['beds','baths']) {
@@ -440,10 +445,11 @@ $('#import').onclick=async()=>{
 $('#geocode').onclick=async()=>{const b=$('#geocode');b.disabled=true;try{const f=$('#unit-form');if(!f.elements.address.value.trim())throw new Error('Enter a street address first.');const data=await appleGeocode(request,f.elements.address.value,f.elements.city.value);f.elements.lat.value=data.lat;f.elements.lng.value=data.lng;$('#form-error').textContent='Map location found. Verify the address and coordinates before saving.';}catch(e){$('#form-error').textContent=e.message;}finally{b.disabled=false;}};
 new ResizeObserver(updateCityIndicator).observe($('.city-nav'));
 window.addEventListener('resize',updateCityIndicator);
-document.fonts.ready.then(updateCityIndicator);
+document.fonts.ready.then(()=>{updateCityIndicator();resetListingHighlights();});
 await load();
 const themeMedia = matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(preference) {
+  resetListingHighlights();
   localStorage.setItem('units-theme', preference);
   document.documentElement.dataset.theme = preference === 'system' ? (themeMedia.matches ? 'dark' : 'light') : preference;
   if(window.mapkit){const scheme=document.documentElement.dataset.theme==='dark'?mapkit.ColorScheme.Dark:mapkit.ColorScheme.Light;if(map)map.colorScheme=scheme;for(const preview of miniMaps)preview.colorScheme=scheme;}
