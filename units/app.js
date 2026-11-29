@@ -227,7 +227,7 @@ function attributeIcon(attribute) {
   return 'check';
 }
 function extraAttributes(unit,expanded) {
-  const attributes=unit.attributes||[];
+  const attributes=(unit.attributes||[]).filter(item=>!/^(unknown|not specified|not listed|unverified)$/i.test(item.value));
   const visible=expanded?attributes:attributes.slice(0,6);
   return visible.map(item=>`<span class="unit-attribute" title="${escape(item.label)}">${uiIcon(attributeIcon(item))}<span>${escape(item.label)}${item.value&&!/^yes$/i.test(item.value)?`: ${escape(item.value)}`:''}</span></span>`).join('')+(!expanded&&attributes.length>visible.length?`<button type="button" class="more-attributes" data-show-details="${escape(unit.id)}">View all ${attributes.length} details</button>`:'');
 }
