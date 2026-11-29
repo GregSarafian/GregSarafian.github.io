@@ -727,3 +727,12 @@ header { justify-content: flex-end; }
 .card-bottom .view-listing .ui-icon { width: 16px; height: 16px; }
 .card-bottom .edit { margin-left: auto; }
 .card-bottom > span { margin-left: 0; }
+
+.unit-photo .photo-arrow { width: 32px; min-width: 32px; max-width: 32px; height: 32px; min-height: 32px; max-height: 32px; aspect-ratio: 1; padding: 0; border-radius: 50%; transition: opacity 160ms ease, transform 160ms ease; }
+@media (hover: hover) and (pointer: fine) {
+  .unit-photo .photo-arrow { opacity: 0; pointer-events: none; }
+  .unit-photo:hover .photo-arrow, .unit-photo:focus-within .photo-arrow { opacity: 1; pointer-events: auto; }
+  .unit-photo .photo-arrow:hover { transform: translateY(-50%) scale(1.08); }
+}
+.unit-photo .photo-arrow:focus-visible { opacity: 1; pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { .unit-photo .photo-arrow { transition: none; } }
