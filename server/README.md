@@ -4,13 +4,11 @@ The frontend is served by GitHub Pages at `https://sarafian.me/units/`. The API 
 
 ## Access
 
-Set a workspace password of at least 16 characters from this repository:
+Sign-in offers Greg, Annie, and John, sharing the same listings, likes, notes, and guest settings. Each has a separate code stored in the Cloudflare `ACCESS_CODES` secret (a JSON object keyed by those exact names). Use codes of at least 8 characters; generated codes use 12 random characters.
 
-```sh
-npx wrangler secret put WORKSPACE_PASSWORD
-```
+To set or replace codes, prepare a private JSON file with all three names and codes, then run `npx wrangler secret put ACCESS_CODES < /path/to/private-codes.json`. Never commit this file. Apply D1 migrations before deploying. Sessions now store the signed-in name; sessions created under the old shared password are no longer accepted.
 
-Open `/units/`, choose **••• → Workspace settings**, and connect with that password. The server URL is prefilled. Use the same password on your other devices. Login tokens are kept in sessionStorage and expire after 30 days; closing the tab may require signing in again. Sign out revokes the current session. Password changes do not revoke existing sessions; to revoke every session, run:
+Open `/units/` and choose **Sign in**. Pick your name and enter your code. Login tokens are kept in sessionStorage and expire after 30 days; closing the tab may require signing in again. Sign out revokes the current session. Code changes do not revoke existing sessions; to revoke every session, run:
 
 ```sh
 npx wrangler d1 execute sarafian-units --remote --command 'DELETE FROM sessions'
@@ -37,7 +35,7 @@ Commit and push frontend changes to `main` to deploy through the existing GitHub
 Create an ignored `.dev.vars` file:
 
 ```dotenv
-WORKSPACE_PASSWORD="choose-a-local-test-password"
+ACCESS_CODES='{"Greg":"local-greg-code","Annie":"local-annie-code","John":"local-john-code"}' 
 ALLOWED_ORIGIN="http://127.0.0.1:3000,http://localhost:3000"
 ```
 

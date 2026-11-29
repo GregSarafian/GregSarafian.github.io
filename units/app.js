@@ -7,7 +7,7 @@ const cities = ['San Diego', 'New York', 'San Francisco', 'Mexico City', 'Hawaii
 const cityShortNames = { 'San Diego': 'SD', 'New York': 'NYC', 'San Francisco': 'SF', 'Mexico City': 'CDMX', 'Hawaii': 'HI' };
 const cityIcons = { 'San Diego': 'san-diego', 'New York': 'new-york', 'San Francisco': 'san-francisco', 'Mexico City': 'mexico-city', 'Hawaii': 'hawaii' };
 const cityIcon = city => `<img class="city-art" src="/units/icons/${cityIcons[city]}.svg?v=3" alt="" width="32" height="32">`;
-const state = { units: [], guests: 1, city: '', view: 'cards', connected: false, budget: {min: 0, max: null} };
+const state = { units: [], guests: 1, city: '', view: 'cards', connected: false, user: '', budget: {min: 0, max: null} };
 let api = localStorage.getItem('units-api') || window.UNITS_API;
 let token = sessionStorage.getItem('units-token') || '';
 let editing = null, viewing = null, map;
@@ -23,15 +23,15 @@ async function request(path, options = {}) {
   return data;
 }
 function notice(text) { $('#notice').textContent = text; }
-function settings() { $('#api-url').value = api; $('#settings-message').textContent = ''; $('#settings').showModal(); }
+function settings() { $('#api-url').value = api; $('#signin-user').value=state.user||localStorage.getItem('units-user')||'Greg'; $('#signin-title').textContent=state.connected?'Signed in as '+state.user:'Sign in'; $('#logout').hidden=!state.connected; $('#settings-message').textContent = ''; $('#settings').showModal(); }
 async function load() {
   try {
-    if (!token) throw new Error('Connect your server to start saving units.');
+    if (!token) throw new Error('Sign in to view your listings.');
     const data = await request('/workspace');
-    state.units = data.units; state.guests = data.guests ?? ((data.roommates ?? 0) + 1); state.connected = true;
-    $('#connection').textContent = 'Synced'; notice('');
+    state.user=data.user; state.units = data.units; state.guests = data.guests ?? ((data.roommates ?? 0) + 1); state.connected = true;
+    $('#connection').textContent = state.user; notice('');
   } catch (error) {
-    state.connected = false; $('#connection').textContent = 'Not connected';
+    state.connected = false; state.units=[]; state.user=''; $('#connection').textContent = 'Not connected';
     notice(error.message === 'Failed to fetch' ? 'Server unavailable. Open settings to connect your rental workspace.' : error.message);
   }
   render();
@@ -83,8 +83,8 @@ function render() {
   $('#results').hidden = state.view === 'map'; $('#map').hidden = state.view !== 'map'; $('#map-note').hidden = state.view !== 'map';
   document.querySelectorAll('[data-view]').forEach(b=>{b.classList.toggle('active',b.dataset.view===state.view);b.setAttribute('aria-pressed',String(b.dataset.view===state.view));});
   if (!units.length) {
-    $('#results').innerHTML = `<div class="empty"><div class="empty-icon">${uiIcon('building')}</div><h2>${state.units.length ? 'No units match these filters' : 'No units saved'}</h2><p>${state.units.length ? 'Try a different city, neighborhood, or budget.' : 'Add a listing link or enter unit details manually.'}</p><button class="primary" id="empty-add">${state.units.length ? 'Clear filters' : uiIcon('plus') + 'Add unit'}</button></div>`;
-    $('#empty-add').onclick = () => { if (!state.units.length) return openEditor(); state.city=''; state.budget={min:0,max:null}; for (const id of ['neighborhood','beds','status','search']) $('#'+id).value=''; render(); };
+    $('#results').innerHTML = `<div class="empty"><div class="empty-icon">${uiIcon('building')}</div><h2>${!state.connected?'Sign in':state.units.length ? 'No units match these filters' : 'No units saved'}</h2><p>${!state.connected?'Choose your name and enter your access code.':state.units.length ? 'Try a different city, neighborhood, or budget.' : 'Add a listing link or enter unit details manually.'}</p><button class="primary" id="empty-add">${!state.connected?'Sign in':state.units.length ? 'Clear filters' : uiIcon('plus') + 'Add unit'}</button></div>`;
+    $('#empty-add').onclick = () => { if(!state.connected)return settings(); if (!state.units.length) return openEditor(); state.city=''; state.budget={min:0,max:null}; for (const id of ['neighborhood','beds','status','search']) $('#'+id).value=''; render(); };
   } else {
     $('#results').innerHTML = `<div class="cards">${units.map(card).join('')}</div>`;
   }
@@ -372,8 +372,8 @@ $('#guests-select').onchange=async()=>{
   catch(error) { notice(error.message); }
   render();
 };
-$('#settings-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const proposed=new URL($('#api-url').value);if(proposed.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(proposed.hostname))throw new Error('Use HTTPS for your server.');api=proposed.origin;const data=await request('/login',{method:'POST',body:JSON.stringify({password:$('#password').value})});token=data.token;sessionStorage.setItem('units-token',token);localStorage.setItem('units-api',api);$('#password').value='';$('#settings').close();await load();}catch(error){$('#settings-message').textContent=error.message;}finally{button.disabled=false;}};
-$('#logout').onclick=async()=>{try{await request('/logout',{method:'POST'});}catch{}token='';sessionStorage.removeItem('units-token');state.units=[];state.guests=1;state.connected=false;$('#settings').close();await load();};
+$('#settings-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const proposed=new URL($('#api-url').value);if(proposed.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(proposed.hostname))throw new Error('Use HTTPS for your server.');api=proposed.origin;const data=await request('/login',{method:'POST',body:JSON.stringify({user:$('#signin-user').value,code:$('#password').value})});token=data.token;state.user=data.user;localStorage.setItem('units-user',data.user);sessionStorage.setItem('units-token',token);localStorage.setItem('units-api',api);$('#password').value='';$('#settings').close();await load();}catch(error){$('#settings-message').textContent=error.message;}finally{button.disabled=false;}};
+$('#logout').onclick=async()=>{try{await request('/logout',{method:'POST'});}catch{}token='';sessionStorage.removeItem('units-token');state.units=[];state.guests=1;state.connected=false;state.user='';$('#settings').close();await load();};
 $('#unit-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const unit=Object.fromEntries(new FormData(e.target));unit.images=unit.images.split(/\n/).map(s=>s.trim()).filter(Boolean);unit.imageUrl=unit.images[0]||'';if(unit.beds==='')throw new Error('Select the number of bedrooms.');for(const key of ['price','beds','baths','sqft','lat','lng'])unit[key]=unit[key]===''?null:Number(unit[key]);await request(editing?'/units/'+editing:'/units',{method:editing?'PUT':'POST',body:JSON.stringify(unit)});$('#editor').close();await load();}catch(error){$('#form-error').textContent=error.message;}finally{button.disabled=false;}};
 $('#delete').onclick=async()=>{if(!confirm('Delete this unit? This cannot be undone.'))return;try{await request('/units/'+editing,{method:'DELETE'});$('#editor').close();await load();}catch(e){$('#form-error').textContent=e.message;}};
 $('#import').onclick=async()=>{const b=$('#import');b.disabled=true;$('#import-message').textContent='Reading listing details…';try{const data=await request('/import',{method:'POST',body:JSON.stringify({url:$('#unit-form').elements.url.value,text:$('#import-text').value.trim()})});for(const [k,v]of Object.entries(data.fields))if(v!==null&&v!==''&&$('#unit-form').elements.namedItem(k))$('#unit-form').elements.namedItem(k).value=k==='images'?v.join('\n'):v;if(!data.fields.images?.length&&data.fields.imageUrl)$('#unit-form').elements.images.value=data.fields.imageUrl;syncCountOptions();$('#import-message').textContent=data.message;}catch(e){$('#import-message').textContent=e.message+' You can paste the listing text below and retry Auto-fill, or enter details manually.';}finally{b.disabled=false;}};

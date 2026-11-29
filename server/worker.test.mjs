@@ -5,8 +5,9 @@ import {readFileSync} from 'node:fs';
 import worker from './worker.mjs';
 function fixture(){
  const sqlite=new DatabaseSync(':memory:');sqlite.exec(readFileSync(new URL('./migrations/0001_workspace.sql',import.meta.url),'utf8'));
+ sqlite.exec(readFileSync(new URL('./migrations/0002_named_sessions.sql',import.meta.url),'utf8'));
  function prepare(sql,values=[]){return {bind(...v){return prepare(sql,v);},async first(){return sqlite.prepare(sql).get(...values);},async all(){return {results:sqlite.prepare(sql).all(...values)};},async run(){return sqlite.prepare(sql).run(...values);}};}
- const env={DB:{prepare,batch:async stmts=>Promise.all(stmts.map(s=>s.run()))},WORKSPACE_PASSWORD:'test-only-password-long',ALLOWED_ORIGIN:'https://sarafian.me'};
+ const env={DB:{prepare,batch:async stmts=>Promise.all(stmts.map(s=>s.run()))},ACCESS_CODES:JSON.stringify({Greg:'greg-test-code',Annie:'annie-test-code',John:'john-test-code'}),ALLOWED_ORIGIN:'https://sarafian.me'};
  const call=async(path,method='GET',data,token='',origin='https://sarafian.me')=>worker.fetch(new Request('https://api.example.com/api'+path,{method,headers:{Origin:origin,'Content-Type':'application/json',Authorization:'Bearer '+token},body:data===undefined?undefined:JSON.stringify(data)}),env,{waitUntil(p){p.catch(()=>{});}});
  return {call,sqlite,env};
 }
@@ -14,9 +15,9 @@ const unit={imageUrl:'https://photos.example.com/unit.jpg',title:'Test',city:'Sa
 test('authenticated CRUD, persisted roommate settings, logout and CORS',async()=>{
  const {call,sqlite}=fixture();
  assert.equal((await call('/workspace')).status,401);
- assert.equal((await call('/login','POST',{password:'wrong'})).status,401);
- assert.equal((await call('/login','POST',{password:'test-only-password-long'},'','https://evil.test')).status,403);
- const login=await call('/login','POST',{password:'test-only-password-long'});assert.equal(login.status,200);const {token}=await login.json();
+ assert.equal((await call('/login','POST',{user:'Greg',code:'wrong'})).status,401);
+ assert.equal((await call('/login','POST',{user:'Greg',code:'greg-test-code'},'','https://evil.test')).status,403);
+ const login=await call('/login','POST',{user:'Greg',code:'greg-test-code'});assert.equal(login.status,200);const {token}=await login.json();
  const created=await call('/units','POST',unit,token);assert.equal(created.status,201);const {id}=await created.json();
  assert.equal((await call('/settings','PUT',{roommates:2},token)).status,200);
  assert.equal((await call('/settings','PUT',{roommates:-1},token)).status,400);
@@ -28,10 +29,10 @@ test('authenticated CRUD, persisted roommate settings, logout and CORS',async()=
  assert.equal((await call('/logout','POST',undefined,token)).status,200);assert.equal((await call('/workspace','GET',undefined,token)).status,401);
  sqlite.close();
 });
-test('login attempts are rate limited',async()=>{const {call,sqlite}=fixture();for(let i=0;i<10;i++)assert.equal((await call('/login','POST',{password:'bad'})).status,401);assert.equal((await call('/login','POST',{password:'bad'})).status,429);sqlite.close();});
+test('login attempts are rate limited',async()=>{const {call,sqlite}=fixture();for(let i=0;i<10;i++)assert.equal((await call('/login','POST',{user:'Greg',code:'bad'})).status,401);assert.equal((await call('/login','POST',{user:'Greg',code:'bad'})).status,429);sqlite.close();});
 test('guest totals include the owner, enforce minimum one, and preserve legacy splits',async()=>{
  const {call,sqlite}=fixture();
- const {token}=await (await call('/login','POST',{password:'test-only-password-long'})).json();
+ const {token}=await (await call('/login','POST',{user:'Greg',code:'greg-test-code'})).json();
  const snapshot=async()=> (await call('/workspace','GET',undefined,token)).json();
  assert.equal((await snapshot()).guests,1);
  for(const guests of [0,-1,1.5,5,21,'2'])assert.equal((await call('/settings','PUT',{guests},token)).status,400);
@@ -53,7 +54,7 @@ test('guest totals include the owner, enforce minimum one, and preserve legacy s
 test('Apple Maps configuration requires authentication and reports missing setup',async()=>{
  const {call,sqlite,env}=fixture();
  assert.equal((await call('/maps-token')).status,401);
- const {token}=await (await call('/login','POST',{password:'test-only-password-long'})).json();
+ const {token}=await (await call('/login','POST',{user:'Greg',code:'greg-test-code'})).json();
  assert.equal((await call('/maps-token','GET',undefined,token)).status,503);
  env.APPLE_MAPS_TOKEN='test-domain-restricted-token';
  const response=await call('/maps-token','GET',undefined,token);
@@ -64,7 +65,7 @@ test('Apple Maps configuration requires authentication and reports missing setup
 
 test('automatic enrichment persists missing address and preserves existing listing details',async()=>{
  const {call,sqlite}=fixture();
- const {token}=await (await call('/login','POST',{password:'test-only-password-long'})).json();
+ const {token}=await (await call('/login','POST',{user:'Greg',code:'greg-test-code'})).json();
  const {id}=await (await call('/units','POST',{...unit,url:'https://www.furnishedfinder.com/property/123_1'},token)).json();
  const previousFetch=globalThis.fetch;
  globalThis.fetch=async()=>new Response('<script type="application/ld+json">'+JSON.stringify({'@type':'Apartment',name:'Source title',address:{streetAddress:'123 Coast St',addressLocality:'Encinitas',addressRegion:'CA'},geo:{latitude:33.04,longitude:-117.29},offers:{price:9999}})+'</script>',{headers:{'content-type':'text/html'}});
@@ -81,7 +82,7 @@ test('automatic enrichment persists missing address and preserves existing listi
 
 test('likes persist without changing listing data and survive edits from older forms',async()=>{
  const {call,sqlite}=fixture();
- const {token}=await (await call('/login','POST',{password:'test-only-password-long'})).json();
+ const {token}=await (await call('/login','POST',{user:'Greg',code:'greg-test-code'})).json();
  const {id}=await (await call('/units','POST',unit,token)).json();
  const path='/units/'+id+'/like';
  assert.equal((await call(path,'PUT',{liked:true})).status,401);
@@ -96,7 +97,7 @@ test('likes persist without changing listing data and survive edits from older f
 });
 
 test('quick notes append without replacing amenities or other listing fields',async()=>{
- const {call,sqlite}=fixture();const {token}=await (await call('/login','POST',{password:'test-only-password-long'})).json();
+ const {call,sqlite}=fixture();const {token}=await (await call('/login','POST',{user:'Greg',code:'greg-test-code'})).json();
  const {id}=await (await call('/units','POST',{...unit,notes:'Amenities: WiFi'},token)).json();
  const path='/units/'+id+'/notes';
  assert.equal((await call(path,'POST',{note:'Nice view'})).status,401);
@@ -104,4 +105,17 @@ test('quick notes append without replacing amenities or other listing fields',as
  const response=await call(path,'POST',{note:'Nice view'},token);assert.equal(response.status,200);assert.equal((await response.json()).notes,'Amenities: WiFi\n\nNice view');
  const saved=(await (await call('/workspace','GET',undefined,token)).json()).units[0];assert.equal(saved.price,unit.price);assert.equal(saved.notes,'Amenities: WiFi\n\nNice view');
  assert.equal((await call(path,'POST',{note:'x'.repeat(5000)},token)).status,400);sqlite.close();
+});
+
+test('each named user has a distinct code and session identity; legacy login is rejected',async()=>{
+ const {call,sqlite}=fixture();
+ for(const [user,code] of [['Greg','greg-test-code'],['Annie','annie-test-code'],['John','john-test-code']]){
+  const response=await call('/login','POST',{user,code});assert.equal(response.status,200);
+  const login=await response.json();assert.equal(login.user,user);
+  const workspace=await (await call('/workspace','GET',undefined,login.token)).json();assert.equal(workspace.user,user);
+ }
+ assert.equal((await call('/login','POST',{user:'Annie',code:'greg-test-code'})).status,401);
+ assert.equal((await call('/login','POST',{user:'Unknown',code:'greg-test-code'})).status,401);
+ assert.equal((await call('/login','POST',{password:'test-only-password-long'})).status,401);
+ sqlite.close();
 });

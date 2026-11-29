@@ -23,28 +23,31 @@ export default { async fetch(request,env,ctx) {
     if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{...headers,'Access-Control-Allow-Methods':'GET,POST,PUT,DELETE,OPTIONS','Access-Control-Allow-Headers':'Content-Type,Authorization','Access-Control-Max-Age':'600'}});
     const path=new URL(request.url).pathname;
     if(path==='/api/health')return json({ok:true});
-    if(!env.WORKSPACE_PASSWORD || env.WORKSPACE_PASSWORD.length<16)throw error('Workspace password has not been configured on the server.',503);
+    let accessCodes;try{accessCodes=JSON.parse(env.ACCESS_CODES||'{}');}catch{throw error('Sign-in is not configured.',503);}
+    const users=['Greg','Annie','John'];
+    if(users.some(name=>typeof accessCodes[name]!=='string'||accessCodes[name].length<8))throw error('Sign-in is not configured.',503);
     if(path==='/api/login'&&request.method==='POST'){
       await rateLimit(env.DB,`login:${request.headers.get('CF-Connecting-IP')||'local'}`,10,900);
       const input=await body(request);
-      const expected=await hash(env.WORKSPACE_PASSWORD),actual=await hash(String(input.password||''));
+      const user=users.find(name=>name===input.user);
+      const expected=await hash(user?accessCodes[user]:'invalid-user-placeholder'),actual=await hash(String(input.code||''));
       let diff=0;for(let i=0;i<expected.length;i++)diff|=expected.charCodeAt(i)^actual.charCodeAt(i);
-      if(diff)throw error('Incorrect workspace password.',401);
+      if(diff||!user)throw error('Incorrect name or access code.',401);
       const token=crypto.randomUUID()+crypto.randomUUID();
-      await env.DB.prepare('INSERT INTO sessions (token_hash,expires_at) VALUES (?,?)').bind(await hash(token),Date.now()+30*86400000).run();
+      await env.DB.prepare('INSERT INTO sessions (token_hash,expires_at,user_name) VALUES (?,?,?)').bind(await hash(token),Date.now()+30*86400000,user).run();
       ctx.waitUntil(env.DB.batch([env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(Date.now()),env.DB.prepare('DELETE FROM rate_limits WHERE expires_at < ?').bind(Math.floor(Date.now()/1000))]));
-      return json({token});
+      return json({token,user});
     }
     const token=request.headers.get('Authorization')?.replace(/^Bearer /,'')||'';
     const tokenHash=await hash(token);
-    const session=await env.DB.prepare('SELECT token_hash FROM sessions WHERE token_hash=? AND expires_at>?').bind(tokenHash,Date.now()).first();
-    if(!session)throw error('Connect with your workspace password to continue.',401);
+    const session=await env.DB.prepare('SELECT token_hash,user_name FROM sessions WHERE token_hash=? AND expires_at>?').bind(tokenHash,Date.now()).first();
+    if(!session||!users.includes(session.user_name))throw error('Sign in with your name and access code to continue.',401);
     if(path==='/api/logout'&&request.method==='POST'){await env.DB.prepare('DELETE FROM sessions WHERE token_hash=?').bind(tokenHash).run();return json({ok:true});}
     if(path==='/api/workspace'&&request.method==='GET'){
       const {results}=await env.DB.prepare('SELECT id,data,created_at FROM units ORDER BY created_at DESC').all();
       const settings=await env.DB.prepare('SELECT roommates FROM settings WHERE id=1').first();
       const guests=Math.min(4,Math.max(1,(settings?.roommates ?? 0)+1));
-      return json({units:results.map(row=>({...JSON.parse(row.data),id:row.id,createdAt:row.created_at})),guests,roommates:guests-1});
+      return json({user:session.user_name,units:results.map(row=>({...JSON.parse(row.data),id:row.id,createdAt:row.created_at})),guests,roommates:guests-1});
     }
     if(path==='/api/maps-token'&&request.method==='GET'){
       if(!env.APPLE_MAPS_TOKEN)throw error('Apple Maps is not configured yet.',503);
