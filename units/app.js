@@ -220,7 +220,12 @@ function likedProfiles(unit) {
 }
 function extraAttributes(unit,expanded) {
   const attributes=standardizedAttributes(unit);
-  return attributes.filter(item=>expanded||item.key==='laundry').map(item=>`<span class="unit-attribute${item.specified?'':' attribute-unspecified'}">${uiIcon(item.icon)}<span><span class="attribute-label">${escape(item.label)}</span><span class="attribute-value">${escape(item.value)}</span></span></span>`).join('');
+  return attributes.filter(item=>expanded||item.key==='laundry').map(item=>{
+    const unavailable=item.specified&&/^(not available|not allowed|no)$/i.test(item.value);
+    const value=unavailable?'Not Available':/^(available|yes|allowed)$/i.test(item.value)?'':item.value;
+    const badge=unavailable?'<svg class="attribute-unavailable-badge" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="m6 6 4 4m0-4-4 4"/></svg>':'';
+    return `<span class="unit-attribute${item.specified?'':' attribute-unspecified'}${unavailable?' attribute-unavailable':''}"><span class="attribute-icon">${uiIcon(item.icon)}${badge}</span><span><span class="attribute-label">${escape(item.label)}</span>${value?`<span class="attribute-value">${escape(value)}</span>`:''}</span></span>`;
+  }).join('');
 }
 function card(u,expanded=false) {
   const link = safeLink(u.url);
