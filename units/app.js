@@ -7,7 +7,7 @@ const cityIcon = city => `<img class="city-art" src="/units/icons/${cityIcons[ci
 const state = { units: [], guests: 1, city: '', view: 'cards', connected: false, budget: {min: 0, max: null} };
 let api = localStorage.getItem('units-api') || window.UNITS_API;
 let token = sessionStorage.getItem('units-token') || '';
-let editing = null, map, markers;
+let editing = null, viewing = null, map, markers;
 const photoLookups = new Map();
 const money = n => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n);
 const escape = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -73,12 +73,14 @@ function render() {
   } else {
     $('#results').innerHTML = `<div class="cards">${units.map(card).join('')}</div>`;
   }
-  if (state.view === 'map') renderMap(units); else observeMiniMaps(units);
+  if (state.view === 'map') renderMap(units); else observeMiniMaps(units,$('#results'));
+  if ($('#unit-detail').open && viewing) openDetails(viewing);
 }
 const miniMaps=[];
-let miniObserver, geocodeQueue=Promise.resolve();
+const miniObservers=[];
+let geocodeQueue=Promise.resolve();
 const miniLocations=new Map();
-function clearMiniMaps() { miniObserver?.disconnect(); for(const map of miniMaps)map.remove(); miniMaps.length=0; }
+function clearMiniMaps() { for(const observer of miniObservers)observer.disconnect();miniObservers.length=0; for(const map of miniMaps)map.remove(); miniMaps.length=0; }
 function mapPreview(u) {
   const exact=Number.isFinite(u.lat)&&Number.isFinite(u.lng);
   const query=exact?`${u.lat},${u.lng}`:[u.address||u.neighborhood,u.city].filter(Boolean).join(', ');
@@ -94,10 +96,10 @@ function previewLocation(u) {
   }
   return miniLocations.get(key);
 }
-function observeMiniMaps(units) {
+function observeMiniMaps(units, root=document) {
   if(!window.L)return;
-  miniObserver=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){
-    miniObserver.unobserve(entry.target);
+  const observer=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){
+    observer.unobserve(entry.target);
     const node=entry.target,u=units.find(unit=>unit.id===node.dataset.mapUnit);
     if(!u)continue;
     previewLocation(u).then(({lat,lng})=>{
@@ -110,7 +112,8 @@ function observeMiniMaps(units) {
       L.control.attribution({prefix:false,position:'bottomright'}).addTo(preview).addAttribution('&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OSM</a>');
     }).catch(()=>{if(node.isConnected)node.querySelector('.mini-map-status').textContent='Map unavailable';});
   }},{rootMargin:'100px'});
-  document.querySelectorAll('[data-map-unit]').forEach(node=>miniObserver.observe(node));
+  miniObservers.push(observer);
+  root.querySelectorAll('[data-map-unit]').forEach(node=>observer.observe(node));
 }
 function photo(u, withMap=false) {
   const src = safeLink(u.imageUrl);
@@ -121,7 +124,7 @@ document.addEventListener('error', event => {
 }, true);
 function card(u) {
   const link = safeLink(u.url);
-  return `<article class="card">${photo(u,true)}<div class="listing-heading"><div class="listing-title"><h3>${escape(u.title)}</h3><p class="address">${escape(u.address || u.neighborhood)}</p></div><div class="listing-rent"><strong aria-label="${escape(money(u.price))} per month">${money(u.price)}<span class="rent-period"> / mo</span></strong><span class="rent-share">${uiIcon('people')}<span>${money(u.price/state.guests)} each</span></span></div></div><div class="unit-details" aria-label="Unit attributes"><span class="unit-attribute">${uiIcon('bed')}<span>${u.beds === 0 ? 'Studio' : `${u.beds} ${u.beds === 1 ? 'bedroom' : 'bedrooms'}`}</span></span>${u.baths!=null?`<span class="unit-attribute">${uiIcon('bath')}<span>${u.baths} ${u.baths === 1 ? 'bathroom' : 'bathrooms'}</span></span>`:''}${u.sqft?`<span class="unit-attribute">${uiIcon('area')}<span>${u.sqft.toLocaleString()} sq ft</span></span>`:''}</div><div class="card-bottom">${link?`<a href="${escape(link)}" target="_blank" rel="noopener noreferrer">View listing</a>`:'<span>Added manually</span>'}<span>${u.available?escape(u.available):'Availability TBD'}</span><button class="edit" data-edit="${u.id}" aria-label="Edit ${escape(u.title)}">${uiIcon('more')}</button></div></article>`;
+  return `<article class="card" data-open="${escape(u.id)}" tabindex="0" aria-label="View ${escape(u.title)}">${photo(u,true)}<div class="listing-heading"><div class="listing-title"><h3>${escape(u.title)}</h3><p class="address">${escape(u.address || u.neighborhood)}</p></div><div class="listing-rent"><strong aria-label="${escape(money(u.price))} per month">${money(u.price)}<span class="rent-period"> / mo</span></strong><span class="rent-share">${uiIcon('people')}<span>${money(u.price/state.guests)} each</span></span></div></div><div class="unit-details" aria-label="Unit attributes"><span class="unit-attribute">${uiIcon('bed')}<span>${u.beds === 0 ? 'Studio' : `${u.beds} ${u.beds === 1 ? 'bedroom' : 'bedrooms'}`}</span></span>${u.baths!=null?`<span class="unit-attribute">${uiIcon('bath')}<span>${u.baths} ${u.baths === 1 ? 'bathroom' : 'bathrooms'}</span></span>`:''}${u.sqft?`<span class="unit-attribute">${uiIcon('area')}<span>${u.sqft.toLocaleString()} sq ft</span></span>`:''}</div><div class="card-bottom">${link?`<a href="${escape(link)}" target="_blank" rel="noopener noreferrer">View listing</a>`:'<span>Added manually</span>'}<span>${u.available?escape(u.available):'Availability TBD'}</span><button class="edit" data-edit="${u.id}" aria-label="Edit ${escape(u.title)}">${uiIcon('more')}</button></div></article>`;
 }
 function renderMap(units) {
   if (!window.L) { $('#map-note').textContent = 'Map could not load. Check your connection and reload.'; return; }
@@ -130,12 +133,29 @@ function renderMap(units) {
   const located = units.filter(u=>u.lat!==null&&u.lng!==null);
   for (const u of located) {
     const popup = document.createElement('div'), title = document.createElement('strong'), detail = document.createElement('p'), edit = document.createElement('button');
-    title.textContent=u.title; detail.textContent=`${money(u.price)} / month · ${money(u.price/state.guests)} each`; edit.textContent='View / edit unit'; edit.onclick=()=>openEditor(u.id); const preview=document.createElement('div'); preview.innerHTML=photo(u); popup.append(preview,title,detail,edit);
+    title.textContent=u.title; detail.textContent=`${money(u.price)} / month · ${money(u.price/state.guests)} each`; edit.textContent='View unit'; edit.onclick=()=>openDetails(u.id); const preview=document.createElement('div'); preview.innerHTML=photo(u); popup.append(preview,title,detail,edit);
     L.marker([u.lat,u.lng],{icon:L.divIcon({className:'map-price',html:money(u.price),iconSize:null})}).bindPopup(popup).addTo(markers);
   }
   requestAnimationFrame(()=>{map.invalidateSize(); if(located.length) map.fitBounds(markers.getBounds(),{padding:[50,50],maxZoom:14}); else map.setView(({ 'San Diego':[32.82,-117.2], 'New York':[40.73,-73.98], 'San Francisco':[37.77,-122.43] })[state.city]||[37.5,-98.5],state.city?11:4);});
   $('#map-note').textContent = `${located.length} of ${units.length} units mapped. ${units.length-located.length ? 'Edit units and use “Find address on map” to add missing locations.' : 'Map labels show total monthly rent.'}`;
 }
+function clearDetailMaps() {
+  for(let i=miniMaps.length-1;i>=0;i--)if($('#detail-content').contains(miniMaps[i].getContainer())){miniMaps[i].remove();miniMaps.splice(i,1);}
+}
+function openDetails(id) {
+  const unit=state.units.find(u=>u.id===id);if(!unit)return;
+  viewing=id;
+  const dialog=$('#unit-detail'),content=$('#detail-content');
+  clearDetailMaps();
+  content.innerHTML=card(unit)+`<section class="detail-extra"><dl><div><dt>Location</dt><dd>${escape([unit.neighborhood,unit.city].filter(Boolean).join(', '))}</dd></div><div><dt>Status</dt><dd>${escape(unit.status)}</dd></div><div><dt>Available from</dt><dd>${escape(unit.available||'Not specified')}</dd></div></dl>${unit.notes?`<h3>Notes & amenities</h3><p class="detail-notes">${escape(unit.notes)}</p>`:''}</section>`;
+  const cardNode=content.querySelector('.card');cardNode.removeAttribute('data-open');cardNode.removeAttribute('tabindex');cardNode.removeAttribute('aria-label');
+  content.querySelector('.edit').remove();
+  dialog.setAttribute('aria-label',unit.title);
+  if(!dialog.open)dialog.showModal();
+  observeMiniMaps([unit],content);
+}
+$('#unit-detail').addEventListener('close',()=>{clearDetailMaps();$('#detail-content').replaceChildren();viewing=null;});
+$('#detail-edit').onclick=()=>{const id=viewing;$('#unit-detail').close();openEditor(id);};
 function openEditor(id) {
   if (!state.connected) { settings(); return; }
   editing = id || null; const form = $('#unit-form'); form.reset();
@@ -143,7 +163,8 @@ function openEditor(id) {
   else if(state.city) form.elements.city.value=state.city;
   $('#editor-title').textContent=id?'Edit unit':'Add a unit'; $('#delete').hidden=!id; $('#form-error').textContent=''; $('#import-message').textContent='Paste a listing to import details, or enter everything below.'; $('#editor').showModal();
 }
-document.addEventListener('click', e=>{ const city=e.target.closest('[data-city]'), edit=e.target.closest('[data-edit]'), view=e.target.closest('[data-view]'); if(city){state.city=city.dataset.city;$('#neighborhood').value='';render();} if(edit)openEditor(edit.dataset.edit); if(view){state.view=view.dataset.view;render();} if(e.target.closest('.close')) e.target.closest('dialog').close(); });
+document.addEventListener('click', e=>{ const city=e.target.closest('[data-city]'), edit=e.target.closest('[data-edit]'), view=e.target.closest('[data-view]'); if(city){state.city=city.dataset.city;$('#neighborhood').value='';render();} if(edit)openEditor(edit.dataset.edit); const listing=e.target.closest('[data-open]'); if(listing&&!e.target.closest('a,button,input,select,.photo-map'))openDetails(listing.dataset.open); if(view){state.view=view.dataset.view;render();} if(e.target.closest('.close')) e.target.closest('dialog').close(); });
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-open]')){e.preventDefault();openDetails(e.target.dataset.open);}});
 for(const id of ['neighborhood','beds','status','search','sort']) $('#'+id).addEventListener('input',render);
 let budgetCeiling=10000;
 function paintBudget() {
