@@ -1,9 +1,10 @@
+import { budgetBounds, withinBudget, budgetHistogram } from './budget.js';
 const uiIcon = name => `<svg class="ui-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="/units/icons/ui.svg?v=4#${name}"></use></svg>`;
 const $ = s => document.querySelector(s);
 const cities = ['San Diego', 'New York', 'San Francisco'];
 const cityIcons = { 'San Diego': 'san-diego', 'New York': 'new-york', 'San Francisco': 'san-francisco' };
 const cityIcon = city => `<img class="city-art" src="/units/icons/${cityIcons[city]}.svg?v=3" alt="" width="32" height="32">`;
-const state = { units: [], guests: 1, city: '', view: 'cards', connected: false };
+const state = { units: [], guests: 1, city: '', view: 'cards', connected: false, budget: {min: 0, max: null} };
 let api = localStorage.getItem('units-api') || window.UNITS_API;
 let token = sessionStorage.getItem('units-token') || '';
 let editing = null, map, markers;
@@ -46,11 +47,14 @@ async function fillMissingPhotos() {
   }
 }
 function filtered() {
-  const query = $('#search').value.toLowerCase(), bed = $('#beds').value, max = Number($('#max-price').value);
-  const items = state.units.filter(u => (!state.city || u.city === state.city) && (!$('#neighborhood').value || u.neighborhood === $('#neighborhood').value) && (bed === '' || (bed === '4' ? u.beds >= 4 : u.beds === Number(bed))) && (!max || u.price <= max) && (!$('#status').value || u.status === $('#status').value) && [u.title,u.address,u.neighborhood,u.city,u.notes].join(' ').toLowerCase().includes(query));
+  const query = $('#search').value.toLowerCase(), bed = $('#beds').value;
+  const items = state.units.filter(u => (!state.city || u.city === state.city) && (!$('#neighborhood').value || u.neighborhood === $('#neighborhood').value) && (bed === '' || (bed === '4' ? u.beds >= 4 : u.beds === Number(bed))) && withinBudget(u.price, state.budget) && (!$('#status').value || u.status === $('#status').value) && [u.title,u.address,u.neighborhood,u.city,u.notes].join(' ').toLowerCase().includes(query));
   return items.sort((a,b) => ({ 'price-asc': a.price-b.price, 'price-desc': b.price-a.price, beds: b.beds-a.beds, size: (b.sqft||0)-(a.sqft||0), recent: b.createdAt.localeCompare(a.createdAt) }[$('#sort').value]));
 }
 function render() {
+  const {min,max}=state.budget;
+  $('#budget-button').innerHTML = `${max!==null ? (min ? money(min)+' – '+money(max) : 'Up to '+money(max)) : min ? money(min)+'+' : 'Budget'} <svg class="ui-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>`;
+  $('#budget-button').classList.toggle('is-filtered', min>0 || max!==null);
   $('#cities').innerHTML = cities.map(city => `<button class="nav ${state.city === city ? 'active' : ''}" data-city="${city}"><span class="city-label">${cityIcon(city)}${city}</span><span class="city-count">${state.units.filter(u=>u.city===city).length}</span></button>`).join('');
   $('[data-city=""]').classList.toggle('active', !state.city); $('#all-count').textContent = state.units.length;
   const neighborhood = $('#neighborhood').value;
@@ -64,7 +68,7 @@ function render() {
   document.querySelectorAll('[data-view]').forEach(b=>{b.classList.toggle('active',b.dataset.view===state.view);b.setAttribute('aria-pressed',String(b.dataset.view===state.view));});
   if (!units.length) {
     $('#results').innerHTML = `<div class="empty"><div class="empty-icon">${uiIcon('building')}</div><h2>${state.units.length ? 'No units match these filters' : 'No units saved'}</h2><p>${state.units.length ? 'Try a different city, neighborhood, or budget.' : 'Add a listing link or enter unit details manually.'}</p><button class="primary" id="empty-add">${state.units.length ? 'Clear filters' : uiIcon('plus') + 'Add unit'}</button></div>`;
-    $('#empty-add').onclick = () => { if (!state.units.length) return openEditor(); state.city=''; for (const id of ['neighborhood','beds','max-price','status','search']) $('#'+id).value=''; render(); };
+    $('#empty-add').onclick = () => { if (!state.units.length) return openEditor(); state.city=''; state.budget={min:0,max:null}; for (const id of ['neighborhood','beds','status','search']) $('#'+id).value=''; render(); };
   } else {
     $('#results').innerHTML = `<div class="cards">${units.map(card).join('')}</div>`;
   }
@@ -102,7 +106,27 @@ function openEditor(id) {
   $('#editor-title').textContent=id?'Edit unit':'Add a unit'; $('#delete').hidden=!id; $('#form-error').textContent=''; $('#import-message').textContent='Paste a listing to import details, or enter everything below.'; $('#editor').showModal();
 }
 document.addEventListener('click', e=>{ const city=e.target.closest('[data-city]'), edit=e.target.closest('[data-edit]'), view=e.target.closest('[data-view]'); if(city){state.city=city.dataset.city;$('#neighborhood').value='';render();} if(edit)openEditor(edit.dataset.edit); if(view){state.view=view.dataset.view;render();} if(e.target.closest('.close')) e.target.closest('dialog').close(); });
-for(const id of ['neighborhood','beds','max-price','status','search','sort']) $('#'+id).addEventListener('input',render);
+for(const id of ['neighborhood','beds','status','search','sort']) $('#'+id).addEventListener('input',render);
+let budgetCeiling=10000;
+function paintBudget() {
+  const min=Number($('#budget-min').value)||0, max=$('#budget-max').value===''?null:Number($('#budget-max').value);
+  budgetCeiling=budgetBounds(state.units,Math.max(min,max||0));
+  for(const id of ['budget-low','budget-high'])$('#'+id).max=budgetCeiling;
+  $('#budget-low').value=Math.min(min,budgetCeiling); $('#budget-high').value=max??budgetCeiling;
+  $('#budget-low').setAttribute('aria-valuetext',money(min));
+  $('#budget-high').setAttribute('aria-valuetext',max===null?'No maximum':money(max));
+  $('#budget-low-value').textContent=money(min); $('#budget-high-value').textContent=max===null?'No maximum':money(max);
+  const track=$('.budget-track');track.style.setProperty('--low',`${min/budgetCeiling*100}%`);track.style.setProperty('--high',`${(max??budgetCeiling)/budgetCeiling*100}%`);
+  const units=state.units.filter(u=>!state.city||u.city===state.city), counts=budgetHistogram(units,budgetCeiling), peak=Math.max(1,...counts);
+  $('#budget-histogram').innerHTML=counts.map((count,i)=>`<span style="height:${count/peak*100}%" class="${(i+1)*budgetCeiling/counts.length>=min && i*budgetCeiling/counts.length<=(max??budgetCeiling)?'in-range':''}"></span>`).join('');
+  $('#budget-caption').textContent=units.length?'Rent distribution of saved units':'Add units to see their rent distribution';
+}
+$('#budget-button').onclick=()=>{ $('#budget-min').value=state.budget.min||''; $('#budget-max').value=state.budget.max??''; $('#budget-error').textContent=''; paintBudget(); $('#budget-dialog').showModal(); };
+$('#budget-low').oninput=()=>{const upper=$('#budget-max').value===''?budgetCeiling:Number($('#budget-max').value);$('#budget-min').value=Math.min(Number($('#budget-low').value),upper);paintBudget();};
+$('#budget-high').oninput=()=>{const value=Math.max(Number($('#budget-high').value),Number($('#budget-min').value)||0);$('#budget-max').value=value===budgetCeiling?'':value;paintBudget();};
+for(const id of ['budget-min','budget-max'])$('#'+id).addEventListener('input',paintBudget);
+$('#budget-reset').onclick=()=>{$('#budget-min').value='';$('#budget-max').value='';$('#budget-error').textContent='';paintBudget();};
+$('#budget-form').onsubmit=e=>{e.preventDefault();const min=Number($('#budget-min').value)||0,max=$('#budget-max').value===''?null:Number($('#budget-max').value);if(max!==null&&min>max){$('#budget-error').textContent='Minimum price must be no greater than maximum price.';return;}state.budget={min,max};$('#budget-dialog').close();render();};
 $('#add').onclick=()=>openEditor(); $('#settings-button').onclick=settings;
 $('#guests-select').onchange=async()=>{
   const select=$('#guests-select'), next=Number(select.value);
