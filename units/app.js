@@ -17,7 +17,7 @@ const money = n => new Intl.NumberFormat('en-US', { style: 'currency', currency:
 const escape = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeLink = s => { try { const u = new URL(s); return ['http:', 'https:'].includes(u.protocol) ? u.href : ''; } catch { return ''; } };
 async function request(path, options = {}) {
-  const res = await fetch(api + '/api' + path, { ...options, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...options.headers }, signal: AbortSignal.timeout(20000) });
+  const res = await fetch(api + '/api' + path, { ...options, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...options.headers }, signal: options.signal || AbortSignal.timeout(20000) });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || 'The server could not complete this request.');
   return data;
@@ -336,13 +336,16 @@ function syncCountOptions() {
   }
 }
 document.addEventListener('click',event=>{const button=event.target.closest('[data-count]');if(!button)return;const input=$('#unit-form').elements[button.dataset.count];input.value=button.dataset.count==='baths'&&input.value===button.dataset.value?'':button.dataset.value;syncCountOptions();});
+let importVersion=0;
 function openEditor(id) {
+  importVersion++;
   if (!state.connected) { settings(); return; }
   editing = id || null; const form = $('#unit-form'); form.reset();
   if(id) { const unit=state.units.find(u=>u.id===id); for(const [key,value] of Object.entries(unit)) if(form.elements.namedItem(key)) form.elements.namedItem(key).value=key==='images'?(value||[]).join('\n'):value??''; }
   if(id){const unit=state.units.find(u=>u.id===id);form.elements.images.value=(unit.images?.length?unit.images:[unit.imageUrl]).filter(Boolean).join('\n');}
   else if(state.city) form.elements.city.value=state.city;
   syncCountOptions();
+  $('#import').disabled=false;$('#import-evidence').replaceChildren();
   $('#editor-title').textContent=id?'Edit unit':'Add a unit'; $('#delete').hidden=!id; $('#form-error').textContent=''; $('#import-message').textContent='Paste a listing to import details, or enter everything below.'; $('#editor').showModal();
 }
 document.addEventListener('click', e=>{ const city=e.target.closest('[data-city]'), edit=e.target.closest('[data-edit]'), view=e.target.closest('[data-view]'); if(city){state.city=city.dataset.city;$('#neighborhood').value='';render();} if(edit){if($('#unit-detail').open)$('#unit-detail').close();openEditor(edit.dataset.edit);} const listing=e.target.closest('[data-open]'); if(listing&&!e.target.closest('a,button,input,select,.photo-map'))openDetails(listing.dataset.open,listing); if(view){state.view=view.dataset.view;render();} if(e.target.closest('.close')) e.target.closest('dialog').close(); });
@@ -393,7 +396,41 @@ $('#settings-form').onsubmit=async e=>{e.preventDefault();const button=e.submitt
 $('#logout').onclick=async()=>{try{await request('/logout',{method:'POST'});}catch{}token='';sessionStorage.removeItem('units-token');state.units=[];state.guests=1;state.connected=false;state.user='';$('#settings').close();await load();};
 $('#unit-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const unit=Object.fromEntries(new FormData(e.target));unit.images=unit.images.split(/\n/).map(s=>s.trim()).filter(Boolean);unit.imageUrl=unit.images[0]||'';if(unit.beds==='')throw new Error('Select the number of bedrooms.');for(const key of ['price','beds','baths','sqft','lat','lng'])unit[key]=unit[key]===''?null:Number(unit[key]);await request(editing?'/units/'+editing:'/units',{method:editing?'PUT':'POST',body:JSON.stringify(unit)});$('#editor').close();await load();}catch(error){$('#form-error').textContent=error.message;}finally{button.disabled=false;}};
 $('#delete').onclick=async()=>{if(!confirm('Delete this unit? This cannot be undone.'))return;try{await request('/units/'+editing,{method:'DELETE'});$('#editor').close();await load();}catch(e){$('#form-error').textContent=e.message;}};
-$('#import').onclick=async()=>{const b=$('#import');b.disabled=true;$('#import-message').textContent='Reading listing details…';try{const data=await request('/import',{method:'POST',body:JSON.stringify({url:$('#unit-form').elements.url.value,text:$('#import-text').value.trim()})});for(const [k,v]of Object.entries(data.fields))if(v!==null&&v!==''&&$('#unit-form').elements.namedItem(k))$('#unit-form').elements.namedItem(k).value=k==='images'?v.join('\n'):v;if(!data.fields.images?.length&&data.fields.imageUrl)$('#unit-form').elements.images.value=data.fields.imageUrl;syncCountOptions();$('#import-message').textContent=data.message;}catch(e){$('#import-message').textContent=e.message+' You can paste the listing text below and retry Auto-fill, or enter details manually.';}finally{b.disabled=false;}};
+$('#editor').addEventListener('close',()=>{importVersion++;});
+$('#import').onclick=async()=>{
+  const version=++importVersion,form=$('#unit-form'),b=$('#import'),url=form.elements.url.value,text=$('#import-text').value.trim();
+  const initial=Object.fromEntries([...new FormData(form)]);
+  const current=()=>version===importVersion&&$('#editor').open&&form.elements.url.value===url;
+  const apply=data=>{
+    for(const [key,value] of Object.entries(data.fields)) {
+      const input=form.elements.namedItem(key);
+      if(input&&value!=null&&value!==''&&input.value===initial[key]) {input.value=key==='images'?value.join('\n'):value;initial[key]=input.value;}
+    }
+    if(!data.fields.images?.length&&data.fields.imageUrl&&form.elements.images.value===initial.images){form.elements.images.value=data.fields.imageUrl;initial.images=data.fields.imageUrl;}
+    syncCountOptions();
+  };
+  b.disabled=true;$('#import-message').textContent='Reading listing details…';$('#import-evidence').replaceChildren();
+  let direct=null,directError='';
+  try {
+    try {direct=await request('/import',{method:'POST',body:JSON.stringify({url,text})});}catch(error){directError=error.message;}
+    if(!current())return;
+    if(direct)apply(direct);
+    const incomplete=!direct||['title','price','beds','baths','sqft','city','neighborhood','available','images'].some(key=>direct.fields[key]==null);
+    if(!text&&incomplete){
+      $('#import-message').textContent='Researching the listing and checking photos…';
+      try {
+        const data=await request('/import/research',{method:'POST',body:JSON.stringify({url}),signal:AbortSignal.timeout(100000)});
+        if(!current())return;
+        // Preserve direct extraction when research cannot verify a field.
+        apply(data);$('#import-message').textContent=data.message;
+        const evidence=$('#import-evidence');
+        if(data.warnings?.length){const p=document.createElement('p');p.textContent=data.warnings.join(' ');evidence.append(p);}
+        if(data.evidence?.length){const details=document.createElement('details'),summary=document.createElement('summary');summary.textContent='Review source evidence';details.append(summary);
+          for(const item of data.evidence){const p=document.createElement('p'),a=document.createElement('a');a.href=safeLink(item.url);a.target='_blank';a.rel='noopener noreferrer';a.textContent=item.field;p.append(a,document.createTextNode(': '+item.text));details.append(p);}evidence.append(details);}
+      }catch(error){if(current())$('#import-message').textContent=(direct?'Imported the available page details. ':'')+error.message+' Paste the listing text below to fill remaining fields.';}
+    }else $('#import-message').textContent=direct?.message||directError;
+  }finally{if(version===importVersion)b.disabled=false;}
+};
 $('#geocode').onclick=async()=>{const b=$('#geocode');b.disabled=true;try{const f=$('#unit-form');if(!f.elements.address.value.trim())throw new Error('Enter a street address first.');const data=await appleGeocode(request,f.elements.address.value,f.elements.city.value);f.elements.lat.value=data.lat;f.elements.lng.value=data.lng;$('#form-error').textContent='Map location found. Verify the address and coordinates before saving.';}catch(e){$('#form-error').textContent=e.message;}finally{b.disabled=false;}};
 new ResizeObserver(updateCityIndicator).observe($('.city-nav'));
 window.addEventListener('resize',updateCityIndicator);

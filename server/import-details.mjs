@@ -44,7 +44,7 @@ export function detailedFields(html, sourceURL='') {
     for(const regex of [/\bUtilities:\s*(included|not included)/i,/\bMinimum stay:\s*\d+\s*(?:months?|days?)/i,/\bDeposit \(Refundable\)\s*\$[\d,]+/i,/\bPet Deposit \(Refundable\)\s*\$[\d,]+/i,/\bCleaning Fee\s*\$[\d,]+/i]){const value=text.match(regex)?.[0];if(value)notes.push(value);}
     const amenities=plain(body).split(/Similar rentals|Related properties/i)[0];
     const section=amenities.split(/\bAmenities\b/i).slice(1).join(' ').split(/House rules/i)[0];
-    const known=['Pets Allowed','WiFi','Free Parking on Premises','Full-Size Fridge','Microwave','Heating','Smart TV','Wheelchair Accessible','Washer','Dryer','Air Conditioning','Dishwasher'];
+    const known=['Pets Allowed','WiFi','Free Parking on Premises','Full-Size Fridge','Microwave','Heating','Smart TV','Wheelchair Accessible','Washer','Dryer','Air Conditioning','Dishwasher','Kitchen, Bath & Linen Essentials','Quiet Environment','Storage','Room Darkening Shades','Portable Fans','No Smoking','Security Alarm','Smoke Detector','Carbon Monoxide Detector','First Aid Kit','Fire Extinguisher','Hair Dryer','Ironing Board','Pets Live on This Property','Disabled Parking Available','Starter Toiletries'];
     const found=known.filter(name=>new RegExp('(?:^|\\W)'+name+'(?:$|\\W)','i').test(section));
     if(found.length)notes.push('Amenities: '+found.join(', '));
     if(notes.length)fields.notes=notes.join('\n');
@@ -67,7 +67,7 @@ export function detailedFields(html, sourceURL='') {
   }
   for(const script of html.matchAll(/<script\b[^>]*type\s*=\s*["']application\/json["'][^>]*>([\s\S]*?)<\/script>/gi)){try{visit(JSON.parse(script[1]));}catch{}}
   const matches=candidates.filter(n=>sourceId && [n.propertyId,n.id,n.listingId].some(id=>String(id)===sourceId));
-  const item=matches.length===1?matches[0]:candidates.length===1?candidates[0]:null;
+  const item=matches.length===1?matches[0]:candidates.length===1&&!candidates[0].propertyId&&!candidates[0].id&&!candidates[0].listingId?candidates[0]:null;
   if(item) {
     const address=item.address||item;
     const data={title:item.name||item.title,address:typeof address==='string'?address:[address.streetAddress,address.city||address.addressLocality,address.state||address.addressRegion,address.zipcode||address.postalCode].filter(Boolean).join(', '),beds:numeric(item.bedrooms??item.bedroomCount??item.numberOfBedrooms),baths:numeric(item.bathrooms??item.bathroomCount??item.numberOfBathroomsTotal),sqft:numeric(item.livingArea??item.squareFeet??item.sqft),price:numeric(item.monthlyRent??item.rent),lat:numeric(item.latitude),lng:numeric(item.longitude),available:dateOnly(item.availableDate),imageUrl:item.imgSrc||item.photoUrl};

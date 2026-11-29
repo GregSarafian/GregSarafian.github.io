@@ -137,3 +137,14 @@ test('likes belong to the signed-in user and survive other users toggling and ed
   assert.deepEqual(saved.likedBy,{Greg:false,Annie:true});
  } finally {sqlite.close();}
 });
+
+test('URL research requires authentication and does not save units when unconfigured',async()=>{
+ const {call,sqlite}=fixture();
+ try {
+  assert.equal((await call('/import/research','POST',{url:'https://www.furnishedfinder.com/property/1002917_1'})).status,401);
+  const {token}=await (await call('/login','POST',{user:'Greg',code:'greg-test-code'})).json();
+  const result=await call('/import/research','POST',{url:'https://www.furnishedfinder.com/property/1002917_1'},token);
+  assert.match((await result.json()).error,/not configured/);
+  assert.equal((await (await call('/workspace','GET',undefined,token)).json()).units.length,0);
+ } finally {sqlite.close();}
+});

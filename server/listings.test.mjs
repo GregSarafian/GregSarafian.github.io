@@ -95,3 +95,9 @@ test('Mexico City and Hawaii can be saved and recognized from listing localities
   const fields=extractListing('<script type="application/ld+json">'+JSON.stringify({'@type':'Apartment',address:{addressLocality:locality}})+'</script>');assert.equal(fields.city,city);
  }
 });
+
+test('embedded application data with a different explicit property ID never fills the current rental',()=>{
+ const html='<h1>Actual listing</h1><script type="application/json">'+JSON.stringify({property:{propertyId:'999_1',address:{city:'Encinitas'},bedrooms:3,monthlyRent:9000}})+'</script>';
+ const fields=extractListing(html,'https://www.furnishedfinder.com/property/1002917_1');
+ assert.equal(fields.price,undefined);assert.equal(fields.beds,undefined);assert.equal(fields.title,'Actual listing');
+});

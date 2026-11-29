@@ -76,3 +76,25 @@ The prepared MapKit JS 6 integration uses Apple Maps for the main map, photo ins
 3. Deploy the Worker with `npm run deploy`, then publish the frontend and verify map rendering and address lookup on sarafian.me.
 
 The token is supplied to authenticated users through `/api/maps-token`; MapKit JS tokens are browser-visible by design, so restrict the domain. No Apple signing private key is stored in this repository. Keep Apple's logo and attribution visible on every map. The old `/api/geocode` endpoint is retained for already-open pre-migration tabs; the new frontend calls Apple's geocoder directly.
+
+### OpenAI URL research
+
+The Auto-fill flow first extracts the source page. When core fields or gallery
+photos are missing (or the site blocks access), it calls the authenticated
+`POST /api/import/research` endpoint with `{ "url": "..." }`.
+
+Set the server-only key with `npx wrangler secret put OPENAI_API_KEY`.
+The default model is `gpt-5.4-mini`; `OPENAI_IMPORT_MODEL` can override it.
+The OpenAI Responses API uses domain-restricted web search and structured output,
+with at most 4 tool calls, 5,000 output tokens, and a 90-second request timeout.
+Research is limited to 2 requests/minute and 30/day across the workspace.
+These bounds limit usage, but are not a dollar-denominated spending cap.
+
+Furnished Finder URLs are canonicalized by property/subunit ID, discarding search
+budgets and requested dates. Research results must cite the exact listing URL
+observed in tool output; field evidence is shown for review. This is an AI-assisted
+import, not a guarantee of current availability. Unknown values stay blank.
+FF image URLs must match the property/subunit path. No research call saves a unit;
+the user reviews the form and saves it. Copied-text import remains available and
+does not call OpenAI. Research is only invoked for explicit Auto-fill, not when
+loading saved listings or during background enrichment.

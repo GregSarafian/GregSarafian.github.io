@@ -1,3 +1,4 @@
+import { researchListing } from './research-import.mjs';
 import { validateUnit, fetchListing, importListingText, missingListingFields } from './listings.mjs';
 const hash = async value => [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 const error = (message,status=400) => Object.assign(new Error(message),{status});
@@ -107,6 +108,12 @@ export default { async fetch(request,env,ctx) {
       if(request.method==='PUT'){const input=await body(request);const unit=validateUnit({...input,liked:input.liked??JSON.parse(row.data).liked??false});await env.DB.prepare("UPDATE units SET data=json_set(?,'$.likedBy',json(coalesce(json_extract(data,'$.likedBy'),'{}')),'$.liked',json(coalesce(json_extract(data,'$.liked'),'false'))) WHERE id=?").bind(JSON.stringify(unit),match[1]).run();}
       else await env.DB.prepare('DELETE FROM units WHERE id=?').bind(match[1]).run();
       return json({ok:true});
+    }
+    if(path==='/api/import/research'&&request.method==='POST'){
+      const input=await body(request);
+      await rateLimit(env.DB,'research-minute',2,60);
+      await rateLimit(env.DB,'research-day',30,86400);
+      return json(await researchListing(input.url,env));
     }
     if(path==='/api/import'&&request.method==='POST'){
       await rateLimit(env.DB,'import',30,3600);const input=await body(request);return json(input.text ? importListingText(input.text,input.url) : await fetchListing(input.url));
