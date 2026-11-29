@@ -839,3 +839,8 @@ button:not(.nav):not(.detail-peek):not(.photo-arrow), .view-listing, .brand, .to
 .more-attributes { grid-column: 1 / -1; justify-self: start; border: 0; padding: 0; background: transparent; box-shadow: none; color: var(--secondary); font-size: 13px; text-decoration: underline; }
 .detail-view-content .unit-details { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
 @media(max-width:700px) { .detail-view-content .unit-details { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+
+.attribute-label, .attribute-value { display: block; }
+.attribute-value { margin-top: 2px; font-size: 12px; color: var(--secondary); }
+.attribute-unspecified .attribute-value { color: var(--muted); }
+.attribute-unspecified > .ui-icon { color: var(--muted); }

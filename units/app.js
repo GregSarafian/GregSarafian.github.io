@@ -1,7 +1,8 @@
+import { standardizedAttributes } from './attributes.js?v=1';
 import { resolveMapLocations, groupMapLocations, neighborhoodLocation, neighborhoodRadius } from './map-locations.js?v=2';
 import { appleMaps, appleGeocode, appleMapOptions, neighborhoodOverlay } from './apple-maps.js?v=3';
 import { budgetBounds, withinBudget, budgetHistogram } from './budget.js';
-const uiIcon = name => `<svg class="ui-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="/units/icons/ui.svg?v=8#${name}"></use></svg>`;
+const uiIcon = name => `<svg class="ui-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="/units/icons/ui.svg?v=9#${name}"></use></svg>`;
 const $ = s => document.querySelector(s);
 const cities = ['San Diego', 'New York', 'San Francisco', 'Mexico City', 'Hawaii'];
 const cityShortNames = { 'San Diego': 'SD', 'New York': 'NYC', 'San Francisco': 'SF', 'Mexico City': 'CDMX', 'Hawaii': 'HI' };
@@ -213,32 +214,13 @@ function availabilityLabel(value) {
 function likedProfiles(unit) {
   return ['Greg','Annie','John'].filter(name=>unit.likedBy?.[name]).map(name=>`<span class="like-profile" role="img" aria-label="Liked by ${name}" title="Liked by ${name}">${name==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':name[0]}</span>`).join('');
 }
-function attributeIcon(attribute) {
-  const text=attribute.label.toLowerCase();
-  if(/wifi|internet/.test(text))return 'wifi';
-  if(/parking|garage/.test(text))return 'parking';
-  if(/pet/.test(text))return 'pets';
-  if(/\bwasher|\bdryer|laundry/.test(text)&&!/hair/.test(text))return 'laundry';
-  if(/kitchen|fridge|microwave|dishwasher|stove|oven/.test(text))return 'kitchen';
-  if(/stay|lease/.test(text))return 'calendar';
-  if(attribute.kind==='fee')return 'fee';
-  if(/utilities|heat|air conditioning|cooling/.test(text))return 'utilities';
-  if(/patio|deck|balcony|outdoor|yard/.test(text))return 'outdoor';
-  return 'check';
-}
 function extraAttributes(unit,expanded) {
-  const attributes=(unit.attributes||[]).filter(item=>!/^(unknown|not specified|not listed|unverified)$/i.test(item.value));
-  if(!expanded) {
-    const laundry=attributes.filter(item=>/\bwasher|\bdryer|laundry/i.test(item.label)&&!/hair|dishwasher/i.test(item.label));
-    const combined=laundry.find(item=>/laundry/i.test(item.label));
-    const text=combined?`${combined.label}: ${combined.value}`:laundry.map(item=>`${item.label}${item.value&&!/^(yes|included|available)$/i.test(item.value)?`: ${item.value}`:''}`).join(' · ');
-    return `<span class="unit-attribute">${uiIcon('laundry')}<span>${escape(text||'Laundry not listed')}</span></span>`;
-  }
-  return attributes.map(item=>`<span class="unit-attribute" title="${escape(item.label)}">${uiIcon(attributeIcon(item))}<span>${escape(item.label)}${item.value&&!/^yes$/i.test(item.value)?`: ${escape(item.value)}`:''}</span></span>`).join('');
+  const attributes=standardizedAttributes(unit);
+  return attributes.filter(item=>expanded||item.key==='laundry').map(item=>`<span class="unit-attribute${item.specified?'':' attribute-unspecified'}">${uiIcon(item.icon)}<span><span class="attribute-label">${escape(item.label)}</span><span class="attribute-value">${escape(item.value)}</span></span></span>`).join('');
 }
 function card(u,expanded=false) {
   const link = safeLink(u.url);
-  return `<article class="card" data-open="${escape(u.id)}" tabindex="0" aria-label="View ${escape(u.title)}">${photo(u,true)}<div class="listing-heading"><p class="listing-availability">${escape(availabilityLabel(u.available))}</p><div class="listing-title"><h3>${escape(u.title)}</h3><p class="address">${escape(u.address || u.neighborhood)}</p></div><div class="listing-rent"><strong aria-label="${escape(money(u.price))} per month">${money(u.price)}<span class="rent-period"> / mo</span></strong><span class="rent-share">${uiIcon('people')}<span>${money(u.price/state.guests)} each</span></span></div></div><div class="unit-details" aria-label="Unit attributes"><span class="unit-attribute${state.guests > u.beds ? ' bedrooms-over-capacity' : ''}">${uiIcon('bed')}<span>${u.beds === 0 ? 'Studio' : `${u.beds} ${u.beds === 1 ? 'bedroom' : 'bedrooms'}`}</span></span>${u.baths!=null?`<span class="unit-attribute">${uiIcon('bath')}<span>${u.baths} ${u.baths === 1 ? 'bathroom' : 'bathrooms'}</span></span>`:''}${u.sqft?`<span class="unit-attribute">${uiIcon('area')}<span>${u.sqft.toLocaleString()} sq ft</span></span>`:''}${extraAttributes(u,expanded)}</div><div class="card-bottom"><div class="listing-actions" role="group" aria-label="Listing actions"><button type="button" class="like-button" data-like="${escape(u.id)}" aria-label="Like ${escape(u.title)}" aria-pressed="${!!u.likedBy?.[state.user]}">${uiIcon('heart')}</button><button type="button" class="note-button" data-note="${escape(u.id)}" aria-label="Add note to ${escape(u.title)}">${uiIcon('note-plus')}</button><button type="button" class="edit" data-edit="${u.id}" aria-label="Edit ${escape(u.title)}">${uiIcon('pencil')}</button></div><div class="liked-profiles" data-liked-by="${escape(u.id)}">${likedProfiles(u)}</div>${link?`<a class="view-listing" href="${escape(link)}" target="_blank" rel="noopener noreferrer">Original Listing ${uiIcon('arrow-up-right')}</a>`:'<span>Added manually</span>'}</div></article>`;
+  return `<article class="card" data-open="${escape(u.id)}" tabindex="0" aria-label="View ${escape(u.title)}">${photo(u,true)}<div class="listing-heading"><p class="listing-availability">${escape(availabilityLabel(u.available))}</p><div class="listing-title"><h3>${escape(u.title)}</h3><p class="address">${escape(u.address || u.neighborhood)}</p></div><div class="listing-rent"><strong aria-label="${escape(money(u.price))} per month">${money(u.price)}<span class="rent-period"> / mo</span></strong><span class="rent-share">${uiIcon('people')}<span>${money(u.price/state.guests)} each</span></span></div></div><div class="unit-details" aria-label="Unit attributes"><span class="unit-attribute${state.guests > u.beds ? ' bedrooms-over-capacity' : ''}">${uiIcon('bed')}<span>${u.beds === 0 ? 'Studio' : `${u.beds} ${u.beds === 1 ? 'bedroom' : 'bedrooms'}`}</span></span><span class="unit-attribute${u.baths==null?' attribute-unspecified':''}">${uiIcon('bath')}<span>${u.baths!=null?`${u.baths} ${u.baths===1?'bathroom':'bathrooms'}`:'Bathrooms: Not specified'}</span></span><span class="unit-attribute${!u.sqft?' attribute-unspecified':''}">${uiIcon('area')}<span>${u.sqft?`${u.sqft.toLocaleString()} sq ft`:'Square feet: Not specified'}</span></span>${extraAttributes(u,expanded)}</div><div class="card-bottom"><div class="listing-actions" role="group" aria-label="Listing actions"><button type="button" class="like-button" data-like="${escape(u.id)}" aria-label="Like ${escape(u.title)}" aria-pressed="${!!u.likedBy?.[state.user]}">${uiIcon('heart')}</button><button type="button" class="note-button" data-note="${escape(u.id)}" aria-label="Add note to ${escape(u.title)}">${uiIcon('note-plus')}</button><button type="button" class="edit" data-edit="${u.id}" aria-label="Edit ${escape(u.title)}">${uiIcon('pencil')}</button></div><div class="liked-profiles" data-liked-by="${escape(u.id)}">${likedProfiles(u)}</div>${link?`<a class="view-listing" href="${escape(link)}" target="_blank" rel="noopener noreferrer">Original Listing ${uiIcon('arrow-up-right')}</a>`:'<span>Added manually</span>'}</div></article>`;
 }
 async function renderMap(units) {
   const version=++mapRenderVersion;
