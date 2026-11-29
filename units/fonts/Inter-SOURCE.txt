@@ -1,0 +1,5 @@
+Inter by Rasmus Andersson
+https://github.com/rsms/inter
+Official distribution: https://rsms.me/inter/font-files/InterVariable.woff2?v=4.1
+Version: 4.1
+License: SIL Open Font License 1.1; see Inter-LICENSE.txt.
