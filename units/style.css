@@ -787,3 +787,9 @@ header { justify-content: flex-end; }
  .peek-arrow { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .detail-peek { transition: none; } }
+
+.detail-panel { transform-origin: top left; }
+#unit-detail.detail-opening::backdrop { animation: detail-backdrop-in 440ms ease both; }
+#unit-detail.detail-opening #detail-neighbors { animation: detail-neighbors-in 440ms ease both; }
+@keyframes detail-backdrop-in { from { background: transparent; backdrop-filter: blur(0); } to { background: rgb(0 0 0 / 45%); backdrop-filter: blur(3px); } }
+@keyframes detail-neighbors-in { 0%, 35% { opacity: 0; } 100% { opacity: 1; } }

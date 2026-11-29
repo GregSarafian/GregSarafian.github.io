@@ -253,7 +253,8 @@ async function switchDetail(id,direction) {
   } catch {} finally {if(version===detailTransition)detailMoving=false;}
 }
 $('#detail-neighbors').addEventListener('click',event=>{const button=event.target.closest('[data-neighbor]');if(button)switchDetail(button.dataset.neighbor,Number(button.dataset.direction));});
-function openDetails(id) {
+function openDetails(id, source=null) {
+  const origin=source?.getBoundingClientRect();
   const unit=state.units.find(u=>u.id===id);if(!unit)return;
   viewing=id;
   const dialog=$('#unit-detail'),content=$('#detail-content');
@@ -266,10 +267,24 @@ function openDetails(id) {
 
   renderDetailNeighbors(id);
   dialog.setAttribute('aria-label',unit.title);
-  if(!dialog.open){dialog.showModal();$('#detail-edit').focus({preventScroll:true});}
+  if(!dialog.open){
+    const panel=$('.detail-panel');panel.scrollTop=0;
+    dialog.showModal();$('#detail-edit').focus({preventScroll:true});
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      const target=panel.getBoundingClientRect(),version=++detailTransition;
+      const from=origin&&origin.width&&origin.height?`translate(${origin.left-target.left}px, ${origin.top-target.top}px) scale(${origin.width/target.width}, ${origin.height/target.height})`:'translate(0, 20px) scale(.97)';
+      detailMoving=true;dialog.classList.add('detail-opening');
+      const oldVisibility=source?.style.visibility;
+      if(source)source.style.visibility='hidden';
+      panel.animate([{transform:from,opacity:.65},{transform:'translate(0, 0) scale(1)',opacity:1}],{duration:440,easing:'cubic-bezier(.22,1,.36,1)'}).finished.catch(()=>{}).finally(()=>{
+        if(source)source.style.visibility=oldVisibility;
+        if(version===detailTransition){detailMoving=false;dialog.classList.remove('detail-opening');}
+      });
+    }
+  }
   observeMiniMaps([unit],content);
 }
-$('#unit-detail').addEventListener('close',()=>{detailTransition++;detailMoving=false;$('.detail-panel').getAnimations().forEach(animation=>animation.cancel());clearDetailMaps();$('#detail-content').replaceChildren();$('#detail-neighbors').replaceChildren();viewing=null;});
+$('#unit-detail').addEventListener('close',()=>{detailTransition++;detailMoving=false;$('#unit-detail').classList.remove('detail-opening');$('.detail-panel').getAnimations().forEach(animation=>animation.cancel());clearDetailMaps();$('#detail-content').replaceChildren();$('#detail-neighbors').replaceChildren();viewing=null;});
 $('#detail-edit').onclick=()=>{const id=viewing;$('#unit-detail').close();openEditor(id);};
 function syncCountOptions() {
   for(const name of ['beds','baths']) {
@@ -291,8 +306,8 @@ function openEditor(id) {
   syncCountOptions();
   $('#editor-title').textContent=id?'Edit unit':'Add a unit'; $('#delete').hidden=!id; $('#form-error').textContent=''; $('#import-message').textContent='Paste a listing to import details, or enter everything below.'; $('#editor').showModal();
 }
-document.addEventListener('click', e=>{ const city=e.target.closest('[data-city]'), edit=e.target.closest('[data-edit]'), view=e.target.closest('[data-view]'); if(city){state.city=city.dataset.city;$('#neighborhood').value='';render();} if(edit)openEditor(edit.dataset.edit); const listing=e.target.closest('[data-open]'); if(listing&&!e.target.closest('a,button,input,select,.photo-map'))openDetails(listing.dataset.open); if(view){state.view=view.dataset.view;render();} if(e.target.closest('.close')) e.target.closest('dialog').close(); });
-document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-open]')){e.preventDefault();openDetails(e.target.dataset.open);}});
+document.addEventListener('click', e=>{ const city=e.target.closest('[data-city]'), edit=e.target.closest('[data-edit]'), view=e.target.closest('[data-view]'); if(city){state.city=city.dataset.city;$('#neighborhood').value='';render();} if(edit)openEditor(edit.dataset.edit); const listing=e.target.closest('[data-open]'); if(listing&&!e.target.closest('a,button,input,select,.photo-map'))openDetails(listing.dataset.open,listing); if(view){state.view=view.dataset.view;render();} if(e.target.closest('.close')) e.target.closest('dialog').close(); });
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-open]')){e.preventDefault();openDetails(e.target.dataset.open,e.target);}});
 for(const id of ['neighborhood','beds','status','search','sort']) $('#'+id).addEventListener('input',render);
 let budgetCeiling=10000;
 function paintBudget() {
