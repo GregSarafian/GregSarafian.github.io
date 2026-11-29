@@ -1,4 +1,4 @@
-import { validateUnit, fetchListing } from './listings.mjs';
+import { validateUnit, fetchListing, importListingText } from './listings.mjs';
 const hash = async value => [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 const error = (message,status=400) => Object.assign(new Error(message),{status});
 async function body(request) {
@@ -66,7 +66,7 @@ export default { async fetch(request,env,ctx) {
       return json({ok:true});
     }
     if(path==='/api/import'&&request.method==='POST'){
-      await rateLimit(env.DB,'import',30,3600);return json(await fetchListing((await body(request)).url));
+      await rateLimit(env.DB,'import',30,3600);const input=await body(request);return json(input.text ? importListingText(input.text,input.url) : await fetchListing(input.url));
     }
     if(path==='/api/geocode'&&request.method==='POST'){
       await rateLimit(env.DB,'geocode-second',1,2);await rateLimit(env.DB,'geocode-hour',60,3600);

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateUnit, extractListing, listingURL, fetchListing } from './listings.mjs';
+import { validateUnit, extractListing, listingURL, fetchListing, importListingText } from './listings.mjs';
 const valid = {title:'Ocean apartment',city:'San Diego',neighborhood:'La Jolla',price:4200,beds:2,baths:1.5,sqft:1000,lat:32.83,lng:-117.27,status:'Saved'};
 test('validation preserves studio and optional values',()=>{const u=validateUnit({...valid,beds:0,lat:null,lng:null});assert.equal(u.beds,0);assert.equal(u.notes,'');assert.equal(u.lat,null);});
 test('reject invalid numeric, city, date, URL, and partial coordinate inputs',()=>{for(const patch of [{price:-1},{price:'4200'},{beds:null},{beds:1.5},{baths:1.2},{lat:null},{lat:91},{city:'unknown'},{url:'javascript:alert(1)'},{available:'2026-02-30'}])assert.throws(()=>validateUnit({...valid,...patch}));});
@@ -16,12 +16,12 @@ test('Furnished Finder domains are accepted without accepting lookalikes',()=>{
 test('Furnished Finder visible facts fill missing metadata, not fees or similar rentals',()=>{
   const html='<nav>About Monthly Rentals</nav><h1>Coastal apartment</h1><div>Apartment in San Diego, CA</div><span>1,200 Sq. Ft..</span><span>3 Bedroom.</span><span>2 Bathroom</span><div>$5,800</div><span>/month</span><div>Deposit (Refundable) $5,800 Cleaning Fee $450</div><h2>Property availability</h2><div>Related apartment $2,000/month 1 Bedroom 1 Bathroom</div>';
   const result=extractListing(html,'https://www.furnishedfinder.com/property/123456_1');
-  assert.deepEqual(result,{title:'Coastal apartment',price:5800,beds:3,baths:2,sqft:1200,city:'San Diego'});
-  assert.deepEqual(extractListing(html,'https://www.zillow.com/a'),{});
+  assert.deepEqual(result,{title:'Coastal apartment',price:5800,beds:3,baths:2,sqft:1200,city:'San Diego',notes:'Deposit (Refundable) $5,800\nCleaning Fee $450'});
+  assert.equal(extractListing(html,'https://www.zillow.com/a').price,5800);
 });
 test('Furnished Finder fallback does not invent absent rent or consume related listing facts',()=>{
   const html='<h1>Studio</h1><div>Apartment in San Francisco, CA</div><h2>Property availability</h2><div>$4,000/month 2 Bedrooms</div>';
-  assert.deepEqual(extractListing(html,'https://www.furnishedfinder.com/property/123456_1'),{title:'Studio',city:'San Francisco'});
+  assert.deepEqual(extractListing(html,'https://www.furnishedfinder.com/property/123456_1'),{title:'Studio',beds:0,city:'San Francisco'});
 });
 test('Furnished Finder fetch passes source context to the extractor',async()=>{
   const result=await fetchListing('https://www.furnishedfinder.com/property/123456_1',async()=>new Response('<h1>Test home</h1><p>House in San Diego, CA</p><div>$3,000 /month</div>',{headers:{'content-type':'text/html'}}));
@@ -38,4 +38,31 @@ test('photo validation preserves optional image links and rejects unsafe schemes
  assert.equal(validateUnit(valid).imageUrl,'');
  assert.equal(validateUnit({...valid,imageUrl:'https://photos.example.com/unit.jpg'}).imageUrl,'https://photos.example.com/unit.jpg');
  for(const imageUrl of ['javascript:alert(1)','data:image/svg+xml,test','https://user:pass@example.com/a','https://127.0.0.1/a','https://localhost/a']) assert.throws(()=>validateUnit({...valid,imageUrl}));
+});
+test('Encinitas listing imports private bathroom, full state, date, utilities and amenities',()=>{
+ const html='<h1>Private coastal apartment</h1><p>Apartment in Encinitas, California</p><p>500 Sq. Ft.. 1 Bedroom. 1 Private Bathroom</p><p>$3,300 /month Utilities: included Minimum stay: 1 month Available: Nov. 30, 2026</p><p>Deposit (Refundable) $1,500 Cleaning Fee $100</p><h2>Property availability</h2><h2>Amenities</h2><p>WiFi Pets Allowed Free Parking on Premises Smart TV</p><h2>Similar rentals</h2><p>$1,000/month 5 beds 3 baths</p>';
+ const fields=extractListing(html,'https://www.furnishedfinder.com/property/1002917_1?budget=4000');
+ assert.equal(fields.price,3300);assert.equal(fields.beds,1);assert.equal(fields.baths,1);assert.equal(fields.sqft,500);assert.equal(fields.city,'San Diego');assert.equal(fields.neighborhood,'Encinitas');assert.equal(fields.available,'2026-11-30');assert.match(fields.notes,/Utilities: included/);assert.match(fields.notes,/WiFi/);assert.match(fields.notes,/Free Parking/);
+});
+test('embedded application data ignores recommendations and preserves studio zero',()=>{
+ const html='<script type="application/json">'+JSON.stringify({props:{pageProps:{property:{id:'1002917_1',address:{city:'Encinitas',state:'CA',streetAddress:'123 Example St'},bedrooms:0,bathrooms:1,livingArea:500,monthlyRent:3300},recommendations:[{address:'Wrong',bedrooms:5,monthlyRent:9000}]}}})+'</script>';
+ const fields=extractListing(html,'https://www.furnishedfinder.com/property/1002917_1');assert.equal(fields.beds,0);assert.equal(fields.price,3300);assert.equal(fields.neighborhood,'Encinitas');
+});
+test('successful HTTP challenge page is rejected and partial imports list missing fields',async()=>{
+ await assert.rejects(fetchListing('https://www.furnishedfinder.com/property/1',async()=>new Response('<title>Just a moment...</title>',{headers:{'content-type':'text/html'}})),/blocked/);
+ const result=await fetchListing('https://www.furnishedfinder.com/property/1',async()=>new Response('<h1>Home</h1><p>$3300/month</p>',{headers:{'content-type':'text/html'}}));assert.ok(result.missing.includes('bathrooms'));assert.match(result.message,/Not found/);
+});
+
+test('copied listing text can import without fetching a blocked site',()=>{
+ const result=importListingText('Navigation\nCoastal apartment\nApartment in Encinitas, California\n500 Sq. Ft. 1 Bedroom 1 Private Bathroom\n$3,300 /month\nAvailable: Nov. 30, 2026','https://www.furnishedfinder.com/property/1002917_1');
+ assert.equal(result.fields.title,'Coastal apartment');assert.equal(result.fields.baths,1);assert.equal(result.fields.price,3300);assert.equal(result.fields.neighborhood,'Encinitas');
+});
+test('unrelated structured offers do not fill listing rent',()=>{
+ const html='<script type="application/ld+json">'+JSON.stringify([{'@type':'Apartment',address:'Example',numberOfBedrooms:1},{'@type':'Offer',price:99}])+'</script>';
+ assert.equal(extractListing(html).price,undefined);
+});
+
+test('Furnished Finder gallery photo must match the requested property',()=>{
+ const html='<img alt="Furnished Finder property other photo 1" src="https://photos.example.com/wrong.jpg"><img alt="Furnished Finder property 1002917_1 photo 1" src="https://photos.example.com/right.jpg">';
+ assert.equal(extractListing(html,'https://www.furnishedfinder.com/property/1002917_1').imageUrl,'https://photos.example.com/right.jpg');
 });
