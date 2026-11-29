@@ -48,6 +48,20 @@ test('normalization preserves material distinctions and moves misclassified fact
  assert.equal(row([attr('Utilities','Paid separately')],'utilities').value,'Not included');
  assert.equal(row([attr('Minimum stay','30 days')],'minimumStay').value,'30 days');
  assert.equal(row([attr('Furnishings','Kitchen, bath & linen essentials')],'furnished').specified,false);
- assert.equal(row([attr('Accessibility','Stairs at entrance and/or inside')],'accessibility').specified,false);
+ assert.equal(row([attr('Accessibility','Stairs at entrance and/or inside')],'accessibility'),undefined);
  assert.equal(row([attr('Pets','Allowed with approval')],'pets').value,'Allowed with approval');
+});
+
+test('requested attribute order and exclusions apply even when source provides them',()=>{
+ const attributes=['Kitchen','Gated property','Public transport','Ironing board','Room-darkening shades','Accessibility'].map(label=>attr(label,'Yes'));
+ const result=standardizedAttributes({attributes});
+ assert.deepEqual(result.slice(0,13).map(item=>item.key),['laundry','ac','heating','wifi','parking','minimumStay','deposit','cleaningFee','pets','petDeposit','smoking','utilities','dishwasher']);
+ for(const label of attributes.map(item=>item.label))assert.ok(!result.some(item=>item.label===label),label);
+});
+test('Furnished Finder defaults to furnished without overriding explicit detail or other hosts',()=>{
+ for(const url of ['https://www.furnishedfinder.com/property/123_1','https://furnishedfinder.com/property/123_1'])
+  assert.equal(standardizedAttributes({url}).find(item=>item.key==='furnished').value,'Yes');
+ for(const url of ['https://example.com','https://furnishedfinder.com.example.com','invalid'])
+  assert.equal(standardizedAttributes({url}).find(item=>item.key==='furnished').specified,false);
+ assert.equal(standardizedAttributes({url:'https://www.furnishedfinder.com/property/123_1',attributes:[attr('Furnished','Partially furnished')]}).find(item=>item.key==='furnished').value,'Partially furnished');
 });

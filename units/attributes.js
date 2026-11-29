@@ -39,20 +39,20 @@ const definitions = [
  ['cleaning','Cleaning supplies','cleaning',/^cleaning products$|^bathroom cleaning products$|^cleaning products for bathroom$/i],
  ['toiletries','Toiletries','toiletries',/^starter toiletries$/i],
  ['hairDryer','Hair dryer','hair-dryer',/^hair dryer$/i],
- ['iron','Ironing board','iron',/^ironing board$/i],
+ ['iron','Ironing board','iron',/^(iron|ironing board)$/i],
  ['storage','Storage','storage',/^storage$/i],
  ['dresser','Dresser','dresser',/^dresser(?:\(s\)|s)?$/i],
  ['table','Dining table','table',/^dining table$/i],
- ['shades','Room-darkening shades','shades',/^room darkening shades$/i],
+ ['shades','Room-darkening shades','shades',/^room[- ]darkening shades$/i],
  ['curtains','Window coverings','curtains',/^window coverings$/i],
  ['yard','Yard','yard',/^(fenced yard|yard)$/i],
  ['grill','Grill','grill',/^(outdoor grill|grill)$/i],
  ['fireplace','Fireplace','fireplace',/^fireplace$/i],
  ['gym','Exercise equipment','gym',/^exercise equipment$/i],
  ['quiet','Quiet environment','quiet',/^quiet environment$/i],
- ['transit','Public transport','transit',/^(close to public transportation|public transportation)$/i],
+ ['transit','Public transport','transit',/^(close to public transportation|public transportation|public transport)$/i],
  ['stairs','Stairs','stairs',/^stairs(?: at entrance and\/or inside)?$/i],
- ['gate','Gated property','gate',/^gated$/i],
+ ['gate','Gated property','gate',/^(gated|gated property)$/i],
  ['alarm','Security alarm','alarm',/^security alarm$/i],
  ['smoke','Smoke detector','smoke-detector',/^smoke detector$/i],
  ['co','CO detector','co-detector',/^carbon monoxide detector$/i],
@@ -153,6 +153,8 @@ function normalize(def,item) {
  if(negative)return 'Not available';
  return value;
 }
+const hiddenAttributes=new Set(['kitchen','gate','transit','iron','shades','accessibility']);
+const priorityAttributes=['laundry','ac','heating','wifi','parking','minimumStay','deposit','cleaningFee','pets','petDeposit','smoking','utilities','dishwasher'];
 export function standardizedAttributes(unit) {
  const rows=new Map(definitions.filter(d=>d[4]).map(d=>[d[0],{key:d[0],label:d[1],icon:d[2],value:'Not specified',specified:false}]));
  for(const item of unit.attributes||[]) {
@@ -161,7 +163,7 @@ export function standardizedAttributes(unit) {
   if(def?.[0]==='climate'&&/fans?/i.test(item.value))def=definitions.find(d=>d[0]==='fans');
   if(['furnished','kitchen'].includes(def?.[0])&&/^kitchen,? bath (?:&|and) linen essentials$/i.test(item.value))def=definitions.find(d=>d[0]==='essentials');
   if(def?.[0]==='accessibility'&&/^stairs at entrance and\/or inside$/i.test(item.value))def=definitions.find(d=>d[0]==='stairs');
-  if(def?.[0]==='curtains'&&/^room darkening shades$/i.test(item.value))def=definitions.find(d=>d[0]==='shades');
+  if(def?.[0]==='curtains'&&/^room[- ]darkening shades$/i.test(item.value))def=definitions.find(d=>d[0]==='shades');
   // Preserve source-specific extras without inventing a known category.
   def ||= ['other:'+item.label.toLowerCase(),item.label,item.kind==='fee'?'fee':'detail',/.^/];
   const value=normalize(def,item);if(value===null)continue;
@@ -173,5 +175,12 @@ export function standardizedAttributes(unit) {
    if(!previous.value.split(' · ').includes(value))previous.value+=' · '+value;
   }else rows.set(def[0],{key:def[0],label:def[1],icon:def[2],value,specified:true});
  }
- return [...rows.values()];
+ // Furnished Finder is furnished by default; keep any explicit source detail.
+ try {
+  const host=new URL(unit.url).hostname.toLowerCase();
+  if((host==='furnishedfinder.com'||host.endsWith('.furnishedfinder.com'))&&!rows.get('furnished').specified)
+   rows.set('furnished',{key:'furnished',label:'Furnished',icon:'sofa',value:'Yes',specified:true});
+ }catch{}
+ const rank=key=>{const index=priorityAttributes.indexOf(key);return index<0?priorityAttributes.length:index;};
+ return [...rows.values()].filter(item=>!hiddenAttributes.has(item.key)).sort((a,b)=>rank(a.key)-rank(b.key));
 }
