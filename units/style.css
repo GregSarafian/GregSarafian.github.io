@@ -599,3 +599,26 @@ header { justify-content: flex-end; }
   .city-nav .all-cities-icon { margin: 0; width: 28px; height: 28px; }
   .city-nav .nav { justify-content: center; min-width: 48px; }
 }
+
+/* Open city tabs with an underline, matching the reference navigation. */
+.top-nav { padding-top: 12px; padding-bottom: 12px; }
+.city-nav { background: transparent; border-radius: 0; padding: 0; gap: 12px; }
+.city-nav #cities { gap: 12px; }
+.city-nav .nav, .city-nav .nav.active { position: relative; height: 64px; padding: 6px 10px 14px; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--secondary); }
+.city-nav .nav:hover { color: var(--text); background: transparent; }
+.city-nav .nav.active { color: var(--text); }
+.city-nav .nav::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: 0; height: 3px; border-radius: 99px; background: transparent; }
+.city-nav .nav.active::after { background: var(--text); }
+.city-nav .nav:focus-visible { border-radius: 6px; }
+.city-nav .nav .city-label { gap: 10px; font-size: 15px; font-weight: 550; }
+.city-nav .city-art, .city-nav .all-cities-icon { width: 40px; height: 40px; flex: 0 0 40px; margin: 0; }
+.city-nav .city-count { display: none; }
+@media (max-width: 800px) {
+  .city-nav, .city-nav #cities { gap: 8px; }
+  .city-nav .nav, .city-nav .nav.active { height: 58px; padding: 4px 10px 12px; }
+  .city-nav .city-art, .city-nav .all-cities-icon { width: 34px; height: 34px; flex-basis: 34px; }
+}
+@media (max-width: 600px) {
+  .city-nav .nav .city-label { gap: 0; }
+  .city-nav .nav, .city-nav .nav.active { min-width: 56px; }
+}
