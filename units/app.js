@@ -230,6 +230,29 @@ async function renderMap(units) {
 function clearDetailMaps() {
   for(let i=miniMaps.length-1;i>=0;i--)if($('#detail-content').contains(miniMaps[i].element)){miniMaps[i].destroy();miniMaps.splice(i,1);}
 }
+let detailTransition=0, detailMoving=false;
+function renderDetailNeighbors(id) {
+  const units=filtered(),index=units.findIndex(unit=>unit.id===id);
+  const neighbors=index<0?[]:[{unit:units[index-1],direction:-1},{unit:units[index+1],direction:1}];
+  $('#detail-neighbors').innerHTML=neighbors.filter(({unit})=>unit).map(({unit,direction})=>{
+    const src=safeLink(unit.images?.[0]||unit.imageUrl);
+    return `<button type="button" class="detail-peek ${direction<0?'previous':'next'}" data-neighbor="${escape(unit.id)}" data-direction="${direction}" aria-label="${direction<0?'Previous':'Next'} listing: ${escape(unit.title)}">${src?`<img src="${escape(src)}" alt="" referrerpolicy="no-referrer">`:uiIcon('building')}<span class="peek-info"><strong>${escape(unit.title)}</strong><span>${money(unit.price)} / mo</span></span><span class="peek-arrow" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${direction<0?'m14 6-6 6 6 6':'m10 6 6 6-6 6'}"/></svg></span></button>`;
+  }).join('');
+}
+async function switchDetail(id,direction) {
+  if(detailMoving)return;
+  detailMoving=true;const version=++detailTransition,panel=$('.detail-panel');
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  try {
+    if(!reduced)await panel.animate([{transform:'translateX(0)',opacity:1},{transform:`translateX(${-direction*90}px)`,opacity:0}],{duration:160,easing:'ease-in',fill:'forwards'}).finished;
+    if(version!==detailTransition||!$('#unit-detail').open)return;
+    panel.getAnimations().forEach(animation=>animation.cancel());
+    openDetails(id);panel.scrollTop=0;
+    if(!reduced)await panel.animate([{transform:`translateX(${direction*120}px)`,opacity:0},{transform:'translateX(0)',opacity:1}],{duration:240,easing:'cubic-bezier(.22,.8,.25,1)'}).finished;
+    $('#detail-edit').focus({preventScroll:true});
+  } catch {} finally {if(version===detailTransition)detailMoving=false;}
+}
+$('#detail-neighbors').addEventListener('click',event=>{const button=event.target.closest('[data-neighbor]');if(button)switchDetail(button.dataset.neighbor,Number(button.dataset.direction));});
 function openDetails(id) {
   const unit=state.units.find(u=>u.id===id);if(!unit)return;
   viewing=id;
@@ -241,11 +264,12 @@ function openDetails(id) {
   const images=(unit.images?.length?unit.images:[unit.imageUrl]).map(safeLink).filter(Boolean);
   if(images.length>1)content.querySelector('[data-gallery]').insertAdjacentHTML('afterend',`<div class="photo-thumbnails" role="group" aria-label="Listing photos">${images.map((src,index)=>`<button type="button" data-photo-index="${index}" aria-label="Show photo ${index+1} of ${images.length}" aria-pressed="${index===0}"><img src="${escape(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></button>`).join('')}</div>`);
 
+  renderDetailNeighbors(id);
   dialog.setAttribute('aria-label',unit.title);
-  if(!dialog.open)dialog.showModal();
+  if(!dialog.open){dialog.showModal();$('#detail-edit').focus({preventScroll:true});}
   observeMiniMaps([unit],content);
 }
-$('#unit-detail').addEventListener('close',()=>{clearDetailMaps();$('#detail-content').replaceChildren();viewing=null;});
+$('#unit-detail').addEventListener('close',()=>{detailTransition++;detailMoving=false;$('.detail-panel').getAnimations().forEach(animation=>animation.cancel());clearDetailMaps();$('#detail-content').replaceChildren();$('#detail-neighbors').replaceChildren();viewing=null;});
 $('#detail-edit').onclick=()=>{const id=viewing;$('#unit-detail').close();openEditor(id);};
 function syncCountOptions() {
   for(const name of ['beds','baths']) {
