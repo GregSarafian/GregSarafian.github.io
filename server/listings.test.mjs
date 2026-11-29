@@ -27,3 +27,15 @@ test('Furnished Finder fetch passes source context to the extractor',async()=>{
   const result=await fetchListing('https://www.furnishedfinder.com/property/123456_1',async()=>new Response('<h1>Test home</h1><p>House in San Diego, CA</p><div>$3,000 /month</div>',{headers:{'content-type':'text/html'}}));
   assert.equal(result.fields.price,3000);assert.equal(result.fields.city,'San Diego');
 });
+test('listing photos support structured image objects, arrays, and relative metadata',()=>{
+ const html='<script type="application/ld+json">'+JSON.stringify({'@type':'Apartment',address:'123 Coast',image:[{contentUrl:'https://photos.example.com/unit.jpg'}]})+'</script><meta property="og:image" content="https://photos.example.com/fallback.jpg">';
+ assert.equal(extractListing(html).imageUrl,'https://photos.example.com/unit.jpg');
+ assert.equal(extractListing('<meta property="og:image" content="/unit.jpg?a=1&amp;b=2">','https://www.furnishedfinder.com/property/123').imageUrl,'https://www.furnishedfinder.com/unit.jpg?a=1&b=2');
+ assert.equal(extractListing('<meta name="twitter:image" content="https://photos.example.com/unit.jpg">').imageUrl,'https://photos.example.com/unit.jpg');
+ assert.equal(extractListing('<meta property="og:image" content="javascript:alert(1)">').imageUrl,undefined);
+});
+test('photo validation preserves optional image links and rejects unsafe schemes',()=>{
+ assert.equal(validateUnit(valid).imageUrl,'');
+ assert.equal(validateUnit({...valid,imageUrl:'https://photos.example.com/unit.jpg'}).imageUrl,'https://photos.example.com/unit.jpg');
+ for(const imageUrl of ['javascript:alert(1)','data:image/svg+xml,test','https://user:pass@example.com/a','https://127.0.0.1/a','https://localhost/a']) assert.throws(()=>validateUnit({...valid,imageUrl}));
+});

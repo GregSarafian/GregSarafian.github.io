@@ -10,7 +10,7 @@ function fixture(){
  const call=async(path,method='GET',data,token='',origin='https://sarafian.me')=>worker.fetch(new Request('https://api.example.com/api'+path,{method,headers:{Origin:origin,'Content-Type':'application/json',Authorization:'Bearer '+token},body:data===undefined?undefined:JSON.stringify(data)}),env,{waitUntil(p){p.catch(()=>{});}});
  return {call,sqlite};
 }
-const unit={title:'Test',city:'San Diego',neighborhood:'Encinitas',price:4000,beds:2,status:'Saved'};
+const unit={imageUrl:'https://photos.example.com/unit.jpg',title:'Test',city:'San Diego',neighborhood:'Encinitas',price:4000,beds:2,status:'Saved'};
 test('authenticated CRUD, persisted roommate settings, logout and CORS',async()=>{
  const {call,sqlite}=fixture();
  assert.equal((await call('/workspace')).status,401);
@@ -21,7 +21,7 @@ test('authenticated CRUD, persisted roommate settings, logout and CORS',async()=
  assert.equal((await call('/settings','PUT',{roommates:2},token)).status,200);
  assert.equal((await call('/settings','PUT',{roommates:-1},token)).status,400);
  assert.equal((await call('/units/'+id,'PUT',{...unit,price:4500},token)).status,200);
- const snapshot=await (await call('/workspace','GET',undefined,token)).json();assert.equal(snapshot.roommates,2);assert.equal(snapshot.units[0].price,4500);assert.equal(snapshot.units[0].id,id);
+ const snapshot=await (await call('/workspace','GET',undefined,token)).json();assert.equal(snapshot.roommates,2);assert.equal(snapshot.units[0].price,4500);assert.equal(snapshot.units[0].id,id);assert.equal(snapshot.units[0].imageUrl,unit.imageUrl);
  assert.equal((await call('/units/'+id,'DELETE',undefined,token)).status,200);
  assert.equal((await call('/units/'+id,'DELETE',undefined,token)).status,404);
  assert.equal((await (await call('/workspace','GET',undefined,token)).json()).units.length,0);

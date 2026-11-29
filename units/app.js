@@ -7,6 +7,7 @@ const state = { units: [], guests: 1, city: '', view: 'cards', connected: false 
 let api = localStorage.getItem('units-api') || window.UNITS_API;
 let token = sessionStorage.getItem('units-token') || '';
 let editing = null, map, markers;
+const photoLookups = new Map();
 const money = n => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n);
 const escape = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeLink = s => { try { const u = new URL(s); return ['http:', 'https:'].includes(u.protocol) ? u.href : ''; } catch { return ''; } };
@@ -29,6 +30,20 @@ async function load() {
     notice(error.message === 'Failed to fetch' ? 'Server unavailable. Open settings to connect your rental workspace.' : error.message);
   }
   render();
+  if (state.connected) void fillMissingPhotos();
+}
+async function fillMissingPhotos() {
+  const snapshot = state.units;
+  for (const unit of snapshot) {
+    if (state.units !== snapshot || !state.connected) return;
+    if (unit.imageUrl || !unit.url) continue;
+    if (!photoLookups.has(unit.url)) {
+      photoLookups.set(unit.url, request('/import', {method:'POST',body:JSON.stringify({url:unit.url})}).then(data=>data.fields.imageUrl || '').catch(()=>''));
+    }
+    const imageUrl = await photoLookups.get(unit.url);
+    if (state.units !== snapshot || !state.connected) return;
+    if (imageUrl) { unit.imageUrl = imageUrl; render(); }
+  }
 }
 function filtered() {
   const query = $('#search').value.toLowerCase(), bed = $('#beds').value, max = Number($('#max-price').value);
@@ -55,9 +70,16 @@ function render() {
   }
   if (state.view === 'map') renderMap(units);
 }
+function photo(u) {
+  const src = safeLink(u.imageUrl);
+  return `<div class="unit-photo">${src ? `<img src="${escape(src)}" alt="${escape(u.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}<span class="photo-placeholder" ${src ? 'hidden' : ''}>${uiIcon('building')}<span>Photo unavailable</span></span></div>`;
+}
+document.addEventListener('error', event => {
+  if (event.target.matches?.('.unit-photo img')) { event.target.hidden = true; event.target.nextElementSibling.hidden = false; }
+}, true);
 function card(u) {
   const link = safeLink(u.url);
-  return `<article class="card"><div class="card-top"><span class="badge">${escape(u.status)}</span><button class="edit" data-edit="${u.id}" aria-label="Edit ${escape(u.title)}">${uiIcon('more')}</button></div><div><h3>${escape(u.title)}</h3><p class="address">${escape(u.address || u.neighborhood)}</p></div><div class="price-row"><div><small>Monthly rent</small><strong>${money(u.price)}</strong></div><div><small>Your share</small><strong class="purple">${money(u.price/state.guests)}</strong></div></div><div class="unit-details" aria-label="Unit attributes"><span class="unit-attribute">${uiIcon('bed')}<span>${u.beds === 0 ? 'Studio' : `${u.beds} ${u.beds === 1 ? 'bedroom' : 'bedrooms'}`}</span></span>${u.baths!=null?`<span class="unit-attribute">${uiIcon('bath')}<span>${u.baths} ${u.baths === 1 ? 'bathroom' : 'bathrooms'}</span></span>`:''}${u.sqft?`<span class="unit-attribute">${uiIcon('area')}<span>${u.sqft.toLocaleString()} sq ft</span></span>`:''}</div><div class="card-bottom">${link?`<a href="${escape(link)}" target="_blank" rel="noopener noreferrer">View listing</a>`:'<span>Added manually</span>'}<span>${u.available?escape(u.available):'Availability TBD'}</span></div></article>`;
+  return `<article class="card">${photo(u)}<div class="card-top"><span class="badge">${escape(u.status)}</span><button class="edit" data-edit="${u.id}" aria-label="Edit ${escape(u.title)}">${uiIcon('more')}</button></div><div><h3>${escape(u.title)}</h3><p class="address">${escape(u.address || u.neighborhood)}</p></div><div class="price-row"><div><small>Monthly rent</small><strong>${money(u.price)}</strong></div><div><small>Your share</small><strong class="purple">${money(u.price/state.guests)}</strong></div></div><div class="unit-details" aria-label="Unit attributes"><span class="unit-attribute">${uiIcon('bed')}<span>${u.beds === 0 ? 'Studio' : `${u.beds} ${u.beds === 1 ? 'bedroom' : 'bedrooms'}`}</span></span>${u.baths!=null?`<span class="unit-attribute">${uiIcon('bath')}<span>${u.baths} ${u.baths === 1 ? 'bathroom' : 'bathrooms'}</span></span>`:''}${u.sqft?`<span class="unit-attribute">${uiIcon('area')}<span>${u.sqft.toLocaleString()} sq ft</span></span>`:''}</div><div class="card-bottom">${link?`<a href="${escape(link)}" target="_blank" rel="noopener noreferrer">View listing</a>`:'<span>Added manually</span>'}<span>${u.available?escape(u.available):'Availability TBD'}</span></div></article>`;
 }
 function renderMap(units) {
   if (!window.L) { $('#map-note').textContent = 'Map could not load. Check your connection and reload.'; return; }
@@ -66,7 +88,7 @@ function renderMap(units) {
   const located = units.filter(u=>u.lat!==null&&u.lng!==null);
   for (const u of located) {
     const popup = document.createElement('div'), title = document.createElement('strong'), detail = document.createElement('p'), edit = document.createElement('button');
-    title.textContent=u.title; detail.textContent=`${money(u.price)} / month · ${money(u.price/state.guests)} your share`; edit.textContent='View / edit unit'; edit.onclick=()=>openEditor(u.id); popup.append(title,detail,edit);
+    title.textContent=u.title; detail.textContent=`${money(u.price)} / month · ${money(u.price/state.guests)} your share`; edit.textContent='View / edit unit'; edit.onclick=()=>openEditor(u.id); const preview=document.createElement('div'); preview.innerHTML=photo(u); popup.append(preview,title,detail,edit);
     L.marker([u.lat,u.lng],{icon:L.divIcon({className:'map-price',html:money(u.price),iconSize:null})}).bindPopup(popup).addTo(markers);
   }
   requestAnimationFrame(()=>{map.invalidateSize(); if(located.length) map.fitBounds(markers.getBounds(),{padding:[50,50],maxZoom:14}); else map.setView(({ 'San Diego':[32.82,-117.2], 'New York':[40.73,-73.98], 'San Francisco':[37.77,-122.43] })[state.city]||[37.5,-98.5],state.city?11:4);});

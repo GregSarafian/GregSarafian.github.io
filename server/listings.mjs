@@ -3,13 +3,14 @@ export const statuses = ['Saved', 'Contacted', 'Tour scheduled', 'Applied', 'Pas
 export function validateUnit(input) {
   if (!input || typeof input !== 'object') throw new Error('A listing is required.');
   const out = {};
-  for (const [key, max] of Object.entries({ title:200, city:100, neighborhood:100, address:300, url:2000, status:30, notes:5000, available:10 })) {
+  for (const [key, max] of Object.entries({ title:200, city:100, neighborhood:100, address:300, url:2000, imageUrl:2000, status:30, notes:5000, available:10 })) {
     if (input[key] != null && typeof input[key] !== 'string') throw new Error(`Invalid ${key}.`);
     out[key] = (input[key] || '').trim();
     if (out[key].length > max) throw new Error(`${key} is too long.`);
   }
   if (!out.title || !out.neighborhood || !cities.includes(out.city) || !statuses.includes(out.status)) throw new Error('Enter a name, neighborhood, supported city, and status.');
   if (out.url) { const url = new URL(out.url); if (!['http:','https:'].includes(url.protocol) || url.username || url.password) throw new Error('Use a public http or https listing link.'); }
+  if (out.imageUrl && !photoURL(out.imageUrl)) throw new Error('Use a public HTTPS photo URL.');
   for (const [key,min,max,required] of [['price',1,1000000,true],['beds',0,30,true],['baths',0,30,false],['sqft',1,100000,false],['lat',-90,90,false],['lng',-180,180,false]]) {
     const n = input[key];
     if (n == null && !required) {out[key]=null;continue;}
@@ -29,6 +30,20 @@ export function listingURL(raw) {
 }
 const decode = s => String(s || '').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Math.min(Number(n),0x10ffff)));
 const number = value => { const raw = typeof value === 'object' && value !== null ? value.value : value; if(raw==null||raw==='')return null; const n=Number(String(raw).replace(/[$,]/g,'')); return Number.isFinite(n)?n:null; };
+export function photoURL(value, base) {
+  if (typeof value !== 'string' || !value.trim()) return '';
+  try {
+    const url = new URL(value, base || undefined);
+    if (url.protocol !== 'https:' || url.username || url.password || url.href.length > 2000) return '';
+    if (url.hostname === 'localhost' || url.hostname.endsWith('.localhost') || url.hostname.endsWith('.local') || !url.hostname.includes('.') || /^[\d.]+$/.test(url.hostname) || url.hostname.includes(':')) return '';
+    return url.href;
+  } catch { return ''; }
+}
+function imageCandidates(value) {
+  if (Array.isArray(value)) return value.flatMap(imageCandidates);
+  if (value && typeof value === 'object') return imageCandidates(value.contentUrl || value.url || value['@id']);
+  return typeof value === 'string' ? [value] : [];
+}
 export function extractListing(html, sourceURL = '') {
   const nodes=[];
   function walk(x,depth=0) {if(!x||typeof x!=='object'||depth>12||nodes.length>2000)return;if(Array.isArray(x)){for(const item of x)walk(item,depth+1);return;}nodes.push(x);for(const value of Object.values(x))walk(value,depth+1);}
@@ -37,12 +52,13 @@ export function extractListing(html, sourceURL = '') {
   const offer = [property.offers].flat().find(n=>n?.price || n?.priceSpecification) || nodes.find(n=>n['@type']==='Offer') || {};
   const meta={};
   for(const match of html.matchAll(/<meta\b[^>]*>/gi)){const attrs={};for(const a of match[0].matchAll(/([\w:-]+)\s*=\s*(["'])(.*?)\2/g))attrs[a[1].toLowerCase()]=decode(a[3]);if(attrs.property||attrs.name)meta[attrs.property||attrs.name]=attrs.content;}
+  const imageUrl = [...imageCandidates(property.image), ...imageCandidates(property.photo), meta['og:image:secure_url'], meta['og:image'], meta['twitter:image'], meta['twitter:image:src']].map(value=>photoURL(value,sourceURL)).find(Boolean) || '';
   const title=property.name||meta['og:title']||decode(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1])||'';
   const address=property.address||{};
   const addressText=typeof address==='string'?address:[address.streetAddress,address.addressLocality,address.addressRegion,address.postalCode].filter(Boolean).join(', ');
   const locality=typeof address==='object'?address.addressLocality:'';
   const city = cities.find(c=>c===locality) || (['Encinitas','La Jolla','Pacific Beach'].includes(locality)?'San Diego':null) || (['Manhattan','Brooklyn','Queens','Bronx','Staten Island'].includes(locality)?'New York':null);
-  const fields={title:String(title).slice(0,200),address:addressText,city,neighborhood:locality&&locality!==city?locality:null,price:number(offer.price??offer.priceSpecification?.price),beds:number(property.numberOfBedrooms),baths:number(property.numberOfBathroomsTotal),sqft: /^(FTK|SQF|ft2|sqft)$/i.test(property.floorSize?.unitCode||property.floorSize?.unitText||'')?number(property.floorSize):null,lat:number(property.geo?.latitude),lng:number(property.geo?.longitude)};
+  const fields={imageUrl,title:String(title).slice(0,200),address:addressText,city,neighborhood:locality&&locality!==city?locality:null,price:number(offer.price??offer.priceSpecification?.price),beds:number(property.numberOfBedrooms),baths:number(property.numberOfBathroomsTotal),sqft: /^(FTK|SQF|ft2|sqft)$/i.test(property.floorSize?.unitCode||property.floorSize?.unitText||'')?number(property.floorSize):null,lat:number(property.geo?.latitude),lng:number(property.geo?.longitude)};
   const result = Object.fromEntries(Object.entries(fields).filter(([,v])=>v!==null&&v!==''));
   // Furnished Finder also renders labeled property facts outside JSON-LD.
   // Scope to the main listing, excluding navigation and related rentals.
