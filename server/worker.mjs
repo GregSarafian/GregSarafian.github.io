@@ -46,6 +46,10 @@ export default { async fetch(request,env,ctx) {
       const guests=Math.min(4,Math.max(1,(settings?.roommates ?? 0)+1));
       return json({units:results.map(row=>({...JSON.parse(row.data),id:row.id,createdAt:row.created_at})),guests,roommates:guests-1});
     }
+    if(path==='/api/maps-token'&&request.method==='GET'){
+      if(!env.APPLE_MAPS_TOKEN)throw error('Apple Maps is not configured yet.',503);
+      return json({token:env.APPLE_MAPS_TOKEN});
+    }
     if(path==='/api/settings'&&request.method==='PUT'){
       const input=await body(request);
       // Keep the existing storage and legacy API compatible with already-open tabs.

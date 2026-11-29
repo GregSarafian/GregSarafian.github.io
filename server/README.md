@@ -68,3 +68,13 @@ npx wrangler d1 export sarafian-units --remote --output /private/tmp/units-backu
 ```
 
 Treat backups as private: they include listing notes and hashed session records. Cloudflare D1 also offers Time Travel recovery according to your account's retention limits.
+
+## Apple Maps setup
+
+The prepared MapKit JS 6 integration uses Apple Maps for the main map, photo insets, address lookup, and outbound map links. Before publishing the frontend:
+
+1. In Apple Developer → Services → Maps → Tokens, create a **MapKit JS** token restricted to **sarafian.me**. Add localhost only if you need local authenticated map testing.
+2. In this repository run `npx wrangler secret put APPLE_MAPS_TOKEN` and enter that token.
+3. Deploy the Worker with `npm run deploy`, then publish the frontend and verify map rendering and address lookup on sarafian.me.
+
+The token is supplied to authenticated users through `/api/maps-token`; MapKit JS tokens are browser-visible by design, so restrict the domain. No Apple signing private key is stored in this repository. Keep Apple's logo and attribution visible on every map. The old `/api/geocode` endpoint is retained for already-open pre-migration tabs; the new frontend calls Apple's geocoder directly.

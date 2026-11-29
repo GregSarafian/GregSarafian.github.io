@@ -1,0 +1,24 @@
+let loading;
+export function appleMaps(request) {
+  if(!loading) loading=request('/maps-token').then(({token})=>new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    const timer=setTimeout(()=>{script.remove();reject(new Error('Apple Maps took too long to load.'));},20000);
+    window.unitsMapKitReady=()=>{clearTimeout(timer);resolve(window.mapkit);};
+    script.src='https://cdn.apple-mapkit.com/mk/6/mapkit.core.js';
+    script.crossOrigin='anonymous';script.async=true;
+    script.dataset.callback='unitsMapKitReady';script.dataset.libraries='map,services,annotations';script.dataset.token=token;
+    script.onerror=()=>{clearTimeout(timer);script.remove();reject(new Error('Apple Maps could not load.'));};
+    document.head.append(script);
+  })).catch(error=>{loading=null;throw error;});
+  return loading;
+}
+export async function appleGeocode(request,address,city) {
+  const kit=await appleMaps(request);
+  const response=await new kit.Geocoder({getsUserLocation:false}).lookup(`${address}, ${city}, USA`);
+  const point=response.results?.[0]?.coordinate;
+  if(!point)throw new Error('Address not found. Try a complete street address or enter coordinates manually.');
+  return {lat:point.latitude,lng:point.longitude};
+}
+export function appleMapOptions(kit,mini=false) {
+  return {colorScheme:document.documentElement.dataset.theme==='dark'?kit.ColorScheme.Dark:kit.ColorScheme.Light,tintColor:'#ff6600',showsMapTypeControl:false,showsZoomControl:!mini,showsCompass:kit.FeatureVisibility.Hidden,isScrollEnabled:!mini,isZoomEnabled:!mini,isRotationEnabled:false,showsUserLocationControl:false};
+}

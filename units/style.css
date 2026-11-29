@@ -581,6 +581,11 @@ header { justify-content: flex-end; }
 
 .photo-map .photo-map-link { inset: 0 0 14px; padding: 0; background: transparent; border-radius: 0; box-shadow: none; }
 
+.apple-location-dot { display: block; width: 12px; height: 12px; border: 2px solid #fff; border-radius: 50%; background: #ff6600; box-shadow: 0 1px 4px #0004; }
+/* Apple controls and attribution remain unobstructed. */
+.photo-map .photo-map-link { bottom: 32px; }
+.unit-photo .mini-map-canvas img { width: auto; height: auto; max-width: none; object-fit: initial; }
+
 /* City labels compress before the navigation wraps. */
 .city-label .city-name-full, .city-label .city-name-short { font: inherit; opacity: 1; }
 .city-label .city-name-short { display: none; }

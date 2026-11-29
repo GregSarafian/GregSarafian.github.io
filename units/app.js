@@ -1,4 +1,5 @@
 import { resolveMapLocations, groupMapLocations } from './map-locations.js';
+import { appleMaps, appleGeocode, appleMapOptions } from './apple-maps.js';
 import { budgetBounds, withinBudget, budgetHistogram } from './budget.js';
 const uiIcon = name => `<svg class="ui-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="/units/icons/ui.svg?v=4#${name}"></use></svg>`;
 const $ = s => document.querySelector(s);
@@ -9,7 +10,7 @@ const cityIcon = city => `<img class="city-art" src="/units/icons/${cityIcons[ci
 const state = { units: [], guests: 1, city: '', view: 'cards', connected: false, budget: {min: 0, max: null} };
 let api = localStorage.getItem('units-api') || window.UNITS_API;
 let token = sessionStorage.getItem('units-token') || '';
-let editing = null, viewing = null, map, markers;
+let editing = null, viewing = null, map;
 let mapRenderVersion=0;
 const photoLookups = new Map();
 const money = n => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n);
@@ -94,17 +95,17 @@ const miniMaps=[];
 const miniObservers=[];
 let geocodeQueue=Promise.resolve();
 const miniLocations=new Map();
-function clearMiniMaps() { for(const observer of miniObservers)observer.disconnect();miniObservers.length=0; for(const map of miniMaps)map.remove(); miniMaps.length=0; }
+function clearMiniMaps() { for(const observer of miniObservers)observer.disconnect();miniObservers.length=0; for(const map of miniMaps)map.destroy(); miniMaps.length=0; }
 function mapPreview(u) {
   const exact=Number.isFinite(u.lat)&&Number.isFinite(u.lng);
   const query=exact?`${u.lat},${u.lng}`:[u.address||u.neighborhood,u.city].filter(Boolean).join(', ');
-  return `<div class="photo-map"><div class="mini-map-canvas" data-map-unit="${escape(u.id)}" aria-label="Map of ${escape(query)}"><span class="mini-map-status">Loading map…</span></div><a class="photo-map-link" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}" target="_blank" rel="noopener noreferrer" aria-label="Open map of ${escape(query)}"></a></div>`;
+  return `<div class="photo-map"><div class="mini-map-canvas" data-map-unit="${escape(u.id)}" aria-label="Map of ${escape(query)}"><span class="mini-map-status">Loading map…</span></div><a class="photo-map-link" href="https://maps.apple.com/?q=${encodeURIComponent(query)}" target="_blank" rel="noopener noreferrer" aria-label="Open map of ${escape(query)}"></a></div>`;
 }
 function previewLocation(u) {
   if(Number.isFinite(u.lat)&&Number.isFinite(u.lng))return Promise.resolve({lat:u.lat,lng:u.lng});
   const address=u.address||u.neighborhood||u.city, key=address+', '+u.city;
   if(!miniLocations.has(key)) {
-    const lookup=geocodeQueue.then(()=>request('/geocode',{method:'POST',body:JSON.stringify({address,city:u.city})}));
+    const lookup=geocodeQueue.then(()=>appleGeocode(request,address,u.city));
     geocodeQueue=lookup.catch(()=>{}).then(()=>new Promise(resolve=>setTimeout(resolve,2200)));
     miniLocations.set(key,lookup);
     lookup.catch(()=>miniLocations.delete(key));
@@ -112,20 +113,19 @@ function previewLocation(u) {
   return miniLocations.get(key);
 }
 function observeMiniMaps(units, root=document) {
-  if(!window.L)return;
   const observer=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){
     observer.unobserve(entry.target);
     const node=entry.target,u=units.find(unit=>unit.id===node.dataset.mapUnit);
     if(!u)continue;
-    previewLocation(u).then(({lat,lng})=>{
+    Promise.all([previewLocation(u),appleMaps(request)]).then(([{lat,lng},kit])=>{
       if(!node.isConnected)return;
       node.replaceChildren();
-      const preview=L.map(node,{zoomControl:false,attributionControl:false,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,touchZoom:false,boxZoom:false,keyboard:false}).setView([lat,lng],u.address?14:12);
+      const center=new kit.Coordinate(lat,lng);
+      const preview=new kit.Map(node,{...appleMapOptions(kit,true),center,cameraDistance:u.address?1800:7000});
       miniMaps.push(preview);
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(preview);
-      L.circleMarker([lat,lng],{radius:5,color:'#fff',weight:2,fillColor:'#ff6600',fillOpacity:1,interactive:false}).addTo(preview);
-      L.control.attribution({prefix:false,position:'bottomright'}).addTo(preview).addAttribution('&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OSM</a>');
-    }).catch(()=>{if(node.isConnected)node.querySelector('.mini-map-status').textContent='Map unavailable';});
+      preview.addAnnotation(new kit.Annotation(center,()=>{const dot=document.createElement('span');dot.className='apple-location-dot';return dot;},{enabled:false}));
+
+    }).catch(()=>{if(node.isConnected){const label=document.createElement('span');label.className='mini-map-status';label.textContent='Map unavailable';node.replaceChildren(label);}});
   }},{rootMargin:'100px'});
   miniObservers.push(observer);
   root.querySelectorAll('[data-map-unit]').forEach(node=>observer.observe(node));
@@ -143,29 +143,29 @@ function card(u) {
 }
 async function renderMap(units) {
   const version=++mapRenderVersion;
-  if (!window.L) { $('#map-note').textContent = 'Map could not load. Check your connection and reload.'; return; }
-  if (!map) { map = L.map('map', {zoomControl:false}).setView([37.5,-98.5],4); L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map); L.control.zoom({zoomInText:uiIcon('plus'),zoomOutText:uiIcon('minus')}).addTo(map); markers = L.featureGroup().addTo(map); }
-  markers.clearLayers();
-  requestAnimationFrame(()=>map.invalidateSize());
   $('#map-note').textContent=units.length?'Locating listings…':'No listings to map.';
-  const located=await resolveMapLocations(units,previewLocation);
-  if(version!==mapRenderVersion||state.view!=='map')return;
-  for(const group of groupMapLocations(located)) {
-    const u=group[0],popup=document.createElement('div');
-    popup.className='map-listings';
-    for(const unit of group){
-      const item=document.createElement('div'),title=document.createElement('strong'),detail=document.createElement('p'),button=document.createElement('button');
-      title.textContent=unit.title;detail.textContent=`${money(unit.price)} / month${unit.approximate?' · Approximate neighborhood location':''}`;button.textContent='View unit';button.onclick=()=>openDetails(unit.id);item.append(title,detail,button);popup.append(item);
-    }
-    const label=group.length>1?`${group.length} units`:money(u.price);
-    L.marker([u.lat,u.lng],{title:group.map(unit=>unit.title).join(', '),icon:L.divIcon({className:'map-pin-marker',html:`<span class="map-pin-label">${label}</span><span class="map-pin-point"></span>`,iconSize:[0,0],iconAnchor:[0,0],popupAnchor:[0,-34]})}).bindPopup(popup).addTo(markers);
-  }
-  requestAnimationFrame(()=>{if(version!==mapRenderVersion)return;map.invalidateSize();if(located.length)map.fitBounds(markers.getBounds(),{padding:[50,50],maxZoom:14});else map.setView(({'San Diego':[32.82,-117.2],'New York':[40.73,-73.98],'San Francisco':[37.77,-122.43]})[state.city]||[37.5,-98.5],state.city?11:4);});
-  const approximate=located.filter(u=>u.approximate).length;
-  $('#map-note').textContent=`${located.length} of ${units.length} units mapped.${approximate?' '+approximate+' use approximate neighborhood locations.':''}${located.length<units.length?' Some locations could not be found; add a street address or coordinates in Edit.':''}`;
+  try {
+    const [kit,located]=await Promise.all([appleMaps(request),resolveMapLocations(units,previewLocation)]);
+    if(version!==mapRenderVersion||state.view!=='map')return;
+    if(!map)map=new kit.Map('map',appleMapOptions(kit));
+    map.removeAnnotations(map.annotations);
+    const annotations=groupMapLocations(located).map(group=>{
+      const u=group[0];
+      return new kit.Annotation(new kit.Coordinate(u.lat,u.lng),()=>{
+        const wrap=document.createElement('div');wrap.className='apple-map-pin';
+        for(const unit of group){const button=document.createElement('button');button.className='map-price';button.textContent=money(unit.price);button.setAttribute('aria-label',`${unit.title}${unit.approximate?', approximate neighborhood location':''}`);button.onclick=()=>openDetails(unit.id);wrap.append(button);}
+        return wrap;
+      },{title:group.length>1?`${group.length} listings`:u.title,calloutEnabled:false});
+    });
+    map.addAnnotations(annotations);
+    if(annotations.length)map.showItems(annotations,{padding:new kit.Padding(50,50,50,50)});
+    else {const center=({'San Diego':[32.82,-117.2],'New York':[40.73,-73.98],'San Francisco':[37.77,-122.43]})[state.city]||[37.5,-98.5];map.region=new kit.CoordinateRegion(new kit.Coordinate(...center),new kit.CoordinateSpan(state.city?0.25:40,state.city?0.25:60));}
+    const approximate=located.filter(u=>u.approximate).length;
+    $('#map-note').textContent=`${located.length} of ${units.length} units mapped.${approximate?' '+approximate+' use approximate neighborhood locations.':''}${located.length<units.length?' Some locations could not be found; add a street address or coordinates in Edit.':''}`;
+  }catch(error){if(version===mapRenderVersion)$('#map-note').textContent=error.message;}
 }
 function clearDetailMaps() {
-  for(let i=miniMaps.length-1;i>=0;i--)if($('#detail-content').contains(miniMaps[i].getContainer())){miniMaps[i].remove();miniMaps.splice(i,1);}
+  for(let i=miniMaps.length-1;i>=0;i--)if($('#detail-content').contains(miniMaps[i].element)){miniMaps[i].destroy();miniMaps.splice(i,1);}
 }
 function openDetails(id) {
   const unit=state.units.find(u=>u.id===id);if(!unit)return;
@@ -236,7 +236,7 @@ $('#logout').onclick=async()=>{try{await request('/logout',{method:'POST'});}cat
 $('#unit-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const unit=Object.fromEntries(new FormData(e.target));if(unit.beds==='')throw new Error('Select the number of bedrooms.');for(const key of ['price','beds','baths','sqft','lat','lng'])unit[key]=unit[key]===''?null:Number(unit[key]);await request(editing?'/units/'+editing:'/units',{method:editing?'PUT':'POST',body:JSON.stringify(unit)});$('#editor').close();await load();}catch(error){$('#form-error').textContent=error.message;}finally{button.disabled=false;}};
 $('#delete').onclick=async()=>{if(!confirm('Delete this unit? This cannot be undone.'))return;try{await request('/units/'+editing,{method:'DELETE'});$('#editor').close();await load();}catch(e){$('#form-error').textContent=e.message;}};
 $('#import').onclick=async()=>{const b=$('#import');b.disabled=true;$('#import-message').textContent='Reading listing details…';try{const data=await request('/import',{method:'POST',body:JSON.stringify({url:$('#unit-form').elements.url.value,text:$('#import-text').value.trim()})});for(const [k,v]of Object.entries(data.fields))if(v!==null&&v!==''&&$('#unit-form').elements.namedItem(k))$('#unit-form').elements.namedItem(k).value=v;syncCountOptions();$('#import-message').textContent=data.message;}catch(e){$('#import-message').textContent=e.message+' You can paste the listing text below and retry Auto-fill, or enter details manually.';}finally{b.disabled=false;}};
-$('#geocode').onclick=async()=>{const b=$('#geocode');b.disabled=true;try{const f=$('#unit-form');if(!f.elements.address.value.trim())throw new Error('Enter a street address first.');const data=await request('/geocode',{method:'POST',body:JSON.stringify({address:f.elements.address.value,city:f.elements.city.value})});f.elements.lat.value=data.lat;f.elements.lng.value=data.lng;$('#form-error').textContent='Map location found. Verify the address and coordinates before saving.';}catch(e){$('#form-error').textContent=e.message;}finally{b.disabled=false;}};
+$('#geocode').onclick=async()=>{const b=$('#geocode');b.disabled=true;try{const f=$('#unit-form');if(!f.elements.address.value.trim())throw new Error('Enter a street address first.');const data=await appleGeocode(request,f.elements.address.value,f.elements.city.value);f.elements.lat.value=data.lat;f.elements.lng.value=data.lng;$('#form-error').textContent='Map location found. Verify the address and coordinates before saving.';}catch(e){$('#form-error').textContent=e.message;}finally{b.disabled=false;}};
 new ResizeObserver(updateCityIndicator).observe($('.city-nav'));
 window.addEventListener('resize',updateCityIndicator);
 document.fonts.ready.then(updateCityIndicator);
@@ -245,6 +245,7 @@ const themeMedia = matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(preference) {
   localStorage.setItem('units-theme', preference);
   document.documentElement.dataset.theme = preference === 'system' ? (themeMedia.matches ? 'dark' : 'light') : preference;
+  if(window.mapkit){const scheme=document.documentElement.dataset.theme==='dark'?mapkit.ColorScheme.Dark:mapkit.ColorScheme.Light;if(map)map.colorScheme=scheme;for(const preview of miniMaps)preview.colorScheme=scheme;}
   document.querySelectorAll('[data-theme]').forEach(b=>{if(b.tagName==='BUTTON'){b.classList.toggle('active', b.dataset.theme===preference);b.setAttribute('aria-pressed',String(b.dataset.theme===preference));}});
 }
 $('#menu-button').onclick=()=>{const menu=$('#menu');menu.hidden=!menu.hidden;$('#menu-button').setAttribute('aria-expanded',String(!menu.hidden));};

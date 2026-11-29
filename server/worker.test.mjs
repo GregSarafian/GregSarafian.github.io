@@ -8,7 +8,7 @@ function fixture(){
  function prepare(sql,values=[]){return {bind(...v){return prepare(sql,v);},async first(){return sqlite.prepare(sql).get(...values);},async all(){return {results:sqlite.prepare(sql).all(...values)};},async run(){return sqlite.prepare(sql).run(...values);}};}
  const env={DB:{prepare,batch:async stmts=>Promise.all(stmts.map(s=>s.run()))},WORKSPACE_PASSWORD:'test-only-password-long',ALLOWED_ORIGIN:'https://sarafian.me'};
  const call=async(path,method='GET',data,token='',origin='https://sarafian.me')=>worker.fetch(new Request('https://api.example.com/api'+path,{method,headers:{Origin:origin,'Content-Type':'application/json',Authorization:'Bearer '+token},body:data===undefined?undefined:JSON.stringify(data)}),env,{waitUntil(p){p.catch(()=>{});}});
- return {call,sqlite};
+ return {call,sqlite,env};
 }
 const unit={imageUrl:'https://photos.example.com/unit.jpg',title:'Test',city:'San Diego',neighborhood:'Encinitas',price:4000,beds:2,status:'Saved'};
 test('authenticated CRUD, persisted roommate settings, logout and CORS',async()=>{
@@ -47,5 +47,17 @@ test('guest totals include the owner, enforce minimum one, and preserve legacy s
  assert.equal((await call('/settings','PUT',{guests:4},token)).status,200);
  assert.equal((await snapshot()).guests,4);
  assert.equal((await call('/settings','PUT',{roommates:4},token)).status,400);
+ sqlite.close();
+});
+
+test('Apple Maps configuration requires authentication and reports missing setup',async()=>{
+ const {call,sqlite,env}=fixture();
+ assert.equal((await call('/maps-token')).status,401);
+ const {token}=await (await call('/login','POST',{password:'test-only-password-long'})).json();
+ assert.equal((await call('/maps-token','GET',undefined,token)).status,503);
+ env.APPLE_MAPS_TOKEN='test-domain-restricted-token';
+ const response=await call('/maps-token','GET',undefined,token);
+ assert.equal(response.status,200);assert.equal((await response.json()).token,env.APPLE_MAPS_TOKEN);
+ assert.match(response.headers.get('Cache-Control'),/no-store/);
  sqlite.close();
 });
