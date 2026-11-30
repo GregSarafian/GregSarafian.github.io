@@ -5,17 +5,17 @@ const money=value=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD
 export function setupReview(request,onSaved) {
  const dialog=document.querySelector('#review-dialog'),body=document.querySelector('#review-body'),status=document.querySelector('#review-status'),button=document.querySelector('#review-button');
  const badge=button.querySelector('.review-badge');
- function updateCount(count){badge.textContent=String(count);badge.hidden=count===0;button.setAttribute('aria-label',`Review, ${count} ${count===1?'listing':'listings'} to review`);}
+ function updateCount(count){badge.textContent=String(count);badge.hidden=count===0;button.setAttribute('aria-label',`Auto Scan, ${count} ${count===1?'listing':'listings'} to review`);}
  async function refresh(open=false){
   const data=await request('/review');
   updateCount(data.candidates.length);
   if(!open)return;
-  status.textContent=data.cloudRun?.state==='running'?'Cloud search running…':data.cloudRun?.state==='failed'?'Cloud search failed. '+(data.cloudRun.message||'Check workflow logs for details.'):data.lastRun?`Last search: ${new Date(data.lastRun.at).toLocaleString()} · ${data.lastRun.summary}`:'Daily search results will appear here.';
+  status.textContent=data.cloudRun?.state==='running'?'Scanning for new units…':data.cloudRun?.state==='failed'?'Scan failed. '+(data.cloudRun.message||'Check workflow logs for details.'):data.lastRun?`Last scan: ${new Date(data.lastRun.at).toLocaleString()}`:'New units from automatic scans will appear here.';
   const html=data.candidates.length?data.candidates.map(c=>{
    const u=c.unit;
    return `<article class="review-card"><div class="review-heading"><h3>${escape(titleCase(u.title))}</h3><strong>${money(u.price)} / mo</strong></div><p class="muted">${escape(new URL(u.url).hostname.replace(/^www\./,''))}</p><p>${escape(u.neighborhood)} · ${u.beds===0?'Studio':u.beds+' bedrooms'} · ${u.baths} ${u.baths===1?'bathroom':'bathrooms'}${u.sqft?' · '+u.sqft.toLocaleString()+' ft²':''}</p>${u.imageUrl?`<img class="review-photo" src="${escape(u.imageUrl)}" alt="${escape(titleCase(u.title))}" loading="lazy" referrerpolicy="no-referrer">`:''}<p>${u.available?'Available '+escape(u.available):'Availability not specified'} · Furnished · Pets allowed</p>${c.caveats.length?`<ul>${c.caveats.map(text=>`<li>${escape(text)}</li>`).join('')}</ul>`:''}${c.stayEvidence?`<p>Stay terms: ${escape(c.stayEvidence)}</p>`:''}<details><summary>Listing details and verification</summary><p>${escape(u.sourceNotes)}</p><dl>${(u.attributes||[]).map(a=>`<dt>${escape(a.label)}</dt><dd>${escape(a.value)}</dd>`).join('')}</dl><p>Checked ${escape(new Date(c.verifiedAt).toLocaleString())}</p>${Object.entries(c.evidence).map(([key,value])=>`<p><strong>${escape(key)}:</strong> ${escape(value)}</p>`).join('')}</details><div class="review-actions"><a class="view-listing" href="${escape(u.url)}" target="_blank" rel="noopener noreferrer">Original Listing ↗</a><button data-review-action="dismiss" data-review-id="${escape(c.id)}">Dismiss</button><button class="primary" data-review-action="accept" data-review-id="${escape(c.id)}">Save unit</button></div></article>`;
   }).join(''):'<p class="muted">No listings waiting for review.</p>';
-  finishLoading(body,html+(data.lastRun?.blindSpots?.length?`<details><summary>Search coverage</summary>${data.lastRun.blindSpots.map(s=>`<p>${escape(s)}</p>`).join('')}</details>`:''));
+  finishLoading(body,html+(data.lastRun?`<details class="scan-report"><summary>Scan details</summary><p>${escape(data.lastRun.summary)}</p>${(data.lastRun.blindSpots||[]).map(s=>`<p>${escape(s)}</p>`).join('')}</details>`:''));
  }
  button.onclick=async()=>{dialog.showModal();beginLoading(body,'<article class="review-card"><h3>Listing to review</h3><p>Neighborhood · Bedrooms · Bathrooms</p><div class="review-photo skullet-block" style="height:220px"></div><p>Availability and listing details</p></article>','Loading listings to review');status.textContent='Loading…';try{await refresh(true);}catch(error){endLoading(body);status.textContent=error.message;}};
  body.addEventListener('click',async event=>{
@@ -24,5 +24,5 @@ export function setupReview(request,onSaved) {
   try{await request(`/review/${target.dataset.reviewId}/${target.dataset.reviewAction}`,{method:'POST'});if(target.dataset.reviewAction==='accept')await onSaved();await refresh(true);}catch(error){status.textContent=error.message;}finally{controls.forEach(b=>b.disabled=false);}
  });
  dialog.addEventListener('close',()=>endLoading(body));
- return ()=>refresh().catch(()=>{badge.hidden=true;button.setAttribute('aria-label','Review');});
+ return ()=>refresh().catch(()=>{badge.hidden=true;button.setAttribute('aria-label','Auto Scan');});
 }

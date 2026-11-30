@@ -1271,3 +1271,16 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 .unit-attribute.bedrooms-over-capacity { position: relative; width: max-content; max-width: 100%; color: #ad4b00; }
 [data-theme="dark"] .unit-attribute.bedrooms-over-capacity { color: #ffad66; }
 .unit-attribute.bedrooms-over-capacity > .ui-icon { color: inherit; }
+
+#review-dialog .scan-heading { align-items: flex-start; margin-bottom: 28px; }
+.scan-heading > div { display: flex; flex-direction: column; gap: 16px; }
+.scan-heading h2 { margin: 0; letter-spacing: -.03em; }
+.scan-criteria { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 28px 32px; padding: 24px; border-radius: 20px; background: var(--canvas); }
+.scan-criterion { display: flex; align-items: flex-start; gap: 16px; }
+.scan-criterion > .ui-icon { width: 28px; height: 28px; flex: 0 0 28px; margin-top: 2px; }
+.scan-criterion h3 { margin: 0 0 6px; font-size: 15px; font-weight: 550; }
+.scan-criterion p { margin: 0; font-size: 13px; line-height: 1.55; color: var(--muted); }
+#review-status { margin: 24px 0 16px; line-height: 1.5; }
+.scan-report { margin-top: 20px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.scan-report summary { cursor: pointer; color: var(--text); }
+@media(max-width:600px) { .scan-criteria { grid-template-columns: 1fr; padding: 20px; gap: 22px; } }
