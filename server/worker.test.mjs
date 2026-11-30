@@ -221,3 +221,44 @@ test('Annie supports her requested short code while other users retain the exist
  assert.equal((await call('/login','POST',{user:'John',code:'four'})).status,503);
  sqlite.close();
 });
+
+test('city permissions filter reads and enforce all listing writes for each user',async()=>{
+ const {call,sqlite}=fixture();
+ try {
+  const tokens={};
+  for(const name of ['Greg','Annie','John'])tokens[name]=(await (await call('/login','POST',{user:name,code:name.toLowerCase()+'-test-code'})).json()).token;
+  const cities=['San Diego','New York','San Francisco','Hawaii','Austin','Mexico City'],ids={};
+  for(const city of cities){
+   const response=await call('/units','POST',{...unit,city},tokens.Greg);
+   assert.equal(response.status,201);ids[city]=(await response.json()).id;
+  }
+  for(const [name,allowed] of [['Greg',cities],['Annie',cities.slice(0,4)],['John',['San Diego']]]){
+   const snapshot=await (await call('/workspace','GET',undefined,tokens[name])).json();
+   assert.deepEqual(snapshot.allowedCities.slice().sort(),allowed.slice().sort());
+   assert.deepEqual(snapshot.units.map(u=>u.city).sort(),allowed.slice().sort());
+   for(const city of cities.filter(c=>!allowed.includes(c))){
+    assert.equal((await call('/units','POST',{...unit,city},tokens[name])).status,403);
+    for(const [suffix,method,data] of [['','PUT',{...unit,city:'San Diego'}],['','DELETE',undefined],['/like','PUT',{liked:true}],['/notes','PUT',{note:'not allowed'}],['/notes','POST',{note:'not allowed'}],['/enrich','POST',{}],['/research','POST',{}]]){
+     assert.equal((await call('/units/'+ids[city]+suffix,method,data,tokens[name])).status,404,name+' '+city+' '+method+suffix);
+    }
+    assert.equal((await call('/units/'+ids['San Diego'],'PUT',{city},tokens[name])).status,403);
+   }
+   assert.equal((await call('/units/'+ids['San Diego']+'/notes','PUT',{note:name+' note'},tokens[name])).status,200);
+   assert.equal((await call('/units/'+ids['San Diego']+'/like','PUT',{liked:true},tokens[name])).status,200);
+  }
+  assert.equal(sqlite.prepare('SELECT count(*) AS n FROM units').get().n,6);
+ } finally {sqlite.close();}
+});
+
+test('review access does not reveal or allow decisions on another city',async()=>{
+ const {call,sqlite}=fixture();
+ try {
+  const {token}=await (await call('/login','POST',{user:'John',code:'john-test-code'})).json();
+  const data={unit:{...unit,city:'New York',attributes:[{kind:'policy',label:'Pets',value:'Allowed'}]},evidence:{pets:'Pets allowed'}};
+  sqlite.prepare("INSERT INTO review_candidates VALUES (?,?,?,'pending',?,?,?)").run('nyc-review','https://www.furnishedfinder.com/property/999_1',JSON.stringify(data),'run',new Date().toISOString(),new Date().toISOString());
+  const review=await (await call('/review','GET',undefined,token)).json();
+  assert.equal(review.candidates.length,0);assert.equal(review.seen.length,0);
+  for(const action of ['accept','dismiss'])assert.equal((await call('/review/nyc-review/'+action,'POST',{},token)).status,404);
+  assert.equal(sqlite.prepare('SELECT state FROM review_candidates').get().state,'pending');
+ } finally {sqlite.close();}
+});

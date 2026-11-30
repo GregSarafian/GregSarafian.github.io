@@ -1,3 +1,4 @@
+import {allowedCities} from './access.mjs';
 import {searchProfile,ingestRun,decideCandidate,removeIneligibleCandidates} from './daily-search.mjs';
 import {mergeResearch} from './listing-attributes.mjs';
 import { researchListing } from './research-import.mjs';
@@ -45,28 +46,40 @@ export default { async fetch(request,env,ctx) {
     const tokenHash=await hash(token);
     const session=await env.DB.prepare('SELECT token_hash,user_name FROM sessions WHERE token_hash=? AND expires_at>?').bind(tokenHash,Date.now()).first();
     if(!session||!users.includes(session.user_name))throw error('Sign in with your name and access code to continue.',401);
+    const cityAccess=allowedCities(session.user_name),cityAccessJSON=JSON.stringify(cityAccess);
+    const canAccess=city=>cityAccess.includes(city);
+    const assertCity=city=>{if(!canAccess(city))throw error('You do not have access to this city.',403);};
+    const unitRoute=path.match(/^\/api\/units\/([\w-]+)(?:\/|$)/);
+    if(unitRoute){
+      const row=await env.DB.prepare('SELECT data FROM units WHERE id=?').bind(unitRoute[1]).first();
+      if(!row||!canAccess(JSON.parse(row.data).city))throw error('Unit not found.',404);
+    }
     if(path==='/api/logout'&&request.method==='POST'){await env.DB.prepare('DELETE FROM sessions WHERE token_hash=?').bind(tokenHash).run();return json({ok:true});}
     if(path==='/api/workspace'&&request.method==='GET'){
       const {results}=await env.DB.prepare('SELECT id,data,created_at FROM units ORDER BY created_at DESC').all();
       const settings=await env.DB.prepare('SELECT roommates FROM settings WHERE id=1').first();
       const guests=Math.min(4,Math.max(1,(settings?.roommates ?? 0)+1));
-      return json({user:session.user_name,units:results.map(row=>({...JSON.parse(row.data),id:row.id,createdAt:row.created_at})),guests,roommates:guests-1});
+      return json({user:session.user_name,allowedCities:cityAccess,units:results.filter(row=>canAccess(JSON.parse(row.data).city)).map(row=>({...JSON.parse(row.data),id:row.id,createdAt:row.created_at})),guests,roommates:guests-1});
     }
     if(path==='/api/review'&&request.method==='GET'){
       await removeIneligibleCandidates(env.DB);
       const {results}=await env.DB.prepare("SELECT id,data,created_at FROM review_candidates WHERE state='pending' ORDER BY created_at DESC").all();
       const latest=await env.DB.prepare('SELECT data,created_at FROM search_runs ORDER BY created_at DESC LIMIT 1').first();
-      const seen=await env.DB.prepare('SELECT source_url,state FROM review_candidates').all();
+      const seen=await env.DB.prepare('SELECT source_url,state,data FROM review_candidates').all();
       const cloudRun=env.RENTAL_SEARCH?await env.DB.prepare('SELECT date,state,started_at,finished_at,report FROM cloud_search_runs ORDER BY date DESC LIMIT 1').first():null;
       if(cloudRun){cloudRun.message=cloudRun.report?JSON.parse(cloudRun.report).summary:null;delete cloudRun.report;}
-      return json({cloudRun,seen:seen.results,profile:searchProfile,candidates:results.map(row=>({...JSON.parse(row.data),id:row.id,createdAt:row.created_at})),lastRun:latest?{...JSON.parse(latest.data),at:latest.created_at}:null});
+      return json({cloudRun,seen:seen.results.filter(row=>canAccess(JSON.parse(row.data).unit?.city)).map(({source_url,state})=>({source_url,state})),profile:searchProfile,candidates:results.filter(row=>canAccess(JSON.parse(row.data).unit?.city)).map(row=>({...JSON.parse(row.data),id:row.id,createdAt:row.created_at})),lastRun:latest?{...JSON.parse(latest.data),at:latest.created_at}:null});
     }
     if(path==='/api/search-runs'&&request.method==='POST'){
       await rateLimit(env.DB,'search-run',10,3600);
       return json(await ingestRun(env.DB,await body(request)));
     }
     const reviewAction=path.match(/^\/api\/review\/([\w-]+)\/(accept|dismiss)$/);
-    if(reviewAction&&request.method==='POST')return json(await decideCandidate(env.DB,reviewAction[1],reviewAction[2]));
+    if(reviewAction&&request.method==='POST'){
+      const row=await env.DB.prepare('SELECT data FROM review_candidates WHERE id=?').bind(reviewAction[1]).first();
+      if(!row||!canAccess(JSON.parse(row.data).unit?.city))throw error('Candidate not found.',404);
+      return json(await decideCandidate(env.DB,reviewAction[1],reviewAction[2]));
+    }
     if(path==='/api/maps-token'&&request.method==='GET'){
       if(!env.APPLE_MAPS_TOKEN)throw error('Apple Maps is not configured yet.',503);
       return json({token:env.APPLE_MAPS_TOKEN});
@@ -81,13 +94,14 @@ export default { async fetch(request,env,ctx) {
     }
     if(path==='/api/units'&&request.method==='POST'){
       const unit=validateUnit(await body(request)),id=crypto.randomUUID(),createdAt=new Date().toISOString();
+      assertCity(unit.city);
       await env.DB.prepare('INSERT INTO units (id,data,created_at) VALUES (?,?,?)').bind(id,JSON.stringify(unit),createdAt).run();return json({...unit,id,createdAt},201);
     }
     const researchRefresh=path.match(/^\/api\/units\/([\w-]+)\/research$/);
     if(researchRefresh&&request.method==='POST') {
       const row=await env.DB.prepare('SELECT data FROM units WHERE id=?').bind(researchRefresh[1]).first();
       if(!row)throw error('Unit not found.',404);
-      const original=JSON.parse(row.data);
+      const original=JSON.parse(row.data);assertCity(original.city);
       if(!original.url)throw error('This listing has no source URL.');
       await rateLimit(env.DB,'research-minute',2,60);
       await rateLimit(env.DB,'research-day',30,86400);
@@ -96,11 +110,11 @@ export default { async fetch(request,env,ctx) {
       // Re-read after research so notes and likes added during the request survive.
       const latest=await env.DB.prepare('SELECT data FROM units WHERE id=?').bind(researchRefresh[1]).first();
       if(!latest)throw error('Unit was deleted during research.',409);
-      const current=JSON.parse(latest.data);
+      const current=JSON.parse(latest.data);assertCity(current.city);
       if(current.url!==original.url)throw error('Listing URL changed during research. Retry.',409);
       for(const key of Object.keys(result.fields))if(JSON.stringify(current[key])!==JSON.stringify(original[key]))delete result.fields[key];
       const merged=mergeResearch(current,result);
-      const saved={...merged,...validateUnit(merged)};
+      const saved={...merged,...validateUnit(merged)};assertCity(saved.city);
       const update=await env.DB.prepare('UPDATE units SET data=? WHERE id=? AND data=?').bind(JSON.stringify(saved),researchRefresh[1],latest.data).run();
       if(!(update.meta?.changes??update.changes))throw error('Listing changed while saving. Retry.',409);
       return json({fields:result.fields,missing:result.missing,attributeCount:saved.attributes.length,photoCount:saved.images.length});
@@ -109,13 +123,13 @@ export default { async fetch(request,env,ctx) {
     if(refresh&&request.method==='POST'){
       const row=await env.DB.prepare('SELECT data FROM units WHERE id=?').bind(refresh[1]).first();
       if(!row)throw error('Unit not found.',404);
-      const unit=JSON.parse(row.data);
+      const unit=JSON.parse(row.data);assertCity(unit.city);
       if(!unit.url)return json({fields:{}});
       await rateLimit(env.DB,'import',30,3600);
       const imported=await fetchListing(unit.url);
       const fields=missingListingFields(unit,imported.fields);
       if(Object.keys(fields).length){
-        const merged={...unit,...validateUnit({...unit,...fields})};
+        const merged={...unit,...validateUnit({...unit,...fields})};assertCity(merged.city);
         // Compare-and-swap avoids overwriting edits made while the source was loading.
         const result=await env.DB.prepare('UPDATE units SET data=? WHERE id=? AND data=?').bind(JSON.stringify(merged),refresh[1],row.data).run();
         if(!(result.meta?.changes??result.changes))return json({fields:{}});
@@ -127,25 +141,25 @@ export default { async fetch(request,env,ctx) {
       const {note}=await body(request);if(typeof note!=='string'||note.length>5000)throw error('Enter a note of up to 5,000 characters.');
       // The session owns this slot; clients cannot choose another author.
       const userPath='$.notesBy.'+session.user_name;
-      const result=await env.DB.prepare("UPDATE units SET data=json_set(data,?,?) WHERE id=?").bind(userPath,note.trim(),noteMatch[1]).run();
+      const result=await env.DB.prepare("UPDATE units SET data=json_set(data,?,?) WHERE id=? AND json_extract(data,'$.city') IN (SELECT value FROM json_each(?))").bind(userPath,note.trim(),noteMatch[1],cityAccessJSON).run();
       if(!(result.meta?.changes??result.changes))throw error('Unit not found.',404);
       const row=await env.DB.prepare('SELECT data FROM units WHERE id=?').bind(noteMatch[1]).first();
-      return json({notesBy:JSON.parse(row.data).notesBy});
+      assertCity(JSON.parse(row.data).city);return json({notesBy:JSON.parse(row.data).notesBy});
     }
     const like=path.match(/^\/api\/units\/([\w-]+)\/like$/);
     if(like&&request.method==='PUT'){
       const {liked}=await body(request);if(typeof liked!=='boolean')throw error('Invalid liked value.');
       const userPath='$.likedBy.'+session.user_name;
-      const result=await env.DB.prepare("UPDATE units SET data=json_set(data,?,json(?)) WHERE id=?").bind(userPath,JSON.stringify(liked),like[1]).run();
+      const result=await env.DB.prepare("UPDATE units SET data=json_set(data,?,json(?)) WHERE id=? AND json_extract(data,'$.city') IN (SELECT value FROM json_each(?))").bind(userPath,JSON.stringify(liked),like[1],cityAccessJSON).run();
       if(!(result.meta?.changes??result.changes))throw error('Unit not found.',404);
       const row=await env.DB.prepare('SELECT data FROM units WHERE id=?').bind(like[1]).first();
-      return json({liked,likedBy:JSON.parse(row.data).likedBy});
+      assertCity(JSON.parse(row.data).city);return json({liked,likedBy:JSON.parse(row.data).likedBy});
     }
     const match=path.match(/^\/api\/units\/([\w-]+)$/);
     if(match&&['PUT','DELETE'].includes(request.method)){
-      const row=await env.DB.prepare('SELECT id,data FROM units WHERE id=?').bind(match[1]).first();if(!row)throw error('Unit not found.',404);
-      if(request.method==='PUT'){const input=await body(request);const unit=validateUnit({...JSON.parse(row.data),...input,liked:input.liked??Boolean(JSON.parse(row.data).liked)});await env.DB.prepare("UPDATE units SET data=json_set(?,'$.notesBy',json(coalesce(json_extract(data,'$.notesBy'),'{}')),'$.likedBy',json(coalesce(json_extract(data,'$.likedBy'),'{}')),'$.liked',json(coalesce(json_extract(data,'$.liked'),'false'))) WHERE id=?").bind(JSON.stringify(unit),match[1]).run();}
-      else await env.DB.prepare('DELETE FROM units WHERE id=?').bind(match[1]).run();
+      const row=await env.DB.prepare('SELECT id,data FROM units WHERE id=?').bind(match[1]).first();if(!row)throw error('Unit not found.',404);assertCity(JSON.parse(row.data).city);
+      if(request.method==='PUT'){const input=await body(request);const unit=validateUnit({...JSON.parse(row.data),...input,liked:input.liked??Boolean(JSON.parse(row.data).liked)});assertCity(unit.city);await env.DB.prepare("UPDATE units SET data=json_set(?,'$.notesBy',json(coalesce(json_extract(data,'$.notesBy'),'{}')),'$.likedBy',json(coalesce(json_extract(data,'$.likedBy'),'{}')),'$.liked',json(coalesce(json_extract(data,'$.liked'),'false'))) WHERE id=? AND json_extract(data,'$.city') IN (SELECT value FROM json_each(?))").bind(JSON.stringify(unit),match[1],cityAccessJSON).run();}
+      else await env.DB.prepare("DELETE FROM units WHERE id=? AND json_extract(data,'$.city') IN (SELECT value FROM json_each(?))").bind(match[1],cityAccessJSON).run();
       return json({ok:true});
     }
     if(path==='/api/import/research'&&request.method==='POST'){
@@ -160,6 +174,7 @@ export default { async fetch(request,env,ctx) {
     if(path==='/api/geocode'&&request.method==='POST'){
       await rateLimit(env.DB,'geocode-second',1,2);await rateLimit(env.DB,'geocode-hour',60,3600);
       const {address,city}=await body(request);if(typeof address!=='string'||address.length>300||typeof city!=='string'||city.length>100)throw error('Enter a valid street address and city.');
+      assertCity(city);
       const url=new URL('https://nominatim.openstreetmap.org/search');url.search=new URLSearchParams({q:`${address}, ${city}, ${city==='Mexico City'?'Mexico':'USA'}`,format:'json',limit:'1',countrycodes:city==='Mexico City'?'mx':'us'});
       const res=await fetch(url,{headers:{'User-Agent':'SarafianUnits/1.0 (https://sarafian.me/units)','Referer':'https://sarafian.me/units'},signal:AbortSignal.timeout(10000)});
       if(!res.ok)throw error('Address lookup is unavailable. You can enter coordinates manually.',502);

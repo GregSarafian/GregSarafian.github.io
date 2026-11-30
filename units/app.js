@@ -12,7 +12,7 @@ const cities = ['San Diego', 'New York', 'San Francisco', 'Hawaii'];
 const cityShortNames = { 'San Diego': 'SD', 'New York': 'NYC', 'San Francisco': 'SF', 'Mexico City': 'CDMX', 'Hawaii': 'HI', 'Austin': 'ATX' };
 const cityIcons = { 'San Diego': 'san-diego', 'New York': 'new-york', 'San Francisco': 'san-francisco', 'Mexico City': 'mexico-city', 'Hawaii': 'hawaii', 'Austin': 'austin' };
 const cityIcon = city => `<img class="city-art" src="/units/icons/${cityIcons[city]}.svg?v=3" alt="" width="32" height="32">`;
-const state = { units: [], guests: 1, city: 'San Diego', view: 'cards', connected: false, user: '', budget: {min: 0, max: null} };
+const state = { units: [], guests: 1, city: 'San Diego', view: 'cards', connected: false, user: '', allowedCities: [], budget: {min: 0, max: null} };
 let api = localStorage.getItem('units-api') || window.UNITS_API;
 let token = sessionStorage.getItem('units-token') || '';
 let editing = null, viewing = null, map;
@@ -34,7 +34,7 @@ async function load() {
   try {
     if (!token) {state.connected=false;state.units=[];state.user='';render();return;}
     const data = await request('/workspace');
-    state.user=data.user; state.units = data.units; state.guests = data.guests ?? ((data.roommates ?? 0) + 1); state.connected = true;
+    state.user=data.user;state.allowedCities=data.allowedCities||['San Diego'];if(!state.allowedCities.includes(state.city))state.city='San Diego'; state.units = data.units; state.guests = data.guests ?? ((data.roommates ?? 0) + 1); state.connected = true;
     $('#connection').textContent = state.user; notice('');
   } catch (error) {
     state.connected = false; state.units=[]; state.user=''; $('#connection').textContent = 'Not connected';
@@ -83,7 +83,7 @@ function render() {
   const {min,max}=state.budget;
   $('#budget-button').innerHTML = `${max!==null ? (min ? money(min)+' – '+money(max) : 'Up to '+money(max)) : min ? money(min)+'+' : 'Budget'}`;
   $('#budget-button').classList.toggle('is-filtered', min>0 || max!==null);
-  $('#cities').innerHTML = cities.map(city => `<button class="nav ${state.city === city ? 'active' : ''}" data-city="${city}" aria-label="${city}" title="${city}"><span class="city-label">${cityIcon(city)}<span class="city-name-full">${city}</span><span class="city-name-short" aria-hidden="true">${cityShortNames[city]}</span></span><span class="city-count">${state.units.filter(u=>u.city===city).length}</span></button>`).join('');
+  $('#cities').innerHTML = cities.filter(city=>state.allowedCities.includes(city)).map(city => `<button class="nav ${state.city === city ? 'active' : ''}" data-city="${city}" aria-label="${city}" title="${city}"><span class="city-label">${cityIcon(city)}<span class="city-name-full">${city}</span><span class="city-name-short" aria-hidden="true">${cityShortNames[city]}</span></span><span class="city-count">${state.units.filter(u=>u.city===city).length}</span></button>`).join('');
   updateCityIndicator();
   const neighborhood = $('#neighborhood').value;
   $('#neighborhood').innerHTML = '<option value="">All neighborhoods</option>' + [...new Set(state.units.filter(u => !state.city || u.city === state.city).map(u => u.neighborhood))].sort().map(n => `<option>${escape(n)}</option>`).join('');
@@ -417,7 +417,7 @@ let importVersion=0,editorAttributes=[];
 function openEditor(id) {
   importVersion++;editorAttributes=id?(state.units.find(u=>u.id===id)?.attributes||[]):[];
   if (!state.connected) { settings(); return; }
-  editing = id || null; const form = $('#unit-form'); form.reset();
+  editing = id || null; const form = $('#unit-form');form.elements.city.innerHTML=state.allowedCities.map(city=>`<option>${escape(city)}</option>`).join(''); form.reset();
   if(id) { const unit=state.units.find(u=>u.id===id); for(const [key,value] of Object.entries(unit)) if(form.elements.namedItem(key)) form.elements.namedItem(key).value=key==='images'?(value||[]).join('\n'):value??''; }
   if(id){const unit=state.units.find(u=>u.id===id);form.elements.images.value=(unit.images?.length?unit.images:[unit.imageUrl]).filter(Boolean).join('\n');}
   else if(state.city) form.elements.city.value=state.city;
