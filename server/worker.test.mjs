@@ -194,3 +194,14 @@ test('review exposes cloud run failure without leaking internal report data',asy
  const data=await response.json();assert.equal(data.cloudRun.state,'failed');assert.equal(data.cloudRun.message,'API temporarily unavailable');assert.equal(data.cloudRun.report,undefined);
  sqlite.close();
 });
+
+test('Annie supports her requested short code while other users retain the existing minimum',async()=>{
+ const {call,sqlite,env}=fixture();
+ const codes=JSON.parse(env.ACCESS_CODES);codes.Annie='four';env.ACCESS_CODES=JSON.stringify(codes);
+ assert.equal((await call('/login','POST',{user:'Annie',code:'four'})).status,200);
+ assert.equal((await call('/login','POST',{user:'Annie',code:'annie-test-code'})).status,401);
+ assert.equal((await call('/login','POST',{user:'Greg',code:'greg-test-code'})).status,200);
+ codes.John='four';env.ACCESS_CODES=JSON.stringify(codes);
+ assert.equal((await call('/login','POST',{user:'John',code:'four'})).status,503);
+ sqlite.close();
+});

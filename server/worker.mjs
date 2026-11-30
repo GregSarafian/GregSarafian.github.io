@@ -28,7 +28,7 @@ export default { async fetch(request,env,ctx) {
     if(path==='/api/health')return json({ok:true});
     let accessCodes;try{accessCodes=JSON.parse(env.ACCESS_CODES||'{}');}catch{throw error('Sign-in is not configured.',503);}
     const users=['Greg','Annie','John'];
-    if(users.some(name=>typeof accessCodes[name]!=='string'||accessCodes[name].length<8))throw error('Sign-in is not configured.',503);
+    if(users.some(name=>typeof accessCodes[name]!=='string'||accessCodes[name].length<(name==='Annie'?4:8)))throw error('Sign-in is not configured.',503);
     if(path==='/api/login'&&request.method==='POST'){
       await rateLimit(env.DB,`login:${request.headers.get('CF-Connecting-IP')||'local'}`,10,900);
       const input=await body(request);

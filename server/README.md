@@ -4,7 +4,7 @@ The frontend is served by GitHub Pages at `https://sarafian.me/units/`. The API 
 
 ## Access
 
-Sign-in offers Greg, Annie, and John, sharing the same listings, likes, notes, and guest settings. Each has a separate code stored in the Cloudflare `ACCESS_CODES` secret (a JSON object keyed by those exact names). Use codes of at least 8 characters; generated codes use 12 random characters.
+Sign-in offers Greg, Annie, and John, sharing the same listings, likes, notes, and guest settings. Each has a separate code stored in the Cloudflare `ACCESS_CODES` secret (a JSON object keyed by those exact names). Greg and John require at least 8 characters. Annie has an explicitly requested 4-character minimum; generated codes use 12 random characters.
 
 To set or replace codes, prepare a private JSON file with all three names and codes, then run `npx wrangler secret put ACCESS_CODES < /path/to/private-codes.json`. Never commit this file. Apply D1 migrations before deploying. Sessions now store the signed-in name; sessions created under the old shared password are no longer accepted.
 
