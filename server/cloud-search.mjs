@@ -1,3 +1,4 @@
+import {checkGallery} from './source-check.mjs';
 import {SEARCH_SOURCES,searchSource} from './search-sources.mjs';
 import {canonicalListing, researchListing} from './research-import.mjs';
 import {candidate, searchProfile} from './daily-search.mjs';
@@ -20,6 +21,8 @@ export async function discover(env,track,seen,fetcher=fetch){
 }
 export function researchCandidate(url,result,now=new Date()){
  if(result.disqualifications?.length)throw new Error('Outside search criteria: '+result.disqualifications.join('; '));
+ if(result.pageStatus!=='verified')throw new Error('Live listing page was not verified: '+(result.pageStatus||'unverified'));
+ if((result.warnings||[]).some(w=>/search result|snippet|page open failed|redirect.{0,60}home|(?:page|listing).{0,30}(?:removed|not found|no longer available)/i.test(w)))throw new Error('Source verification conflicts with research warnings.');
  if(!result.exactPageOpened)throw new Error('Exact property page was not opened.');
  const fields=result.fields;
  const fact=name=>result.evidence.find(e=>e.field.toLowerCase()===name.toLowerCase())?.text||'';
@@ -30,7 +33,12 @@ export function researchCandidate(url,result,now=new Date()){
 }
 export async function verifyListing(env,url){
  const result=await researchListing(url,env,fetch,{daily:true});
- return researchCandidate(url,result);
+ const verified=researchCandidate(url,result);
+ const gallery=await checkGallery(verified.unit.images);
+ verified.unit.images=gallery.images;verified.unit.imageUrl=gallery.images[0]||'';
+ if(gallery.removed)verified.caveats.push(`${gallery.removed} broken source photo links were removed.`);
+ if(gallery.unverified)verified.caveats.push(`${gallery.unverified} photo links could not be checked automatically.`);
+ return verified;
 }
 
 export function fairLeads(groups,limit=20){

@@ -1,3 +1,4 @@
+import {checkSourcePage} from './source-check.mjs';
 import {pushKeys,validateEndpoint,validateSubscription,notifyNewListings,notifyActivity} from './notifications.mjs';
 import {allowedCities} from './access.mjs';
 import {searchProfile,ingestRun,decideCandidate,removeIneligibleCandidates} from './daily-search.mjs';
@@ -112,6 +113,7 @@ export default { async fetch(request,env,ctx) {
     if(reviewAction&&request.method==='POST'){
       const row=await env.DB.prepare('SELECT data FROM review_candidates WHERE id=?').bind(reviewAction[1]).first();
       if(!row||!canAccess(JSON.parse(row.data).unit?.city))throw error('Candidate not found.',404);
+      if(reviewAction[2]==='accept'){const source=await checkSourcePage(JSON.parse(row.data).unit.url);if(source.status==='unavailable')throw error(source.reason+' This candidate cannot be accepted.',409);}
       const decision=await decideCandidate(env.DB,reviewAction[1],reviewAction[2]);
       if(decision.created)ctx.waitUntil(notifyActivity(env,'listing',session.user_name,{...JSON.parse(row.data).unit,id:decision.id},'listing-'+decision.id).catch(()=>console.warn('Activity notification delivery failed.')));
       return json(decision);

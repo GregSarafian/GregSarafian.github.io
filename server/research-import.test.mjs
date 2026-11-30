@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {canonicalListing,parseResearch,researchListing} from './research-import.mjs';
 const url='https://www.furnishedfinder.com/property/1002917_1';
 const field=(field,value,sourceUrl=url)=>({field,value,sourceUrl,evidence:'Listing evidence'});
-function response(fields,images=[],source=url){return {status:'completed',output:[{type:'web_search_call',action:{type:'open_page',url:source}},{type:'message',content:[{type:'output_text',text:JSON.stringify({listingUrl:url,fields,images,warnings:[]})}]}]};}
+function response(fields,images=[],source=url){return {status:'completed',output:[{type:'web_search_call',action:{type:'open_page',url:source}},{type:'message',content:[{type:'output_text',text:JSON.stringify({pageStatus:'verified',listingUrl:url,fields,images,warnings:[]})}]}]};}
 test('Furnished Finder canonical URL drops requested dates and budget without changing the property',()=>{
  assert.equal(canonicalListing(url+'?moveDate=x&budget=4000#photos'),url);
  assert.throws(()=>canonicalListing('https://www.furnishedfinder.com/search'));
@@ -21,6 +21,7 @@ test('research rejects unverified pages and ignores other-property field evidenc
 test('research keeps API secret server-side and bounds tools and output',async()=>{
  let calls=0;
  const data=await researchListing(url,{OPENAI_API_KEY:'test-secret'},async(endpoint,options)=>{
+  if(endpoint===url)return new Response('',{headers:{'content-type':'text/html'}});
   calls++;assert.equal(endpoint,'https://api.openai.com/v1/responses');assert.equal(options.headers.Authorization,'Bearer test-secret');
   const payload=JSON.parse(options.body);assert.equal(payload.store,false);assert.equal(payload.max_tool_calls,4);assert.equal(payload.text.format.strict,true);assert.equal(payload.tools[0].filters.allowed_domains[0],'furnishedfinder.com');
   return Response.json(response([field('price','3300')]));

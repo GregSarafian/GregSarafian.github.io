@@ -17,7 +17,7 @@ test('discovery only accepts exact property URLs actually observed by search',()
 });
 test('cloud verification requires opened pages and pet permission but tolerates missing photos',()=>{
  const url='https://www.furnishedfinder.com/property/123_1',now=new Date('2026-11-29T17:00:00Z');
- const result={exactPageOpened:true,galleryTotal:1,fields:{title:'Home',price:4000,beds:2,baths:1,neighborhood:'Encinitas',images:['https://www.furnishedfinder.com/_pdp_/123/1/a.jpg'],attributes:[{kind:'policy',label:'Pets',value:'Allowed'}]},evidence:['monthly rent','bedrooms','bathrooms','neighborhood','Pets'].map(field=>({field,text:'Verified fact'})),warnings:[]};
+ const result={pageStatus:'verified',exactPageOpened:true,galleryTotal:1,fields:{title:'Home',price:4000,beds:2,baths:1,neighborhood:'Encinitas',images:['https://www.furnishedfinder.com/_pdp_/123/1/a.jpg'],attributes:[{kind:'policy',label:'Pets',value:'Allowed'}]},evidence:['monthly rent','bedrooms','bathrooms','neighborhood','Pets'].map(field=>({field,text:'Verified fact'})),warnings:[]};
  assert.equal(researchCandidate(url,result,now).unit.images.length,1);
  assert.throws(()=>researchCandidate(url,{...result,disqualifications:['Seasonal rent exceeds budget']},now),/Seasonal rent/);
  assert.throws(()=>researchCandidate(url,{...result,exactPageOpened:false},now),/not opened/);
@@ -50,4 +50,9 @@ test('targeted reruns are bounded, manual and restricted to exact supported list
  assert.throws(()=>targetedURLs({manual:true,urls:['https://www.facebook.com/marketplace']}),/Unsupported/);
  assert.throws(()=>targetedURLs({manual:true,urls:Array(33).fill('https://www.airbnb.com/rooms/123')}),/1–32/);
  assert.deepEqual(targetedURLs({manual:true,urls:['https://www.furnishedfinder.com/property/1019479_1?x=1','https://www.furnishedfinder.com/property/1019479_1']}),['https://www.furnishedfinder.com/property/1019479_1']);
+});
+test('an attempted open or snippet-only evidence cannot qualify a scan candidate',()=>{
+ const url='https://www.furnishedfinder.com/property/545219_1';
+ assert.throws(()=>researchCandidate(url,{exactPageOpened:true,pageStatus:'unverified'}),/not verified/);
+ assert.throws(()=>researchCandidate(url,{exactPageOpened:true,pageStatus:'verified',warnings:['Details verified from the search result because page open failed.']}),/conflicts/);
 });

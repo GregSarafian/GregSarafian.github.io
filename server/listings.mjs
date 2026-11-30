@@ -9,7 +9,7 @@ export function validateUnit(input) {
   if(input.lastResearchedAt)out.lastResearchedAt=String(input.lastResearchedAt).slice(0,30);
   if(input.liked!==undefined&&typeof input.liked!=='boolean')throw new Error('Invalid liked value.');
   out.liked=input.liked??false;
-  for (const [key, max] of Object.entries({ title:200, city:100, neighborhood:100, address:300, url:2000, imageUrl:2000, status:30, notes:5000, sourceNotes:5000, available:10 })) {
+  for (const [key, max] of Object.entries({ title:200, city:100, neighborhood:100, address:300, url:2000, imageUrl:2000, status:30, notes:5000, sourceNotes:5000, sourceWarning:500, available:10 })) {
     if (input[key] != null && typeof input[key] !== 'string') throw new Error(`Invalid ${key}.`);
     out[key] = (input[key] || '').trim();
     if (out[key].length > max) throw new Error(`${key} is too long.`);
@@ -100,10 +100,11 @@ export function importListingText(text, sourceURL) {
   return {fields,message:'Imported pasted listing text. Review the details and add a photo URL if needed.'};
 }
 export async function fetchListing(raw, fetcher=fetch) {
-  let url=listingURL(raw);
+  let url=listingURL(raw);const original=url;
   for(let redirects=0;redirects<4;redirects++) {
     const response=await fetcher(url.href,{redirect:'manual',headers:{Accept:'text/html','User-Agent':'UnitsTracker/1.0'},signal:AbortSignal.timeout(10000)});
-    if([301,302,303,307,308].includes(response.status)){url=listingURL(new URL(response.headers.get('location'),url).href);continue;}
+    if([301,302,303,307,308].includes(response.status)){url=listingURL(new URL(response.headers.get('location'),url).href);if(url.hostname.replace(/^www\./,'')!==original.hostname.replace(/^www\./,'')||url.pathname.replace(/\/$/,'')!==original.pathname.replace(/\/$/,''))throw new Error('The original URL redirects away from this listing.');continue;}
+    if([404,410].includes(response.status))throw new Error('The original listing is no longer available.');
     if(!response.ok)throw new Error('This listing site blocked automatic import.');
     if(!response.headers.get('content-type')?.includes('text/html'))throw new Error('The link did not return a listing page.');
     const reader=response.body.getReader();let size=0;const chunks=[];
