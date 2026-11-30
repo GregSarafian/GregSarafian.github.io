@@ -1267,3 +1267,7 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 #login-screen .login-profile[aria-pressed="true"] .login-avatar { transform: scale(1.08); box-shadow: none; }
 .login-profile > span:last-child { transition: opacity 200ms ease; }
 @media(prefers-reduced-motion:reduce) { .login-avatar, .login-profile > span:last-child { transition: none; } }
+
+.unit-attribute.bedrooms-over-capacity { position: relative; width: max-content; max-width: 100%; color: #ad4b00; }
+[data-theme="dark"] .unit-attribute.bedrooms-over-capacity { color: #ffad66; }
+.unit-attribute.bedrooms-over-capacity > .ui-icon { color: inherit; }

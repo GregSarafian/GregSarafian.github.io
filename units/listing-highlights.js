@@ -9,7 +9,7 @@ export function syncListingHighlights() {
    if(marks.has(element)||element.closest('.detail-opening')||!element.getClientRects().length)continue;
    const dark=document.documentElement.dataset.theme==='dark';
    marks.set(element,highlight(element,{
-    color:element.dataset.listingHighlight==='red'?'#f17479':dark?'#65dc82':{palette:'mild',swatch:'green'},
+    color:element.dataset.listingHighlight==='orange'?'#ffb568':dark?'#65dc82':{palette:'mild',swatch:'green'},
     opacity:dark?0.6:0.8,blendMode:dark?'screen':'multiply',renderer:'svg',seed:42,animation:{draw:false},
    },element));
   }
