@@ -1,7 +1,7 @@
 import {validateAttributes} from './listing-attributes.mjs';
 import { detailedFields, locationFields, propertyLocation } from './import-details.mjs';
 export const cities = ['San Diego', 'New York', 'San Francisco', 'Mexico City', 'Hawaii', 'Austin'];
-export const statuses = ['Saved', 'Contacted', 'Tour scheduled', 'Applied', 'Passed'];
+export const statuses = ['Contacted', 'Toured', 'Applied', 'Passed'];
 export function validateUnit(input) {
   if (!input || typeof input !== 'object') throw new Error('A listing is required.');
   const out = {};
@@ -14,7 +14,10 @@ export function validateUnit(input) {
     out[key] = (input[key] || '').trim();
     if (out[key].length > max) throw new Error(`${key} is too long.`);
   }
-  if (!out.title || !out.neighborhood || !cities.includes(out.city) || !statuses.includes(out.status)) throw new Error('Enter a name, neighborhood, supported city, and status.');
+  // Accept legacy clients while persisting only current statuses.
+  if(out.status==='Saved')out.status='';
+  if(out.status==='Tour scheduled')out.status='Toured';
+  if (!out.title || !out.neighborhood || !cities.includes(out.city) || (out.status!==''&&!statuses.includes(out.status))) throw new Error('Enter a name, neighborhood, supported city, and status.');
   if (out.url) { const url = new URL(out.url); if (!['http:','https:'].includes(url.protocol) || url.username || url.password) throw new Error('Use a public http or https listing link.'); }
   if (out.imageUrl && !photoURL(out.imageUrl)) throw new Error('Use a public HTTPS photo URL.');
   if(input.images!==undefined && (!Array.isArray(input.images)||input.images.length>100||input.images.some(url=>!photoURL(url))))throw new Error('Use up to 100 public HTTPS photo URLs.');

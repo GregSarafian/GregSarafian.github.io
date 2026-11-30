@@ -101,3 +101,10 @@ test('embedded application data with a different explicit property ID never fill
  const fields=extractListing(html,'https://www.furnishedfinder.com/property/1002917_1');
  assert.equal(fields.price,undefined);assert.equal(fields.beds,undefined);assert.equal(fields.title,'Actual listing');
 });
+
+test('statuses allow unassigned listings and normalize legacy values',()=>{
+  for(const status of ['', 'Contacted','Toured','Applied','Passed'])assert.equal(validateUnit({...valid,status}).status,status);
+  assert.equal(validateUnit({...valid,status:'Saved'}).status,'');
+  assert.equal(validateUnit({...valid,status:'Tour scheduled'}).status,'Toured');
+  assert.throws(()=>validateUnit({...valid,status:'Other'}));
+});

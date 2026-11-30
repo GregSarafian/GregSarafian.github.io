@@ -27,7 +27,7 @@ export async function removeIneligibleCandidates(db) {
 export function candidate(input,now=new Date()) {
  const url=canonicalListing(input?.unit?.url);
  if(new URL(url).hostname!=='www.furnishedfinder.com')throw new Error('Daily search currently supports Furnished Finder only.');
- const unit=validateUnit({...input.unit,url,city:'San Diego',status:'Saved',notes:'',liked:false,lat:null,lng:null});
+ const unit=validateUnit({...input.unit,url,city:'San Diego',status:'',notes:'',liked:false,lat:null,lng:null});
  const gallery=input.gallery;
  if(!gallery||!Number.isInteger(gallery.total)||gallery.total<0||gallery.total>100)throw new Error('Verify the complete source gallery and provide gallery.total (0–100).');
  if(unit.images.length!==gallery.total)throw new Error(`Incomplete photo gallery: imported ${unit.images.length} of ${gallery.total} source photos.`);
