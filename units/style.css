@@ -1095,3 +1095,13 @@ dialog { overscroll-behavior: contain; }
 }
 
 #results:not(.list) .card > .listing-heading { margin-top: 9px; }
+
+.unit-photo .photo-like-button { position: absolute; top: 12px; right: 12px; z-index: 6; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 36px; height: 36px; padding: 4px; border: 0; border-radius: 999px; background: rgb(0 0 0 / 48%); color: #fff; box-shadow: none; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.unit-photo .photo-like-button:hover { background: rgb(40 40 40 / 48%); scale: 1; }
+.photo-like-button > .ui-icon { width: 20px; height: 20px; margin: 0 4px; fill: none; }
+.photo-liked-avatar { position: relative; display: inline-flex; flex: 0 0 auto; }
+.photo-liked-avatar .like-profile { width: 28px; height: 28px; border: 0; margin: 0; }
+.photo-liked-avatar .avatar-heart { position: absolute; bottom: -3px; right: -3px; display: flex; align-items: center; justify-content: center; width: 14px; height: 14px; border-radius: 50%; background: #fff; color: #e23445; }
+.photo-liked-avatar .avatar-heart .ui-icon { width: 10px; height: 10px; fill: currentColor; }
+.unit-photo .photo-like-button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+@media (pointer: coarse) { .unit-photo .photo-like-button { min-width: 44px; height: 44px; padding: 8px; } }
