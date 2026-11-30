@@ -1247,7 +1247,7 @@ body.signed-out > .top-nav, body.signed-out > .workspace { display: none; }
 }
 
 /* Skullet's shared loading surfaces follow the current Units theme. */
-:root { --skullet-base: color-mix(in srgb,var(--text) 8%,transparent); --skullet-highlight: color-mix(in srgb,var(--text) 5%,transparent); --skullet-radius: 6px; }
+:root { --skullet-animation: pulse; --skullet-base: color-mix(in srgb,var(--text) 8%,transparent); --skullet-highlight: color-mix(in srgb,var(--text) 5%,transparent); --skullet-radius: 6px; }
 .media-loading-host { position: relative; }
 .media-skeleton { position: absolute !important; inset: 0; pointer-events: none; z-index: 1; }
 img.media-loading { opacity: 0; }
