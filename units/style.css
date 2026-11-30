@@ -1093,3 +1093,5 @@ dialog { overscroll-behavior: contain; }
 @media (prefers-reduced-motion: reduce) {
   #results .card-bottom .listing-actions :is(.like-button, .note-button) { transition: none; }
 }
+
+#results:not(.list) .card > .listing-heading { margin-top: 9px; }
