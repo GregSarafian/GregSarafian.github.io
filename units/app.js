@@ -24,7 +24,7 @@ const safeLink = s => { try { const u = new URL(s); return ['http:', 'https:'].i
 async function request(path, options = {}) {
   const res = await fetch(api + '/api' + path, { ...options, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...options.headers }, signal: options.signal || AbortSignal.timeout(20000) });
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || 'The server could not complete this request.');
+  if (!res.ok) {const error=new Error(data.error || 'The server could not complete this request.');error.status=res.status;throw error;}
   return data;
 }
 const refreshReview=setupReview(request,load);
@@ -32,16 +32,18 @@ function notice(text) { $('#notice').textContent = text; }
 function settings() { $('#api-url').value = api; $('#signin-user').value=state.user||localStorage.getItem('units-user')||'Greg'; $('#signin-title').textContent=state.connected?'Signed in as '+state.user:'Sign in'; $('#logout').hidden=!state.connected; $('#settings-message').textContent = ''; $('#settings').showModal(); }
 async function load() {
   try {
-    if (!token) throw new Error('Sign in to view your listings.');
+    if (!token) {state.connected=false;state.units=[];state.user='';render();return;}
     const data = await request('/workspace');
     state.user=data.user; state.units = data.units; state.guests = data.guests ?? ((data.roommates ?? 0) + 1); state.connected = true;
     $('#connection').textContent = state.user; notice('');
   } catch (error) {
     state.connected = false; state.units=[]; state.user=''; $('#connection').textContent = 'Not connected';
-    notice(error.message === 'Failed to fetch' ? 'Server unavailable. Open settings to connect your rental workspace.' : error.message);
+    if(error.status===401){token='';sessionStorage.removeItem('units-token');}
+    $('#login-message').textContent=error.message==='Failed to fetch'?'Unable to connect. Please try signing in again.':error.message;
+    notice('');
   }
   render();
-  void refreshReview();
+  if(state.connected)void refreshReview();
   if (state.connected) void fillMissingListingFields();
 }
 async function fillMissingListingFields() {
@@ -73,6 +75,9 @@ function updateCityIndicator() {
   if(!indicator.hasAttribute('data-ready'))requestAnimationFrame(()=>indicator.setAttribute('data-ready',''));
 }
 function render() {
+  document.body.classList.toggle('signed-out',!state.connected);
+  $('#login-screen').hidden=state.connected;
+  if(!state.connected)document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
   clearMiniMaps();
   const {min,max}=state.budget;
   $('#budget-button').innerHTML = `${max!==null ? (min ? money(min)+' – '+money(max) : 'Up to '+money(max)) : min ? money(min)+'+' : 'Budget'}`;
@@ -468,6 +473,27 @@ $('#guests-select').onchange=async()=>{
   try { await request('/settings',{method:'PUT',body:JSON.stringify({guests:next})}); state.guests=next; notice(''); }
   catch(error) { notice(error.message); }
   render();
+};
+let loginBusy=false;
+document.querySelectorAll('[data-login-user]').forEach(button=>button.addEventListener('click',()=>{
+  if(loginBusy)return;
+  const user=button.dataset.loginUser;
+  document.querySelectorAll('[data-login-user]').forEach(profile=>profile.setAttribute('aria-pressed',String(profile===button)));
+  $('#login-user').value=user;$('#login-password').value='';$('#login-message').textContent='';
+  $('#login-form').hidden=false;$('#login-password').focus();
+}));
+$('#login-form').onsubmit=async event=>{
+  event.preventDefault();if(loginBusy)return;
+  loginBusy=true;const button=event.submitter;button.disabled=true;button.textContent='Signing in…';
+  document.querySelectorAll('[data-login-user]').forEach(profile=>profile.disabled=true);
+  $('#login-message').textContent='';
+  try {
+    const data=await request('/login',{method:'POST',body:JSON.stringify({user:$('#login-user').value,code:$('#login-password').value})});
+    token=data.token;sessionStorage.setItem('units-token',token);localStorage.setItem('units-user',data.user);
+    $('#login-password').value='';await load();
+    if(state.connected){$('#login-form').hidden=true;document.querySelectorAll('[data-login-user]').forEach(profile=>profile.setAttribute('aria-pressed','false'));$('#add').focus();}
+  }catch(error){$('#login-message').textContent=error.message;$('#login-password').select();}
+  finally{loginBusy=false;button.disabled=false;button.textContent='Sign In';document.querySelectorAll('[data-login-user]').forEach(profile=>profile.disabled=false);}
 };
 $('#settings-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const proposed=new URL($('#api-url').value);if(proposed.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(proposed.hostname))throw new Error('Use HTTPS for your server.');api=proposed.origin;const data=await request('/login',{method:'POST',body:JSON.stringify({user:$('#signin-user').value,code:$('#password').value})});token=data.token;state.user=data.user;localStorage.setItem('units-user',data.user);sessionStorage.setItem('units-token',token);localStorage.setItem('units-api',api);$('#password').value='';$('#settings').close();await load();}catch(error){$('#settings-message').textContent=error.message;}finally{button.disabled=false;}};
 $('#logout').onclick=async()=>{try{await request('/logout',{method:'POST'});}catch{}token='';sessionStorage.removeItem('units-token');state.units=[];state.guests=1;state.connected=false;state.user='';$('#settings').close();await load();};

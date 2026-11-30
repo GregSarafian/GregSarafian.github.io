@@ -1122,3 +1122,31 @@ dialog { overscroll-behavior: contain; }
 #results .card-note-edit { padding: 4px 0 4px 8px; min-height: 28px; border: 0; background: transparent; box-shadow: none; color: var(--secondary); font-size: 12px; font-weight: 500; }
 #results .card-note-edit:hover { background: transparent; color: var(--text); scale: 1; text-decoration: underline; }
 #results .card-bottom .listing-actions:empty { display: none; }
+
+/* A dedicated profile chooser keeps the workspace hidden until authenticated. */
+body.signed-out > .top-nav, body.signed-out > .workspace { display: none; }
+#login-screen { min-height: 100svh; display: flex; flex-direction: column; padding: 32px clamp(20px, 4vw, 60px); background: var(--canvas); }
+#login-screen[hidden], #login-form[hidden] { display: none; }
+.login-logo { display: block; align-self: center; }
+.login-logo .brand-logo { display: block; width: 91px; height: 40px; }
+[data-theme="dark"] .login-logo .brand-logo { filter: invert(1); }
+.login-center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 0 24px; }
+.login-profiles { display: flex; justify-content: center; gap: clamp(20px, 5vw, 60px); }
+#login-screen .login-profile { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 8px; border: 0; border-radius: 16px; background: transparent; box-shadow: none; color: var(--text); font-size: 15px; font-weight: 500; transition: opacity 180ms ease; }
+#login-screen .login-profile:hover { background: transparent; scale: 1; }
+.login-avatar { display: block; width: clamp(72px, 12vw, 112px); height: clamp(72px, 12vw, 112px); border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 1px rgb(128 128 128 / 12%); transition: transform 180ms ease, box-shadow 180ms ease; }
+.login-initial { display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--surface), var(--text) 8%); color: var(--text); font-size: 36px; font-weight: 500; }
+.login-profile:hover .login-avatar { transform: scale(1.04); }
+.login-profile[aria-pressed="true"] .login-avatar { box-shadow: 0 0 0 4px var(--canvas), 0 0 0 6px var(--accent); }
+.login-form-space { margin-top: 32px; min-height: 156px; width: min(100%, 300px); }
+#login-form { display: flex; flex-direction: column; gap: 10px; }
+#login-form input, #login-form button { width: 100%; height: 44px; border-radius: 999px; font-size: 14px; }
+#login-password { text-align: center; background: var(--control); border: 1px solid var(--control-outline); }
+#login-message { margin: 12px 0 0; color: var(--secondary); font-size: 12px; line-height: 1.5; text-align: center; }
+@media (max-width: 600px) {
+  #login-screen { padding: 24px 16px; }
+  .login-profiles { gap: 16px; }
+  #login-screen .login-profile { padding: 6px; gap: 12px; font-size: 14px; }
+  #login-form input { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .login-avatar, #login-screen .login-profile { transition: none; } }
