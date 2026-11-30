@@ -1063,3 +1063,10 @@ dialog { overscroll-behavior: contain; }
   .toolbar .filters .rent-divide-filter { grid-column: 1 / -1; }
   .toolbar .filters #guests-select { width: 100%; min-width: 0; font-size: 16px; }
 }
+
+.unit-photo .photo-listing-link { position: absolute; right: 12px; bottom: 12px; z-index: 6; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: rgb(0 0 0 / 48%); color: #fff; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); transition: transform 160ms ease; }
+.unit-photo .photo-listing-link .ui-icon { width: 20px; height: 20px; }
+.unit-photo .photo-listing-link:hover { background: rgb(0 0 0 / 48%); color: #fff; transform: scale(1.08); }
+.unit-photo .photo-listing-link:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+@media (pointer: coarse) { .unit-photo .photo-listing-link { width: 44px; height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .unit-photo .photo-listing-link { transition: none; } }
