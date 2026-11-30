@@ -14,6 +14,7 @@ export function validateUnit(input) {
     out[key] = (input[key] || '').trim();
     if (out[key].length > max) throw new Error(`${key} is too long.`);
   }
+  if(out.city==='San Diego'&&/^cardiff(?:[\s-]+by[\s-]+the[\s-]+sea)?$/i.test(out.neighborhood))out.neighborhood='Cardiff by the Sea';
   // Accept legacy clients while persisting only current statuses.
   if(out.status==='Saved')out.status='';
   if(out.status==='Tour scheduled')out.status='Toured';

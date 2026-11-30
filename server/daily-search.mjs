@@ -2,7 +2,7 @@ import {validateUnit} from './listings.mjs';
 import {canonicalListing} from './research-import.mjs';
 export const searchProfile={
  name:'Coastal San Diego furnished rentals',
- neighborhoods:['Mission Beach','Pacific Beach','Bird Rock','La Jolla','Del Mar','Solana Beach','Cardiff','Cardiff-by-the-Sea','Encinitas','Leucadia','Carlsbad'],
+ neighborhoods:['Mission Beach','Pacific Beach','Bird Rock','La Jolla','Del Mar','Solana Beach','Cardiff by the Sea','Encinitas','Leucadia','Carlsbad'],
  monthlyPerBedroom:2000,studioCap:2000,minBaths:1,
  moveInStart:'2027-01-01',moveInEnd:'2027-02-28',stayMonths:3,
  sources:['furnishedfinder.com'],furnished:true,petsRequired:true

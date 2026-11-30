@@ -108,3 +108,9 @@ test('statuses allow unassigned listings and normalize legacy values',()=>{
   assert.equal(validateUnit({...valid,status:'Tour scheduled'}).status,'Toured');
   assert.throws(()=>validateUnit({...valid,status:'Other'}));
 });
+
+test('Cardiff neighborhood variants share one canonical name',()=>{
+  for(const neighborhood of ['Cardiff By The Sea','Cardiff by the Sea','Cardiff-by-the-Sea','Cardiff',' CARDIFF BY THE SEA ']) {
+    assert.equal(validateUnit({...valid,neighborhood}).neighborhood,'Cardiff by the Sea');
+  }
+});
