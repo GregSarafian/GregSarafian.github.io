@@ -1013,3 +1013,10 @@ dialog { overscroll-behavior: contain; }
   #add span { display: none; }
   .top-nav #add { width: 44px; min-width: 44px; padding: 10px; }
 }
+
+#results .card .listing-title h3 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
