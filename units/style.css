@@ -1215,3 +1215,23 @@ body.signed-out > .top-nav, body.signed-out > .workspace { display: none; }
 
 .detail-summary { inset: auto; width: auto; padding: 0; border: 0; display: block; top: 92px; }
 @media(max-width:760px) { .detail-summary { width:100%; } }
+
+/* Login introduction: profile chooser and illustrated product features. */
+.login-layout { flex: 1; display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr); align-items: center; gap: clamp(48px,7vw,112px); width: min(1120px,100%); margin: 0 auto; padding: 48px 0; }
+.login-layout .login-center { padding: 0; min-width: 0; }
+.login-layout .login-profiles { gap: clamp(16px,3vw,40px); }
+.login-features { display: grid; gap: 32px; padding-bottom: 100px; }
+.login-feature { display: flex; align-items: center; gap: 20px; }
+.login-feature-art { width: 84px; height: 84px; flex: 0 0 84px; display: grid; place-items: center; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 2px 4px rgb(0 0 0 / 3%); }
+.login-feature-art img { display: block; width: 64px; height: 64px; }
+.login-feature h2 { margin: 0 0 7px; font-size: 19px; font-weight: 600; letter-spacing: -.025em; line-height: 1.25; }
+.login-feature p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.6; max-width: 300px; }
+@media(max-width:850px) {
+ .login-layout { grid-template-columns: 1fr; gap: 24px; width: min(460px,100%); padding: 64px 0 24px; }
+ .login-features { padding: 28px 0 0; border-top: 1px solid var(--line); gap: 24px; }
+ .login-form-space { min-height: 132px; }
+ .login-feature-art { width: 72px; height: 72px; flex-basis: 72px; border-radius: 18px; }
+ .login-feature-art img { width: 56px; height: 56px; }
+ .login-feature { gap: 16px; }
+ .login-feature h2 { font-size: 17px; }
+}
