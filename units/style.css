@@ -1331,3 +1331,19 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 }
 #mobile-filter-controls .sort-label { display: flex; flex-direction: row; align-items: center; gap: 6px; }
 #mobile-filter-controls .sort-label select { flex: 1; width: auto; margin: 0; }
+/* Let the center tabs use the available space before introducing another row. */
+.top-nav { grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); }
+.top-nav .city-nav { order: 0; grid-column: 2; grid-row: 1; width: max-content; max-width: 100%; }
+.top-nav .nav-actions { grid-column: 3; grid-row: 1; }
+@media (max-width: 1100px) {
+ .top-nav { display: flex; flex-wrap: nowrap; gap: 16px; }
+ .top-nav .city-nav { flex: 0 0 auto; margin-inline: auto; overflow: visible; }
+ .top-nav .nav-actions { margin-left: 0; }
+ .top-nav.nav-wrap { flex-wrap: wrap; row-gap: 8px; }
+ .top-nav.nav-wrap .nav-actions { margin-left: auto; }
+ .top-nav.nav-wrap .city-nav { order: 3; flex-basis: 100%; width: 100%; justify-content: center; overflow-x: auto; }
+}
+@media (max-width: 850px) {
+ .top-nav #add span { display: none; }
+ .top-nav #add { width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 10px; }
+}

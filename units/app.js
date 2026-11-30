@@ -586,3 +586,21 @@ mobileFilters.addEventListener('click',event=>{if(event.target===mobileFilters){
 mobileFilters.addEventListener('close',()=>{$('#budget-dialog').close();});
 mobileFiltersMedia.addEventListener('change',arrangeFilters);
 arrangeFilters();
+
+const responsiveNav=$('.top-nav');
+let navLayoutFrame=0;
+function layoutNav(){
+ cancelAnimationFrame(navLayoutFrame);
+ navLayoutFrame=requestAnimationFrame(()=>{
+  if(!responsiveNav.clientWidth)return;
+  const style=getComputedStyle(responsiveNav);
+  const available=responsiveNav.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
+  const needed=responsiveNav.querySelector('.brand').getBoundingClientRect().width+$('#cities').scrollWidth+responsiveNav.querySelector('.nav-actions').getBoundingClientRect().width+32;
+  responsiveNav.classList.toggle('nav-wrap',innerWidth<=1100&&needed>available);
+  updateCityIndicator();
+ });
+}
+const navLayoutObserver=new ResizeObserver(layoutNav);
+for(const element of [responsiveNav,$('#cities'),responsiveNav.querySelector('.nav-actions')])navLayoutObserver.observe(element);
+window.addEventListener('resize',layoutNav);
+document.fonts.ready.then(layoutNav);
