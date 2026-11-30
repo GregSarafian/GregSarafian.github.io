@@ -1105,3 +1105,8 @@ dialog { overscroll-behavior: contain; }
 .photo-liked-avatar .avatar-heart .ui-icon { width: 10px; height: 10px; fill: currentColor; }
 .unit-photo .photo-like-button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 @media (pointer: coarse) { .unit-photo .photo-like-button { min-width: 44px; height: 44px; padding: 8px; } }
+
+.unit-photo .photo-like-controls { position: absolute; top: 12px; right: 12px; z-index: 6; display: flex; align-items: center; gap: 10px; }
+.unit-photo .photo-like-controls .photo-like-button { position: relative; top: auto; right: auto; }
+.photo-other-likes { display: inline-flex; align-items: center; gap: 8px; }
+.photo-other-likes:empty { display: none; }

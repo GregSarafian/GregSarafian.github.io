@@ -211,7 +211,7 @@ document.addEventListener('click',async event=>{
   const liked=!unit.likedBy?.[state.user];
   const paint=(value,busy)=>document.querySelectorAll('[data-like]').forEach(b=>{if(b.dataset.like===id){b.setAttribute('aria-pressed',String(value));b.disabled=busy;if(b.classList.contains('photo-like-button'))b.innerHTML=photoLikeContent({...unit,likedBy:{...unit.likedBy,[state.user]:value}});}});
   paint(liked,true);
-  try{const result=await request('/units/'+id+'/like',{method:'PUT',body:JSON.stringify({liked})});unit.likedBy=result.likedBy;document.querySelectorAll('[data-liked-by]').forEach(node=>{if(node.dataset.likedBy===id)node.innerHTML=likedProfiles(unit);});notice('');}
+  try{const result=await request('/units/'+id+'/like',{method:'PUT',body:JSON.stringify({liked})});unit.likedBy=result.likedBy;document.querySelectorAll('[data-photo-liked-by]').forEach(node=>{if(node.dataset.photoLikedBy===id)node.innerHTML=otherPhotoLikes(unit);});document.querySelectorAll('[data-liked-by]').forEach(node=>{if(node.dataset.likedBy===id)node.innerHTML=likedProfiles(unit);});notice('');}
   catch(error){notice(error.message);}
   finally{pendingLikes.delete(id);paint(!!unit.likedBy?.[state.user],false);}
 });
@@ -235,13 +235,17 @@ function availabilityLabel(value) {
   const date=new Date(`${value}T12:00:00Z`);
   return Number.isNaN(date.getTime())?'Availability TBD':`Available ${new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}).format(date)}`;
 }
+function photoLikeAvatar(name) {
+  return `<span class="photo-liked-avatar" title="Liked by ${name}"><span class="like-profile" role="img" aria-label="Liked by ${name}">${name==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':name[0]}</span><span class="avatar-heart">${uiIcon('heart')}</span></span>`;
+}
+function otherPhotoLikes(unit) {
+  return ['Greg','Annie','John'].filter(name=>name!==state.user&&unit.likedBy?.[name]).map(photoLikeAvatar).join('');
+}
 function photoLikeContent(unit) {
-  const names=['Greg','Annie','John'].filter(name=>unit.likedBy?.[name]);
-  const avatars=names.map(name=>`<span class="photo-liked-avatar" title="Liked by ${name}"><span class="like-profile" role="img" aria-label="Liked by ${name}">${name==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':name[0]}</span><span class="avatar-heart">${uiIcon('heart')}</span></span>`).join('');
-  return (unit.likedBy?.[state.user]?'':uiIcon('heart'))+avatars;
+  return unit.likedBy?.[state.user]?photoLikeAvatar(state.user):uiIcon('heart');
 }
 function photoLikeButton(unit) {
-  return `<button type="button" class="photo-like-button" data-like="${escape(unit.id)}" aria-label="Like ${escape(titleCase(unit.title))}" aria-pressed="${!!unit.likedBy?.[state.user]}">${photoLikeContent(unit)}</button>`;
+  return `<div class="photo-like-controls"><span class="photo-other-likes" data-photo-liked-by="${escape(unit.id)}">${otherPhotoLikes(unit)}</span><button type="button" class="photo-like-button" data-like="${escape(unit.id)}" aria-label="Like ${escape(titleCase(unit.title))}" aria-pressed="${!!unit.likedBy?.[state.user]}">${photoLikeContent(unit)}</button></div>`;
 }
 function likedProfiles(unit) {
   return ['Greg','Annie','John'].filter(name=>unit.likedBy?.[name]).map(name=>`<span class="like-profile" role="img" aria-label="Liked by ${name}" title="Liked by ${name}">${name==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':name[0]}</span>`).join('');
