@@ -1,4 +1,4 @@
-import {beginLoading,endLoading,mapLoading,setupMediaLoading,showWorkspace,listingSample} from './loading.js?v=1';
+import {beginLoading,endLoading,finishLoading,mapLoading,setupMediaLoading,showWorkspace,listingSample} from './loading.js?v=1';
 import { titleCase } from './listing-title.js';
 import {setupReview} from './review.js?v=8';
 import { isAvailableNow } from './listing-status.js';
@@ -78,7 +78,9 @@ function updateCityIndicator() {
 }
 function render() {
   showWorkspace(state.connected);
-  endLoading($('#results'));
+  const resultsLoading=state.connected&&$('#results').getAttribute('aria-busy')==='true';
+  if(!resultsLoading)endLoading($('#results'));
+  const displayResults=html=>{if(resultsLoading)finishLoading($('#results'),html);else $('#results').innerHTML=html;};
   document.querySelectorAll('[data-switch-user]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.switchUser===state.user)));
   if(!state.connected)document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
   clearMiniMaps();
@@ -97,10 +99,10 @@ function render() {
   $('#results').hidden = state.view === 'map'; $('#map').hidden = state.view !== 'map'; $('#map-note').hidden = state.view !== 'map';
   document.querySelectorAll('[data-view]').forEach(b=>{b.classList.toggle('active',b.dataset.view===state.view);b.setAttribute('aria-pressed',String(b.dataset.view===state.view));});
   if (!units.length) {
-    $('#results').innerHTML = `<div class="empty"><div class="empty-icon">${uiIcon('building')}</div><h2>${!state.connected?'Sign in':state.units.length ? 'No units match these filters' : 'No units saved'}</h2><p>${!state.connected?'Choose your name and enter your access code.':state.units.length ? 'Try a different city, neighborhood, or budget.' : 'Add a listing link or enter unit details manually.'}</p><button class="primary" id="empty-add">${!state.connected?'Sign in':state.units.length ? 'Clear filters' : uiIcon('plus') + 'Add unit'}</button></div>`;
+    displayResults(`<div class="empty"><div class="empty-icon">${uiIcon('building')}</div><h2>${!state.connected?'Sign in':state.units.length ? 'No units match these filters' : 'No units saved'}</h2><p>${!state.connected?'Choose your name and enter your access code.':state.units.length ? 'Try a different city, neighborhood, or budget.' : 'Add a listing link or enter unit details manually.'}</p><button class="primary" id="empty-add">${!state.connected?'Sign in':state.units.length ? 'Clear filters' : uiIcon('plus') + 'Add unit'}</button></div>`);
     $('#empty-add').onclick = () => { if(!state.connected)return settings(); if (!state.units.length) return openEditor(); state.budget={min:0,max:null}; for (const id of ['neighborhood','beds','status','liked-filter','search']) $('#'+id).value=''; render(); };
   } else {
-    $('#results').innerHTML = `<div class="cards">${units.map(unit=>card(unit)).join('')}</div>`;
+    displayResults(`<div class="cards">${units.map(unit=>card(unit)).join('')}</div>`);
   }
   if (state.view === 'map') renderMap(units); else observeMiniMaps(units,$('#results'));
   if ($('#unit-detail').open && viewing) openDetails(viewing);
