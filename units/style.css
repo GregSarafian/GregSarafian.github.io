@@ -1077,3 +1077,19 @@ dialog { overscroll-behavior: contain; }
 #results .card-bottom .listing-actions { flex: 1 1 100%; width: 100%; }
 #results .card-bottom .listing-actions .note-button { flex: 1 1 auto; width: auto; gap: 8px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; }
 @media (max-width: 600px) { .card-bottom .listing-actions .like-button { padding: 0 10px; } }
+
+#results .card-bottom .listing-actions :is(.like-button, .note-button) {
+  --card-action-bg: color-mix(in srgb, var(--surface), var(--text) 7%);
+  border: 0;
+  background: var(--card-action-bg);
+  box-shadow: none;
+  transition: background-color 160ms ease;
+}
+#results .card-bottom .listing-actions :is(.like-button, .note-button):hover {
+  background: color-mix(in srgb, var(--card-action-bg), white 18%);
+  box-shadow: none;
+  scale: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  #results .card-bottom .listing-actions :is(.like-button, .note-button) { transition: none; }
+}
