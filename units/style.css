@@ -982,3 +982,34 @@ dialog { overscroll-behavior: contain; }
   #editor .coordinate-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #editor .geo-row { flex-wrap: wrap; }
 }
+
+/* Bare nav icons gain a circular surface only on interaction. */
+.top-nav .nav-actions { gap: 4px; }
+.top-nav .nav-tool, .top-nav .guest-control {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  flex: 0 0 44px; width: 44px; min-width: 44px; height: 44px; min-height: 44px;
+  padding: 0; border: 0; border-radius: 50%; background: transparent; box-shadow: none; color: var(--text);
+}
+.top-nav .nav-tool:hover, .top-nav .nav-tool:focus-visible,
+.top-nav .guest-control:hover, .top-nav .guest-control:focus-within { background: var(--control); }
+.top-nav .guest-control > .ui-icon { position: static; width: 22px; height: 22px; }
+.top-nav .guest-control #guests-select { position: absolute; inset: 0; width: 44px; min-width: 44px; height: 44px; padding: 0; opacity: 0; cursor: pointer; }
+.top-nav .guest-control:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+#guest-badge, .top-nav .review-badge { position: absolute; right: 1px; bottom: 1px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 99px; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 600; line-height: 1; pointer-events: none; box-shadow: 0 0 0 2px var(--canvas); }
+#guest-badge { background: var(--text); color: var(--canvas); }
+.top-nav .review-badge { top: 0; bottom: auto; }
+.top-nav .review-badge[hidden] { display: none; }
+.nav-search { position: relative; }
+#search-button.has-query::after { content: ''; position: absolute; right: 5px; bottom: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+#nav-search-panel { position: fixed; right: 16px; width: min(360px, calc(100vw - 32px)); padding: 12px; border-radius: 20px; background: var(--surface); border: 1px solid var(--outline); box-shadow: 0 8px 24px #0002; }
+#nav-search-panel[hidden] { display: none; }
+#nav-search-panel .search-pill { display: flex; align-items: center; gap: 10px; }
+#nav-search-panel .search-pill > svg { flex-shrink: 0; color: var(--muted); }
+#nav-search-panel input { width: 100%; min-width: 0; height: 44px; font-size: 16px; }
+@media(max-width:600px) {
+  .top-nav { padding-left: 12px; padding-right: 12px; }
+  .top-nav .nav-actions { gap: 0; }
+  .brand-logo { width: 64px; height: auto; }
+  #add span { display: none; }
+  .top-nav #add { width: 44px; min-width: 44px; padding: 10px; }
+}

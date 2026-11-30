@@ -84,6 +84,7 @@ function render() {
   $('#neighborhood').value = [...$('#neighborhood').options].some(o=>o.value===neighborhood) ? neighborhood : '';
   const units = filtered();
   $('#guests-select').value = String(state.guests);
+  $('#guest-badge').textContent = String(state.guests);
   $('#guests-select').disabled = !state.connected;
   $('#results').className = state.view === 'list' ? 'list' : '';
   $('#results').hidden = state.view === 'map'; $('#map').hidden = state.view !== 'map'; $('#map-note').hidden = state.view !== 'map';
@@ -492,3 +493,13 @@ document.addEventListener('click',e=>{if(!e.target.closest('.menu-wrap')){$('#me
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#menu').hidden=true;$('#menu-button').setAttribute('aria-expanded','false');}});
 themeMedia.addEventListener('change',()=>applyTheme(localStorage.getItem('units-theme')||'system'));
 applyTheme(localStorage.getItem('units-theme')||'system');
+
+// Search stays available in the nav while filtering the current view live.
+const searchPanel=$('#nav-search-panel'),searchButton=$('#search-button');
+function closeNavSearch(){searchPanel.hidden=true;searchButton.setAttribute('aria-expanded','false');}
+function positionNavSearch(){if(!searchPanel.hidden)searchPanel.style.top=`${searchButton.getBoundingClientRect().bottom+8}px`;}
+searchButton.onclick=()=>{searchPanel.hidden=!searchPanel.hidden;searchButton.setAttribute('aria-expanded',String(!searchPanel.hidden));if(!searchPanel.hidden){positionNavSearch();$('#search').focus();}};
+document.addEventListener('click',event=>{if(!event.target.closest('.nav-search'))closeNavSearch();});
+$('#search').addEventListener('keydown',event=>{if(event.key==='Escape'||event.key==='Enter'){event.preventDefault();closeNavSearch();searchButton.focus();}});
+$('#search').addEventListener('input',()=>{searchButton.classList.toggle('has-query',!!$('#search').value);searchButton.setAttribute('aria-label',$('#search').value?'Search units, filter active':'Search units');});
+window.addEventListener('resize',positionNavSearch);
