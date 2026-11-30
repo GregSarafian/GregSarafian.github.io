@@ -1284,3 +1284,9 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 .scan-report { margin-top: 20px; color: var(--muted); font-size: 13px; line-height: 1.6; }
 .scan-report summary { cursor: pointer; color: var(--text); }
 @media(max-width:600px) { .scan-criteria { grid-template-columns: 1fr; padding: 20px; gap: 22px; } }
+
+#review-dialog .scan-heading { position: relative; justify-content: center; padding: 8px 40px 0; }
+.scan-heading > div { align-items: center; text-align: center; gap: 12px; }
+#review-dialog .scan-heading > .close { position: absolute; top: 0; right: 0; }
+.scan-heading #review-status { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+#review-body { margin-top: 24px; }
