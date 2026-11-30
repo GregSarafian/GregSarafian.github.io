@@ -205,6 +205,7 @@ test('daily review routes require sign-in and report empty queue before first ru
 test('review exposes cloud run failure without leaking internal report data',async()=>{
  const {call,sqlite,env}=fixture();env.RENTAL_SEARCH={};
  sqlite.exec(readFileSync(new URL('./migrations/0004_cloud_search.sql',import.meta.url),'utf8'));
+ sqlite.exec(readFileSync(new URL('./migrations/0008_scan_cities.sql',import.meta.url),'utf8'));
  sqlite.prepare('INSERT INTO cloud_search_runs (date,instance_id,state,started_at,report) VALUES (?,?,?,?,?)').run('2026-11-29','run','failed','2026-11-29T15:00:00Z',JSON.stringify({summary:'API temporarily unavailable',internal:'private'}));
  const {token}=await (await call('/login','POST',{user:'Greg',code:'greg-test-code'})).json();
  const response=await call('/review','GET',undefined,token);assert.equal(response.status,200);
@@ -267,12 +268,13 @@ test('review access does not reveal or allow decisions on another city',async()=
 test('manual scans require authentication, dispatch to Cloudflare, and reuse running scans',async()=>{
  const {call,sqlite,env}=fixture();
  sqlite.exec(readFileSync(new URL('./migrations/0004_cloud_search.sql',import.meta.url),'utf8'));
+ sqlite.exec(readFileSync(new URL('./migrations/0008_scan_cities.sql',import.meta.url),'utf8'));
  const dispatched=[];env.RENTAL_SEARCH={create:async input=>{dispatched.push(input);return {id:input.id};}};
  assert.equal((await call('/review/scan','POST')).status,401);
  const {token}=await (await call('/login','POST',{user:'John',code:'john-test-code'})).json();
  const response=await call('/review/scan','POST',{},token);
  assert.equal(response.status,202);const result=await response.json();
- assert.equal(dispatched.length,1);assert.deepEqual(dispatched[0].params,{manual:true});
+ assert.equal(dispatched.length,1);assert.deepEqual(dispatched[0].params,{manual:true,city:'San Diego'});
  assert.equal((await call('/review/scan','POST',{},token)).status,429);
  sqlite.prepare('INSERT INTO cloud_search_runs(date,instance_id,state,started_at) VALUES (?,?,?,?)').run('manual-test',result.id,'running',new Date().toISOString());
  const reused=await (await call('/review/scan','POST',{},token)).json();
@@ -319,4 +321,13 @@ test('manual adds, new notes, and new likes notify once without alerting for edi
   await call('/units/'+id+'/like','PUT',{liked:false},token);await Promise.all(pending);assert.equal(sent,3);
   await call('/units/'+id+'/notes','PUT',{note:''},token);await Promise.all(pending);assert.equal(sent,3);
  }finally{globalThis.fetch=originalFetch;sqlite.close();}
+});
+test('only Greg can view and start Austin scans, independently of a running San Diego scan',async()=>{
+ const {call,sqlite,env}=fixture();sqlite.exec(readFileSync(new URL('./migrations/0004_cloud_search.sql',import.meta.url),'utf8'));sqlite.exec(readFileSync(new URL('./migrations/0008_scan_cities.sql',import.meta.url),'utf8'));
+ const dispatched=[];env.RENTAL_SEARCH={async create(input){dispatched.push(input);}};
+ sqlite.prepare("INSERT INTO cloud_search_runs(date,instance_id,state,started_at) VALUES ('2026-11-29','sd-running','running',?)").run(new Date().toISOString());
+ for(const user of ['Annie','John']){const {token}=await(await call('/login','POST',{user,code:user.toLowerCase()+'-test-code'})).json();assert.equal((await call('/review?city=Austin','GET',undefined,token)).status,403);assert.equal((await call('/review/scan','POST',{city:'Austin'},token)).status,403);}
+ const {token}=await(await call('/login','POST',{user:'Greg',code:'greg-test-code'})).json();
+ const review=await(await call('/review?city=Austin','GET',undefined,token)).json();assert.equal(review.profile.furnished,false);assert.equal(review.profile.petsRequired,false);assert.equal(review.cloudRun,null);
+ const scan=await call('/review/scan','POST',{city:'Austin'},token);assert.equal(scan.status,202);assert.equal(dispatched[0].params.city,'Austin');assert.equal((await scan.json()).existing,false);sqlite.close();
 });

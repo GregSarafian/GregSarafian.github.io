@@ -57,3 +57,13 @@ test('an attempted open or snippet-only evidence cannot qualify a scan candidate
  assert.throws(()=>researchCandidate(url,{exactPageOpened:true,pageStatus:'unverified'}),/not verified/);
  assert.throws(()=>researchCandidate(url,{exactPageOpened:true,pageStatus:'verified',warnings:['Details verified from the search result because page open failed.']}),/conflicts/);
 });
+test('Austin searches broader unfurnished sources without altering San Diego tracks',async()=>{
+ const {tracksFor}=await import('./cloud-search.mjs');const {searchProfiles}=await import('./search-profiles.mjs');
+ const tracks=tracksFor(searchProfiles.Austin);assert.equal(tracks.length,12);
+ assert.ok(tracks.some(t=>t.domain==='apartments.com'));assert.ok(!tracks.some(t=>t.domain==='furnishedfinder.com'));
+ await discover({OPENAI_API_KEY:'test'},tracks[0],[],async(url,options)=>{
+  const request=JSON.parse(options.body);assert.match(request.instructions,/whole unfurnished homes/);assert.doesNotMatch(request.instructions,/homes allowing tenant pets/);
+  assert.equal(JSON.parse(request.input).criteria.maxLakeMiles,2);
+  return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:'{"urls":[],"notes":""}'}]}]});
+});
+});

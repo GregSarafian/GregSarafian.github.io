@@ -1,4 +1,4 @@
-function notificationPath(value){return typeof value==='string'&&/^\/units\/#(?:review|unit=[\w-]+)$/.test(value)?value:'/units/#review';}
+function notificationPath(value){return typeof value==='string'&&/^\/units\/#(?:review(?:-Austin)?|unit=[\w-]+)$/.test(value)?value:'/units/#review';}
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
 self.addEventListener('push',event=>{

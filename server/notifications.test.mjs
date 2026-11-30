@@ -35,3 +35,8 @@ test('activity alerts describe the event, link to the listing, and exclude actor
  }
  sql.close();
 });
+test('Austin scan notifications go only to Greg',async()=>{
+ const {sql,env}=fixture();env.VAPID_KEYS=JSON.stringify(await keys());
+ for(const user of ['Greg','Annie','John']){const sub=await subscription();sub.endpoint+='-'+user;sql.prepare('INSERT INTO push_subscriptions VALUES (?,?,?,?)').run(sub.endpoint,user,JSON.stringify(sub),new Date().toISOString());}
+ const recipients=[];const result=await notifyNewListings(env,{added:1,city:'Austin'},'austin-scan',async url=>{recipients.push(url);return new Response(null,{status:201});});assert.equal(result.sent,1);assert.match(recipients[0],/-Greg$/);sql.close();
+});

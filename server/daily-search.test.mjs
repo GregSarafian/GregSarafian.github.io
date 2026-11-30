@@ -88,3 +88,20 @@ test('February 28 move-in and missing photos do not reject an otherwise eligible
  assert.match(result.caveats.join(' '),/0 of 11/);
  input.unit.price=4001;assert.throws(()=>candidate(input,now),/budget/);
 });
+
+const austinSample=()=>({...sample(),unit:{...sample().unit,city:'Austin',url:'https://www.zillow.com/homedetails/test/123_zpid',title:'Austin apartment',neighborhood:'Downtown',beds:1,price:1500,lat:30.2672,lng:-97.7431,attributes:[{kind:'amenity',label:'Furnished',value:'No'},{kind:'policy',label:'Rental type',value:'Entire apartment'},{kind:'policy',label:'Pets',value:'Not allowed'}]},evidence:{...sample().evidence,furnished:'Unfurnished',rentalType:'Entire apartment',location:'Exact map coordinates',neighborhood:'Downtown Austin'}});
+test('Austin has independent unfurnished, no-pet-requirement, bedroom, budget and lake-distance rules',()=>{
+ assert.equal(candidate(austinSample(),now).unit.city,'Austin');
+ for(const [beds,price]of [[0,1500],[1,1500],[2,3000]])assert.equal(candidate({...austinSample(),unit:{...austinSample().unit,beds,price}},now).unit.beds,beds);
+ for(const update of [{beds:3,price:3000},{beds:0,price:1501},{beds:1,price:1501},{beds:2,price:3001},{lat:30.35,lng:-97.75},{lat:null,lng:null},{attributes:[{kind:'amenity',label:'Furnished',value:'Yes'}]}])assert.throws(()=>candidate({...austinSample(),unit:{...austinSample().unit,...update}},now));
+ const unknown=austinSample();delete unknown.evidence.location;assert.throws(()=>candidate(unknown,now),/coordinates/);
+});
+test('Austin queue survives pet cleanup and acceptance; scan reports remain separate from San Diego',async()=>{
+ const {sql,db}=fixture();
+ await ingestRun(db,{city:'Austin',date:'2026-11-29',candidates:[austinSample()]},now);
+ await ingestRun(db,{date:'2026-11-29',candidates:[sample()]},now);
+ assert.equal(sql.prepare('SELECT count(*) AS n FROM search_runs').get().n,2);
+ assert.equal(await removeIneligibleCandidates(db),0);
+ const {id}=sql.prepare("SELECT id FROM review_candidates WHERE json_extract(data,'$.unit.city')='Austin'").get();
+ await decideCandidate(db,id,'accept');assert.equal(JSON.parse(sql.prepare('SELECT data FROM units WHERE id=?').get(id).data).city,'Austin');sql.close();
+});

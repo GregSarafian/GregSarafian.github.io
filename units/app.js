@@ -1,7 +1,7 @@
 import {setupNotifications} from './notifications.js?v=2';
 import {beginLoading,endLoading,finishLoading,mapLoading,setupMediaLoading,showWorkspace,listingSample} from './loading.js?v=2';
 import { titleCase } from './listing-title.js';
-import {setupReview} from './review.js?v=12';
+import {setupReview} from './review.js?v=13';
 import { isAvailableNow } from './listing-status.js';
 import { syncListingHighlights, resetListingHighlights } from './listing-highlights.js?v=3';
 import { standardizedAttributes } from './attributes.js?v=3';
@@ -10,7 +10,7 @@ import { appleMaps, appleGeocode, appleMapOptions, neighborhoodOverlay } from '.
 import { budgetBounds, withinBudget, budgetHistogram } from './budget.js';
 const uiIcon = name => `<svg class="ui-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="/units/icons/ui.svg?v=9#${name}"></use></svg>`;
 const $ = s => document.querySelector(s);
-const cities = ['San Diego', 'New York', 'San Francisco', 'Hawaii'];
+const cities = ['San Diego', 'New York', 'San Francisco', 'Hawaii', 'Austin'];
 const cityShortNames = { 'San Diego': 'SD', 'New York': 'NYC', 'San Francisco': 'SF', 'Mexico City': 'CDMX', 'Hawaii': 'HI', 'Austin': 'ATX' };
 const cityIcons = { 'San Diego': 'san-diego', 'New York': 'new-york', 'San Francisco': 'san-francisco', 'Mexico City': 'mexico-city', 'Hawaii': 'hawaii', 'Austin': 'austin' };
 const cityIcon = city => `<img class="city-art" src="/units/icons/${cityIcons[city]}.svg?v=3" alt="" width="32" height="32">`;
@@ -29,14 +29,14 @@ async function request(path, options = {}) {
   if (!res.ok) {const error=new Error(data.error || 'The server could not complete this request.');error.status=res.status;throw error;}
   return data;
 }
-const refreshReview=setupReview(request,load);
+const refreshReview=setupReview(request,load,()=>state.city==='Austin'?'Austin':'San Diego');
 const syncNotifications=setupNotifications(request,()=>state.connected);
 function openNotificationReview(){
  if(!state.connected)return;
  const hash=location.hash;
- if(hash==='#review'||/^#unit=[\w-]+$/.test(hash)){
+ if(hash==='#review'||hash==='#review-Austin'||/^#unit=[\w-]+$/.test(hash)){
   history.replaceState(null,'',location.pathname+location.search);
-  if(hash==='#review')$('#review-button').click();
+  if(hash==='#review'||hash==='#review-Austin'){state.city=hash==='#review-Austin'&&state.allowedCities.includes('Austin')?'Austin':'San Diego';render();$('#review-button').click();}
   else {const unit=state.units.find(u=>u.id===hash.slice(6));if(unit){state.city=unit.city;render();openDetails(unit.id);}else notice('This listing is no longer available.');}
  }
 }
@@ -423,7 +423,7 @@ function openEditor(id) {
   $('#import').disabled=false;$('#import-evidence').replaceChildren();
   $('#editor-title').textContent=id?'Edit unit':'Add a unit'; $('#delete').hidden=!id; $('#form-error').textContent=''; $('#import-message').textContent='Paste a listing to import details, or enter everything below.'; $('#editor').showModal();
 }
-document.addEventListener('click', e=>{ const city=e.target.closest('[data-city]'), edit=e.target.closest('[data-edit]'), view=e.target.closest('[data-view]'); if(city){state.city=city.dataset.city;$('#neighborhood').value='';render();} if(edit){if($('#unit-detail').open)$('#unit-detail').close();openEditor(edit.dataset.edit);} const listing=e.target.closest('[data-open]'); if(listing&&!e.target.closest('a,button,input,select,.photo-map'))openDetails(listing.dataset.open,listing); if(view){state.view=view.dataset.view;render();} if(e.target.closest('.close')) e.target.closest('dialog').close(); });
+document.addEventListener('click', e=>{ const city=e.target.closest('[data-city]'), edit=e.target.closest('[data-edit]'), view=e.target.closest('[data-view]'); if(city){state.city=city.dataset.city;$('#neighborhood').value='';render();void refreshReview();} if(edit){if($('#unit-detail').open)$('#unit-detail').close();openEditor(edit.dataset.edit);} const listing=e.target.closest('[data-open]'); if(listing&&!e.target.closest('a,button,input,select,.photo-map'))openDetails(listing.dataset.open,listing); if(view){state.view=view.dataset.view;render();} if(e.target.closest('.close')) e.target.closest('dialog').close(); });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-open]')){e.preventDefault();openDetails(e.target.dataset.open,e.target);}});
 for(const id of ['neighborhood','beds','status','liked-filter','search','sort']) $('#'+id).addEventListener('input',render);
 let budgetCeiling=10000;

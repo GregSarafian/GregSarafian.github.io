@@ -21,7 +21,7 @@ export async function validateSubscription(input){
 }
 export async function notifyNewListings(env,report,runId,fetcher=fetch){
  if(!report.added)return {sent:0};
- return sendNotification(env,{title:'Auto Scan',body:`${report.added} new ${report.added===1?'listing is':'listings are'} ready to review.`,tag:'units-scan-'+runId,url:'/units/#review'},runId,'San Diego',null,fetcher);
+ return sendNotification(env,{title:'Auto Scan',body:`${report.added} new ${report.added===1?'listing is':'listings are'} ready to review.`,tag:'units-scan-'+runId,url:report.city==='Austin'?'/units/#review-Austin':'/units/#review'},runId,report.city||'San Diego',null,fetcher);
 }
 export function activityMessage(kind,actor,unit){
  const titles={listing:'New Listing',note:'New Note',like:'New Like'};

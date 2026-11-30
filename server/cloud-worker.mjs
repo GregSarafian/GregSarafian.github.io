@@ -1,19 +1,21 @@
+import {searchProfiles,profileFor} from './search-profiles.mjs';
 import {notifyNewListings} from './notifications.mjs';
 import {WorkflowEntrypoint} from 'cloudflare:workers';
 import worker from './worker.mjs';
-import {SEARCH_TRACKS,fairLeads,chicagoDate,isSearchTime,discover,verifyListing,targetedURLs} from './cloud-search.mjs';
-import {searchProfile,ingestRun} from './daily-search.mjs';
+import {tracksFor,fairLeads,chicagoDate,isSearchTime,discover,verifyListing,targetedURLs} from './cloud-search.mjs';
+import {ingestRun} from './daily-search.mjs';
 import {canonicalListing} from './research-import.mjs';
 const paidStep={retries:{limit:0,delay:'10 seconds',backoff:'constant'},timeout:'4 minutes'};
 const safeError=error=>String(error?.message||'Search failed').slice(0,500);
 export class RentalSearch extends WorkflowEntrypoint {
  async run(event,step){
+  const profile=profileFor(event.payload?.city||'San Diego'),tracks=tracksFor(profile);
   const date=chicagoDate(new Date(event.timestamp));
   const targets=targetedURLs(event.payload);
-  const runKey=event.payload?.manual===true?date+':'+event.instanceId:date;
-  if(date>searchProfile.moveInEnd)return {state:'expired',message:'Move-in dates need updating.'};
+  const runKey=(profile.city==='San Diego'?'':profile.key+':')+(event.payload?.manual===true?date+':'+event.instanceId:date);
+  if(date>profile.moveInEnd)return {state:'expired',message:'Move-in dates need updating.'};
   const claimed=await step.do('claim daily run',async()=>{
-   const result=await this.env.DB.prepare("INSERT OR IGNORE INTO cloud_search_runs (date,instance_id,state,started_at) VALUES (?,?,'running',?)").bind(runKey,event.instanceId,new Date().toISOString()).run();
+   const result=await this.env.DB.prepare("INSERT OR IGNORE INTO cloud_search_runs (date,instance_id,state,started_at,city) VALUES (?,?,'running',?,?)").bind(runKey,event.instanceId,new Date().toISOString(),profile.city).run();
    return Boolean(result.meta?.changes);
   });
   if(!claimed)return {state:'skipped',message:'A cloud search already started for this date.'};
@@ -23,7 +25,7 @@ export class RentalSearch extends WorkflowEntrypoint {
     return [...new Set([...saved.results.flatMap(r=>{try{return [canonicalListing(JSON.parse(r.data).url)];}catch{return [];}}),...review.results.map(r=>r.source_url)])];
    });
    const found=new Set(),groups=[],gaps=[],sources=[],candidates=[];let discoveries=0,verified=0;
-   for(const [index,track] of (targets?[]:SEARCH_TRACKS).entries()){
+   for(const [index,track] of (targets?[]:tracks).entries()){
     const result=await step.do('discover track '+index,paidStep,async()=>{try{return await discover(this.env,track,seen);}catch(error){return {urls:[],error:safeError(error)};}});
     if(result.error)gaps.push(track.domain+' / '+track.area+' / '+track.beds+': '+result.error);else discoveries++;
     if(result.notes)gaps.push(track.domain+' / '+track.area+' / '+track.beds+': '+result.notes);
@@ -34,7 +36,7 @@ export class RentalSearch extends WorkflowEntrypoint {
    const urls=targets?targets.filter(url=>!seen.includes(url)):fairLeads(groups,32);
    for(let offset=0;offset<urls.length;offset+=3){
     const batch=urls.slice(offset,offset+3);
-    const results=await Promise.all(batch.map((url,index)=>step.do('verify property '+(offset+index),paidStep,async()=>{try{return {candidate:await verifyListing(this.env,url)};}catch(error){return {error:safeError(error)};}})));
+    const results=await Promise.all(batch.map((url,index)=>step.do('verify property '+(offset+index),paidStep,async()=>{try{return {candidate:await verifyListing(this.env,url,profile)};}catch(error){return {error:safeError(error)};}})));
     for(const [index,result]of results.entries()){
      sources.push(batch[index]);verified++;
      if(result.candidate&&candidates.length<15)candidates.push(result.candidate);
@@ -43,9 +45,9 @@ export class RentalSearch extends WorkflowEntrypoint {
    }
    if(found.size>urls.length)gaps.push(`${found.size-urls.length} additional leads deferred by daily verification limit.`);
    const failed=!targets&&discoveries===0;
-   const summary=`Cloudflare: ${targets?'targeted recheck':discoveries+'/'+SEARCH_TRACKS.length+' search tracks completed'}; ${verified} new listing verification attempts; ${candidates.length} verified matches.${failed?' Search failed; check API billing or service status.':''}`;
+   const summary=`Cloudflare: ${targets?'targeted recheck':discoveries+'/'+tracks.length+' search tracks completed'}; ${verified} new listing verification attempts; ${candidates.length} verified matches.${failed?' Search failed; check API billing or service status.':''}`;
    const report=await step.do('persist review results',async()=>{
-    const result=await ingestRun(this.env.DB,{date,summary,sources,blindSpots:gaps,candidates});
+    const result=await ingestRun(this.env.DB,{city:profile.city,date,summary,sources,blindSpots:gaps,candidates});
     await this.env.DB.prepare('UPDATE cloud_search_runs SET state=?,finished_at=?,report=? WHERE date=?').bind(failed?'failed':'completed',new Date().toISOString(),JSON.stringify(result),runKey).run();
     return result;
    });
@@ -59,6 +61,6 @@ export class RentalSearch extends WorkflowEntrypoint {
 }
 export default {...worker,async scheduled(event,env,ctx){
  const now=new Date(event.scheduledTime);
- if(!isSearchTime(now)||chicagoDate(now)>searchProfile.moveInEnd)return;
- ctx.waitUntil(env.RENTAL_SEARCH.create({id:'rentals-'+chicagoDate(now)}));
+ if(!isSearchTime(now))return;
+ for(const profile of Object.values(searchProfiles))if(chicagoDate(now)<=profile.moveInEnd)ctx.waitUntil(env.RENTAL_SEARCH.create({id:'rentals-'+(profile.city==='San Diego'?'':profile.key+'-')+chicagoDate(now),params:{city:profile.city}}));
 }};

@@ -1,3 +1,4 @@
+import {profileFor,searchProfiles} from './search-profiles.mjs';
 import {checkSourcePage} from './source-check.mjs';
 import {pushKeys,validateEndpoint,validateSubscription,notifyNewListings,notifyActivity} from './notifications.mjs';
 import {allowedCities} from './access.mjs';
@@ -84,28 +85,29 @@ export default { async fetch(request,env,ctx) {
       return json({user:session.user_name,allowedCities:cityAccess,units:results.filter(row=>canAccess(JSON.parse(row.data).city)).map(row=>({...JSON.parse(row.data),id:row.id,createdAt:row.created_at})),guests,roommates:guests-1});
     }
     if(path==='/api/review'&&request.method==='GET'){
+      const scanCity=new URL(request.url).searchParams.get('city')||'San Diego';assertCity(scanCity);const profile=profileFor(scanCity);
       await removeIneligibleCandidates(env.DB);
       const {results}=await env.DB.prepare("SELECT id,data,created_at FROM review_candidates WHERE state='pending' ORDER BY created_at DESC").all();
-      const latest=await env.DB.prepare('SELECT data,created_at FROM search_runs ORDER BY created_at DESC LIMIT 1').first();
+      const latest=await env.DB.prepare("SELECT data,created_at FROM search_runs WHERE coalesce(json_extract(data,'$.city'),'San Diego')=? ORDER BY created_at DESC LIMIT 1").bind(scanCity).first();
       const seen=await env.DB.prepare('SELECT source_url,state,data FROM review_candidates').all();
-      const cloudRun=env.RENTAL_SEARCH?await env.DB.prepare('SELECT date,state,started_at,finished_at,report FROM cloud_search_runs ORDER BY started_at DESC LIMIT 1').first():null;
+      const cloudRun=env.RENTAL_SEARCH?await env.DB.prepare('SELECT date,state,started_at,finished_at,report FROM cloud_search_runs WHERE city=? ORDER BY started_at DESC LIMIT 1').bind(scanCity).first():null;
       if(cloudRun){cloudRun.message=cloudRun.report?JSON.parse(cloudRun.report).summary:null;delete cloudRun.report;}
-      return json({cloudRun,seen:seen.results.filter(row=>canAccess(JSON.parse(row.data).unit?.city)).map(({source_url,state})=>({source_url,state})),profile:searchProfile,candidates:results.filter(row=>canAccess(JSON.parse(row.data).unit?.city)).map(row=>({...JSON.parse(row.data),id:row.id,createdAt:row.created_at})),lastRun:latest?{...JSON.parse(latest.data),at:latest.created_at}:null});
+      return json({cloudRun:cloudRun||null,seen:seen.results.filter(row=>canAccess(JSON.parse(row.data).unit?.city)).map(({source_url,state})=>({source_url,state})),profile,profiles:Object.values(searchProfiles).filter(p=>canAccess(p.city)),candidates:results.filter(row=>JSON.parse(row.data).unit?.city===scanCity&&canAccess(scanCity)).map(row=>({...JSON.parse(row.data),id:row.id,createdAt:row.created_at})),lastRun:latest?{...JSON.parse(latest.data),at:latest.created_at}:null});
     }
     if(path==='/api/review/scan'&&request.method==='POST'){
-      if(!canAccess('San Diego'))throw error('San Diego access required.',403);
+      const input=await body(request),scanCity=input.city||'San Diego';assertCity(scanCity);profileFor(scanCity);
       if(!env.RENTAL_SEARCH)throw error('Auto Scan is not configured.',503);
-      const running=await env.DB.prepare("SELECT instance_id FROM cloud_search_runs WHERE state='running' ORDER BY started_at DESC LIMIT 1").first();
+      const running=await env.DB.prepare("SELECT instance_id FROM cloud_search_runs WHERE state='running' AND city=? ORDER BY started_at DESC LIMIT 1").bind(scanCity).first();
       if(running)return json({id:running.instance_id,state:'running',existing:true},202);
       // Atomic rate limit also closes the gap before a new workflow claims its run.
-      await rateLimit(env.DB,'manual-scan',1,60);
+      await rateLimit(env.DB,'manual-scan:'+scanCity,1,60);
       const id='rentals-manual-'+crypto.randomUUID();
-      await env.RENTAL_SEARCH.create({id,params:{manual:true}});
+      await env.RENTAL_SEARCH.create({id,params:{manual:true,city:scanCity}});
       return json({id,state:'running',existing:false},202);
     }
     if(path==='/api/search-runs'&&request.method==='POST'){
       await rateLimit(env.DB,'search-run',10,3600);
-      const report=await ingestRun(env.DB,await body(request));
+      const input=await body(request);assertCity(input.city||'San Diego');const report=await ingestRun(env.DB,input);
       ctx.waitUntil(notifyNewListings(env,report,'import-'+crypto.randomUUID()).catch(()=>{}));
       return json(report);
     }

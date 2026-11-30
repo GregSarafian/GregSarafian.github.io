@@ -43,3 +43,8 @@ test('structured amenities require evidence for the exact source property',()=>{
  message.text=JSON.stringify(data);
  assert.deepEqual(parseResearch(input,url).fields.attributes,[{kind:'amenity',label:'WiFi',value:'Included'}]);
 });
+test('research keeps exact location coordinates without rounding and validates geographic bounds',()=>{
+ const parsed=parseResearch(response([field('lat','30.2672'),field('lng','-97.7431')]),url);
+ assert.equal(parsed.fields.lat,30.2672);assert.equal(parsed.fields.lng,-97.7431);
+ const invalid=parseResearch(response([field('lat','91'),field('lng','181')]),url);assert.equal(invalid.fields.lat,undefined);assert.equal(invalid.fields.lng,undefined);
+});
