@@ -264,7 +264,7 @@ function cardNotes(unit) {
   if(!authors.length)return '';
   return `<div class="card-notes">${authors.map(name=>{
     const own=name===state.user,tag=own?'button':'div';
-    return `<${tag} class="card-note"${own?` type="button" data-note="${escape(unit.id)}" aria-label="Edit your note"`:''}><span class="card-note-author">${uiIcon('note-plus')}${escape(name)}</span><span class="card-note-text">${escape(unit.notesBy[name])}</span></${tag}>`;
+    return `<${tag} class="card-note"${own?` type="button" data-note="${escape(unit.id)}" aria-label="Edit your note"`:''}><span class="card-note-author"><span class="like-profile" aria-hidden="true">${name==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':name==='Annie'?'<img src="/units/images/annie-avatar.png" alt="">':name[0]}</span>${escape(name)}</span><span class="card-note-text">${escape(unit.notesBy[name])}</span></${tag}>`;
   }).join('')}</div>`;
 }
 function card(u,expanded=false) {
