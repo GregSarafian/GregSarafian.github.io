@@ -5,5 +5,18 @@
   "start_url": "/units/",
   "scope": "/units/",
   "display": "standalone",
-  "icons": [{"src":"/units/icons/apple-touch-icon.png","sizes":"1000x1000","type":"image/png","purpose":"any"}]
+  "icons": [
+    {
+      "src": "/units/icons/favicon.svg?v=2",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/units/icons/apple-touch-icon.png?v=2",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
 }

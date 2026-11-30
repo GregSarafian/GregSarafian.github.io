@@ -4,7 +4,7 @@ self.addEventListener('push',event=>{
  let message;try{message=event.data?.json();}catch{}
  event.waitUntil(self.registration.showNotification(message?.title||'Units · Auto Scan',{
   body:message?.body||'New listings are ready to review.',
-  icon:'/units/icons/apple-touch-icon.png',tag:message?.tag||'units-scan',
+  icon:'/units/icons/apple-touch-icon.png?v=2',tag:message?.tag||'units-scan',
   data:{url:'/units/#review'}
  }));
 });
