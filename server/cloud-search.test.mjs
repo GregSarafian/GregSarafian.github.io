@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {chicagoDate,isSearchTime,discoveredURLs,researchCandidate,SEARCH_TRACKS,discover,fairLeads} from './cloud-search.mjs';
+import {chicagoDate,isSearchTime,discoveredURLs,researchCandidate,SEARCH_TRACKS,discover,fairLeads,targetedURLs} from './cloud-search.mjs';
 test('cloud schedule selects 9am Chicago across DST and keeps local dates',()=>{
  assert.equal(chicagoDate(new Date('2026-11-30T02:00:00Z')),'2026-11-29');
  assert.equal(isSearchTime(new Date('2026-11-30T15:00:00Z')),true);
@@ -15,14 +15,14 @@ test('discovery only accepts exact property URLs actually observed by search',()
  assert.deepEqual(result.urls,[url]);
  assert.throws(()=>discoveredURLs({status:'incomplete'}));
 });
-test('cloud verification rejects unopened pages, unknown photos and prohibited pets',()=>{
+test('cloud verification requires opened pages and pet permission but tolerates missing photos',()=>{
  const url='https://www.furnishedfinder.com/property/123_1',now=new Date('2026-11-29T17:00:00Z');
  const result={exactPageOpened:true,galleryTotal:1,fields:{title:'Home',price:4000,beds:2,baths:1,neighborhood:'Encinitas',images:['https://www.furnishedfinder.com/_pdp_/123/1/a.jpg'],attributes:[{kind:'policy',label:'Pets',value:'Allowed'}]},evidence:['monthly rent','bedrooms','bathrooms','neighborhood','Pets'].map(field=>({field,text:'Verified fact'})),warnings:[]};
  assert.equal(researchCandidate(url,result,now).unit.images.length,1);
  assert.throws(()=>researchCandidate(url,{...result,disqualifications:['Seasonal rent exceeds budget']},now),/Seasonal rent/);
  assert.throws(()=>researchCandidate(url,{...result,exactPageOpened:false},now),/not opened/);
- assert.throws(()=>researchCandidate(url,{...result,galleryTotal:2},now),/Incomplete/);
- assert.throws(()=>researchCandidate(url,{...result,galleryTotal:null},now),/gallery/);
+ assert.match(researchCandidate(url,{...result,galleryTotal:2},now).caveats.join(' '),/Partial photo gallery/);
+ assert.match(researchCandidate(url,{...result,galleryTotal:null},now).caveats.join(' '),/completeness could not be verified/);
  result.fields.attributes[0].value='Not Allowed';assert.throws(()=>researchCandidate(url,result,now),/pets/);
 });
 test('discovery uses bounded paid calls and surfaces provider errors',async()=>{
@@ -42,4 +42,12 @@ test('multi-source discovery rejects search pages and deduplicates booking varia
  const result=discoveredURLs({status:'completed',output:[{type:'web_search_call',action:{sources:urls.map(url=>({url}))}},{type:'message',content:[{type:'output_text',text:JSON.stringify({urls,notes:''})}]}]});
  assert.equal(result.urls.length,7);
  assert.ok(!result.urls.some(url=>url.includes('check_in')||url.includes('/s/')));
+});
+
+test('targeted reruns are bounded, manual and restricted to exact supported listings',()=>{
+ assert.equal(targetedURLs({}),null);
+ assert.throws(()=>targetedURLs({urls:['https://www.airbnb.com/rooms/123']}),/manual/);
+ assert.throws(()=>targetedURLs({manual:true,urls:['https://www.facebook.com/marketplace']}),/Unsupported/);
+ assert.throws(()=>targetedURLs({manual:true,urls:Array(33).fill('https://www.airbnb.com/rooms/123')}),/1–32/);
+ assert.deepEqual(targetedURLs({manual:true,urls:['https://www.furnishedfinder.com/property/1019479_1?x=1','https://www.furnishedfinder.com/property/1019479_1']}),['https://www.furnishedfinder.com/property/1019479_1']);
 });

@@ -38,3 +38,9 @@ export function fairLeads(groups,limit=20){
  for(let i=0;i<Math.max(0,...groups.map(g=>g.length));i++)for(const group of groups){if(group[i])selected.add(group[i]);if(selected.size===limit)return [...selected];}
  return [...selected];
 }
+
+export function targetedURLs(payload) {
+ if(payload?.urls===undefined)return null;
+ if(payload.manual!==true||!Array.isArray(payload.urls)||!payload.urls.length||payload.urls.length>32)throw new Error('A targeted run requires manual mode and 1–32 listing URLs.');
+ return [...new Set(payload.urls.map(raw=>{const url=canonicalListing(raw);if(!searchSource(url))throw new Error('Unsupported targeted listing URL.');return url;}))];
+}

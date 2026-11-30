@@ -1,6 +1,6 @@
 import {WorkflowEntrypoint} from 'cloudflare:workers';
 import worker from './worker.mjs';
-import {SEARCH_TRACKS,fairLeads,chicagoDate,isSearchTime,discover,verifyListing} from './cloud-search.mjs';
+import {SEARCH_TRACKS,fairLeads,chicagoDate,isSearchTime,discover,verifyListing,targetedURLs} from './cloud-search.mjs';
 import {searchProfile,ingestRun} from './daily-search.mjs';
 import {canonicalListing} from './research-import.mjs';
 const paidStep={retries:{limit:0,delay:'10 seconds',backoff:'constant'},timeout:'4 minutes'};
@@ -8,6 +8,7 @@ const safeError=error=>String(error?.message||'Search failed').slice(0,500);
 export class RentalSearch extends WorkflowEntrypoint {
  async run(event,step){
   const date=chicagoDate(new Date(event.timestamp));
+  const targets=targetedURLs(event.payload);
   const runKey=event.payload?.manual===true?date+':'+event.instanceId:date;
   if(date>searchProfile.moveInEnd)return {state:'expired',message:'Move-in dates need updating.'};
   const claimed=await step.do('claim daily run',async()=>{
@@ -21,7 +22,7 @@ export class RentalSearch extends WorkflowEntrypoint {
     return [...new Set([...saved.results.flatMap(r=>{try{return [canonicalListing(JSON.parse(r.data).url)];}catch{return [];}}),...review.results.map(r=>r.source_url)])];
    });
    const found=new Set(),groups=[],gaps=[],sources=[],candidates=[];let discoveries=0,verified=0;
-   for(const [index,track] of SEARCH_TRACKS.entries()){
+   for(const [index,track] of (targets?[]:SEARCH_TRACKS).entries()){
     const result=await step.do('discover track '+index,paidStep,async()=>{try{return await discover(this.env,track,seen);}catch(error){return {urls:[],error:safeError(error)};}});
     if(result.error)gaps.push(track.domain+' / '+track.area+' / '+track.beds+': '+result.error);else discoveries++;
     if(result.notes)gaps.push(track.domain+' / '+track.area+' / '+track.beds+': '+result.notes);
@@ -29,7 +30,7 @@ export class RentalSearch extends WorkflowEntrypoint {
     for(const url of result.urls||[])if(!seen.includes(url))found.add(url);
    }
    // At most 16 discovery calls and 32 verification calls; no automatic retries of paid calls.
-   const urls=fairLeads(groups,32);
+   const urls=targets?targets.filter(url=>!seen.includes(url)):fairLeads(groups,32);
    for(let offset=0;offset<urls.length;offset+=3){
     const batch=urls.slice(offset,offset+3);
     const results=await Promise.all(batch.map((url,index)=>step.do('verify property '+(offset+index),paidStep,async()=>{try{return {candidate:await verifyListing(this.env,url)};}catch(error){return {error:safeError(error)};}})));
@@ -40,8 +41,8 @@ export class RentalSearch extends WorkflowEntrypoint {
     }
    }
    if(found.size>urls.length)gaps.push(`${found.size-urls.length} additional leads deferred by daily verification limit.`);
-   const failed=discoveries===0;
-   const summary=`Cloudflare: ${discoveries}/${SEARCH_TRACKS.length} search tracks completed; ${verified} new listing verification attempts; ${candidates.length} verified matches.${failed?' Search failed; check API billing or service status.':''}`;
+   const failed=!targets&&discoveries===0;
+   const summary=`Cloudflare: ${targets?'targeted recheck':discoveries+'/'+SEARCH_TRACKS.length+' search tracks completed'}; ${verified} new listing verification attempts; ${candidates.length} verified matches.${failed?' Search failed; check API billing or service status.':''}`;
    const report=await step.do('persist review results',async()=>{
     const result=await ingestRun(this.env.DB,{date,summary,sources,blindSpots:gaps,candidates});
     await this.env.DB.prepare('UPDATE cloud_search_runs SET state=?,finished_at=?,report=? WHERE date=?').bind(failed?'failed':'completed',new Date().toISOString(),JSON.stringify(result),runKey).run();

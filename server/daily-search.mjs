@@ -30,9 +30,8 @@ export function candidate(input,now=new Date()) {
  const source=searchSource(url);if(!source)throw new Error('Use an exact listing from a supported daily-search source.');
  const furnishedFinder=source.domain==='furnishedfinder.com';
  const unit=validateUnit({...input.unit,url,city:'San Diego',status:'',notes:'',liked:false,lat:null,lng:null});
- const gallery=input.gallery;
- if(!gallery||!Number.isInteger(gallery.total)||gallery.total<0||gallery.total>100)throw new Error('Verify the complete source gallery and provide gallery.total (0–100).');
- if(unit.images.length!==gallery.total)throw new Error(`Incomplete photo gallery: imported ${unit.images.length} of ${gallery.total} source photos.`);
+ const gallery={total:input.gallery?.total??null};
+ if(gallery.total!==null&&(!Number.isInteger(gallery.total)||gallery.total<0||gallery.total>10000))throw new Error('Invalid source gallery count.');
  const [propertyId,subunitId]=new URL(url).pathname.split('/').pop().split('_');
  if(furnishedFinder&&unit.images.some(src=>{const photo=new URL(src);return photo.hostname!=='www.furnishedfinder.com'||!photo.pathname.startsWith(`/_pdp_/${propertyId}/${subunitId}/`);}))throw new Error('Gallery photos must belong to this exact Furnished Finder property and subunit.');
  if(unit.baths===null||unit.baths<searchProfile.minBaths)throw new Error('At least one verified bathroom is required.');
@@ -56,6 +55,10 @@ export function candidate(input,now=new Date()) {
  if(!Number.isFinite(timestamp)||timestamp>now.getTime()+300000||now.getTime()-timestamp>36*3600000)throw new Error('Listing must have been verified within the last 36 hours.');
  const verifiedAt=new Date(timestamp).toISOString();
  const caveats=Array.isArray(input.caveats)?input.caveats.slice(0,10).map(x=>text(x,400)).filter(Boolean):[];
+ if(gallery.total===null)caveats.push('Photo gallery completeness could not be verified; '+unit.images.length+' photos imported.');
+ else if(unit.images.length<gallery.total)caveats.push('Partial photo gallery: '+unit.images.length+' of '+gallery.total+' source photos imported. View the original listing for the rest.');
+ else if(unit.images.length>gallery.total)caveats.push('Source photo count differs from imported gallery; confirm photos on the original listing.');
+ if(!unit.images.length)caveats.push('No listing photos could be imported; view the original listing.');
  if(!unit.available)caveats.push('Move-in availability not specified; confirm January–February dates.');
  else if(unit.available<searchProfile.moveInStart)caveats.push('Advertised available earlier; confirm it can be held for a January–February move-in.');
  const stayEvidence=text(input.stayEvidence,700);

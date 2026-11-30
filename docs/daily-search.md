@@ -55,12 +55,12 @@ Inspired by Alcove's search → verify → structured run → deduplicated impor
 Search rules live in `server/daily-search.mjs`; changing them requires Worker deployment and updating these instructions and the UI summary. Cloud schedule changes use the Worker configuration; the former Codex schedule remains paused. A run doesn't automatically delete stale candidates: re-check the source before saving an older result.
 
 ### Complete photo galleries
-For every candidate, enumerate **all** photos from the exact property/subunit gallery, in source order. Resolve every numbered image link, not just the first two. Record the source gallery count in `gallery.total` alongside `unit`, and check it equals the unique `unit.images` count before importing. Furnished Finder URLs must use that property's `/_pdp_/PROPERTY/SUBUNIT/` path. Never include recommended properties or manufacture filenames. A real two-photo listing is fine; a two-photo subset of a larger gallery is rejected. Up to 100 photos are supported. If the full gallery cannot be obtained, record the blocked listing in the run's blind spots and defer it rather than submitting an incomplete gallery. Use zero only if the source explicitly has no photos.
+For every candidate, enumerate **all** photos from the exact property/subunit gallery, in source order. Resolve every numbered image link, not just the first two. Record the source gallery count in `gallery.total` alongside `unit`, and compare it with the unique `unit.images` count to report incomplete galleries. Furnished Finder URLs must use that property's `/_pdp_/PROPERTY/SUBUNIT/` path. Never include recommended properties or manufacture filenames. A real two-photo listing is fine; a two-photo subset of a larger gallery is accepted with a partial-gallery warning if the other criteria pass. Up to 100 photos are supported. If the full gallery cannot be obtained, preserve all verified photos and submit the otherwise eligible listing with a warning. A missing photo count is null, not zero. Use zero only if the source explicitly has no photos.
 
 ### Multi-source verification
 
 Only public pages are used: login walls, bot challenges, missing monthly quotes,
-incomplete galleries, and missing pet permission are reported as coverage gaps.
+and missing pet permission are reported as coverage gaps. Incomplete galleries are warnings and do not reject otherwise eligible candidates.
 There is no logged-in Facebook session or CAPTCHA bypass. Every result must be an
 exact listing observed by web search and opened during verification. Search pages,
 Facebook groups/posts, and unsupported URLs are rejected. Airbnb booking query
@@ -72,3 +72,5 @@ an entire-home rental. Outsite private rooms, Landing Standby relocation plans,
 and nightly teaser rates are not substitutes for a qualifying home/monthly quote.
 No criteria are relaxed to fill the queue. Dates and extension availability that
 cannot be confirmed remain explicit caveats.
+
+Targeted rechecks use a manual Workflow payload with `urls` (1–32 exact supported listing links), skipping discovery while preserving all non-photo criteria and saved/dismissed deduplication.

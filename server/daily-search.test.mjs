@@ -25,7 +25,7 @@ test('daily criteria enforce rent, baths, locality, freshness and date window',(
 });
 test('unknown dates and stay terms are explicit review caveats',()=>{
  const input=sample();delete input.unit.available;delete input.stayEvidence;
- assert.equal(candidate(input,now).caveats.length,2);
+ const warnings=candidate(input,now).caveats.join(' ');assert.match(warnings,/Move-in availability not specified/);assert.match(warnings,/Three-month stay/);
 });
 test('queue deduplicates, remembers dismissals and accepts only once without changing saved data',async()=>{
  const {sql,db}=fixture();const run={date:'2026-11-29',candidates:[sample()]};
@@ -58,14 +58,14 @@ test('old no-pet queue entries are removed and cannot be accepted',async()=>{
  assert.equal(sql.prepare('SELECT count(*) AS n FROM units').get().n,0);sql.close();
 });
 
-test('daily imports require complete, unique photos from the exact property and subunit',()=>{
- const input=sample();delete input.gallery;assert.throws(()=>candidate(input,now),/gallery/);
+test('daily imports accept partial galleries but require photos from the exact property and subunit',()=>{
+ const input=sample();delete input.gallery;assert.equal(candidate(input,now).gallery.total,null);
  input.gallery={total:3};input.unit.images=['https://www.furnishedfinder.com/_pdp_/123/1/a.jpg','https://www.furnishedfinder.com/_pdp_/123/1/b.jpg'];
- assert.throws(()=>candidate(input,now),/Incomplete photo gallery/);
+ assert.match(candidate(input,now).caveats.join(' '),/Partial photo gallery/);
  input.unit.images.push('https://www.furnishedfinder.com/_pdp_/123/2/c.jpg');assert.throws(()=>candidate(input,now),/exact Furnished Finder/);
  input.unit.images[2]='https://www.furnishedfinder.com/_pdp_/123/1/c.jpg';assert.equal(candidate(input,now).unit.images.length,3);
  input.unit.images=Array.from({length:25},(_,i)=>`https://www.furnishedfinder.com/_pdp_/123/1/${i}.jpg`);input.gallery.total=25;assert.equal(candidate(input,now).unit.images.length,25);
- input.unit.images[24]=input.unit.images[0];assert.throws(()=>candidate(input,now),/Incomplete photo gallery/);
+ input.unit.images[24]=input.unit.images[0];assert.match(candidate(input,now).caveats.join(' '),/Partial photo gallery/);
 });
 
 test('new sources require exact listings, furnished and whole-home evidence',()=>{
@@ -79,4 +79,12 @@ test('new sources require exact listings, furnished and whole-home evidence',()=
  assert.throws(()=>candidate(input,now),/entire home/);
  input.unit.url='https://www.facebook.com/marketplace/sandiego';
  assert.throws(()=>candidate(input,now),/exact listing/);
+});
+
+test('February 28 move-in and missing photos do not reject an otherwise eligible listing',()=>{
+ const input=sample();input.unit.available='2027-02-28';input.gallery={total:11};
+ const result=candidate(input,now);
+ assert.equal(result.unit.available,'2027-02-28');assert.equal(result.unit.images.length,0);
+ assert.match(result.caveats.join(' '),/0 of 11/);
+ input.unit.price=4001;assert.throws(()=>candidate(input,now),/budget/);
 });
