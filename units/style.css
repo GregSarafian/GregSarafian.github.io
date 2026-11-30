@@ -1259,3 +1259,11 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 /* Focus uses a surface change, without a highlight stroke. */
 :is(button, input, select, textarea, a, .card[data-open]):focus-visible { outline: none; background-color: var(--selected); }
 .login-profile[aria-pressed="true"] > span:last-child { font-weight: 650; }
+
+/* Selected login profile: scale and opacity instead of a ring. */
+.login-avatar { transition: transform 240ms cubic-bezier(.22,1,.36,1), opacity 200ms ease; }
+.login-profiles:has(.login-profile[aria-pressed="true"]) .login-profile[aria-pressed="false"] .login-avatar { opacity: .4; }
+.login-profiles:has(.login-profile[aria-pressed="true"]) .login-profile[aria-pressed="false"] > span:last-child { opacity: .5; }
+#login-screen .login-profile[aria-pressed="true"] .login-avatar { transform: scale(1.08); box-shadow: none; }
+.login-profile > span:last-child { transition: opacity 200ms ease; }
+@media(prefers-reduced-motion:reduce) { .login-avatar, .login-profile > span:last-child { transition: none; } }
