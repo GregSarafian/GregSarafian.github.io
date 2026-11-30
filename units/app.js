@@ -236,7 +236,7 @@ function availabilityLabel(value) {
   return Number.isNaN(date.getTime())?'Availability TBD':`Available ${new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}).format(date)}`;
 }
 function photoLikeAvatar(name) {
-  return `<span class="photo-liked-avatar" title="Liked by ${name}"><span class="like-profile" role="img" aria-label="Liked by ${name}">${name==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':name[0]}</span><span class="avatar-heart">${uiIcon('heart')}</span></span>`;
+  return `<span class="photo-liked-avatar" title="Liked by ${name}"><span class="like-profile" role="img" aria-label="Liked by ${name}">${name==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':name==='Annie'?'<img src="/units/images/annie-avatar.png" alt="">':name[0]}</span><span class="avatar-heart">${uiIcon('heart')}</span></span>`;
 }
 function otherPhotoLikes(unit) {
   return ['Greg','Annie','John'].filter(name=>name!==state.user&&unit.likedBy?.[name]).map(photoLikeAvatar).join('');
@@ -248,7 +248,7 @@ function photoLikeButton(unit) {
   return `<div class="photo-like-controls"><span class="photo-other-likes" data-photo-liked-by="${escape(unit.id)}">${otherPhotoLikes(unit)}</span><button type="button" class="photo-like-button" data-like="${escape(unit.id)}" aria-label="Like ${escape(titleCase(unit.title))}" aria-pressed="${!!unit.likedBy?.[state.user]}">${photoLikeContent(unit)}</button></div>`;
 }
 function likedProfiles(unit) {
-  return ['Greg','Annie','John'].filter(name=>unit.likedBy?.[name]).map(name=>`<span class="like-profile" role="img" aria-label="Liked by ${name}" title="Liked by ${name}">${name==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':name[0]}</span>`).join('');
+  return ['Greg','Annie','John'].filter(name=>unit.likedBy?.[name]).map(name=>`<span class="like-profile" role="img" aria-label="Liked by ${name}" title="Liked by ${name}">${name==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':name==='Annie'?'<img src="/units/images/annie-avatar.png" alt="">':name[0]}</span>`).join('');
 }
 function extraAttributes(unit,expanded) {
   const attributes=standardizedAttributes(unit);
