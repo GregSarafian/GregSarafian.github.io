@@ -1,4 +1,5 @@
-import {setupReview} from './review.js?v=5';
+import { titleCase } from './listing-title.js';
+import {setupReview} from './review.js?v=6';
 import { isAvailableNow } from './listing-status.js';
 import { syncListingHighlights, resetListingHighlights } from './listing-highlights.js?v=2';
 import { standardizedAttributes } from './attributes.js?v=3';
@@ -142,14 +143,14 @@ function observeMiniMaps(units, root=document) {
 }
 function photo(u, withMap=false) {
   const images=(u.images?.length?u.images:[u.imageUrl]).map(safeLink).filter(Boolean),src=images[0];
-  return `<div class="unit-photo" data-gallery="${escape(u.id)}" data-photo-index="0">${src ? `<img src="${escape(src)}" alt="${escape(u.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}<span class="photo-placeholder" ${src ? 'hidden' : ''}>${uiIcon('building')}<span>Photo unavailable</span></span>${images.length>1?`<button type="button" class="photo-prev photo-arrow" data-photo-step="-1" aria-label="Previous photo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><button type="button" class="photo-next photo-arrow" data-photo-step="1" aria-label="Next photo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button><span class="photo-count" aria-live="polite">1 / ${images.length}</span>`:''}${withMap?mapPreview(u):''}</div>`;
+  return `<div class="unit-photo" data-gallery="${escape(u.id)}" data-photo-index="0">${src ? `<img src="${escape(src)}" alt="${escape(titleCase(u.title))}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}<span class="photo-placeholder" ${src ? 'hidden' : ''}>${uiIcon('building')}<span>Photo unavailable</span></span>${images.length>1?`<button type="button" class="photo-prev photo-arrow" data-photo-step="-1" aria-label="Previous photo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><button type="button" class="photo-next photo-arrow" data-photo-step="1" aria-label="Next photo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button><span class="photo-count" aria-live="polite">1 / ${images.length}</span>`:''}${withMap?mapPreview(u):''}</div>`;
 }
 function selectPhoto(gallery, next) {
   const unit=state.units.find(u=>u.id===gallery.dataset.gallery);
   const images=(unit?.images||[]).map(safeLink).filter(Boolean);if(images.length<2)return;
   const index=(next+images.length)%images.length;
   gallery.dataset.photoIndex=index;
-  const img=gallery.querySelector(':scope > img');img.hidden=false;img.src=images[index];img.alt=`${unit.title} — photo ${index+1}`;
+  const img=gallery.querySelector(':scope > img');img.hidden=false;img.src=images[index];img.alt=`${titleCase(unit.title)} — photo ${index+1}`;
   gallery.querySelector('.photo-placeholder').hidden=true;
   gallery.querySelector('.photo-count').textContent=`${index+1} / ${images.length}`;
   const strip=gallery.nextElementSibling;
@@ -203,7 +204,7 @@ let noting=null;
 document.addEventListener('click',event=>{
   const button=event.target.closest('[data-note]');if(!button)return;
   const unit=state.units.find(u=>u.id===button.dataset.note);if(!unit)return;
-  noting=unit.id;$('#note-listing').textContent=unit.title;$('#note-text').value='';$('#note-error').textContent='';$('#note-dialog').showModal();$('#note-text').focus();
+  noting=unit.id;$('#note-listing').textContent=titleCase(unit.title);$('#note-text').value='';$('#note-error').textContent='';$('#note-dialog').showModal();$('#note-text').focus();
 });
 $('#note-form').onsubmit=async event=>{
   event.preventDefault();const button=event.submitter,id=noting;button.disabled=true;
@@ -233,7 +234,7 @@ function extraAttributes(unit,expanded) {
 }
 function card(u,expanded=false) {
   const link = safeLink(u.url);
-  return `<article class="card" data-open="${escape(u.id)}" tabindex="0" aria-label="View ${escape(u.title)}">${photo(u,true)}<div class="listing-heading"><p class="listing-availability"><span class="listing-highlight"${isAvailableNow(u.available)?' data-listing-highlight="green"':''}>${escape(availabilityLabel(u.available))}</span></p><div class="listing-title"><h3>${escape(u.title)}</h3><p class="address">${escape(u.address || u.neighborhood)}</p></div><div class="listing-rent"><strong aria-label="${escape(money(u.price))} per month">${money(u.price)}<span class="rent-period"> / mo</span></strong><span class="rent-share">${uiIcon('people')}<span>${money(u.price/state.guests)} each</span></span></div></div><div class="unit-details" aria-label="Unit attributes"><span class="unit-attribute${state.guests > u.beds ? ' bedrooms-over-capacity' : ''}">${uiIcon('bed')}<span class="listing-highlight"${state.guests>u.beds?' data-listing-highlight="red"':''}>${u.beds === 0 ? 'Studio' : `${u.beds} ${u.beds === 1 ? 'bedroom' : 'bedrooms'}`}</span></span><span class="unit-attribute${u.baths==null?' attribute-unspecified':''}">${uiIcon('bath')}<span>${u.baths!=null?`${u.baths} ${u.baths===1?'bathroom':'bathrooms'}`:'Bathrooms: Not specified'}</span></span><span class="unit-attribute${!u.sqft?' attribute-unspecified':''}">${uiIcon('area')}<span>${u.sqft?`${u.sqft.toLocaleString()} ft²`:'Area: Not specified'}</span></span>${extraAttributes(u,expanded)}</div><div class="card-bottom"><div class="listing-actions" role="group" aria-label="Listing actions"><button type="button" class="like-button" data-like="${escape(u.id)}" aria-label="Like ${escape(u.title)}" aria-pressed="${!!u.likedBy?.[state.user]}">${uiIcon('heart')}</button><button type="button" class="note-button" data-note="${escape(u.id)}" aria-label="Add note to ${escape(u.title)}">${uiIcon('note-plus')}</button><button type="button" class="edit" data-edit="${u.id}" aria-label="Edit ${escape(u.title)}">${uiIcon('pencil')}</button></div><div class="liked-profiles" data-liked-by="${escape(u.id)}">${likedProfiles(u)}</div>${link?`<a class="view-listing" href="${escape(link)}" target="_blank" rel="noopener noreferrer">Original Listing ${uiIcon('arrow-up-right')}</a>`:'<span>Added manually</span>'}</div></article>`;
+  return `<article class="card" data-open="${escape(u.id)}" tabindex="0" aria-label="View ${escape(titleCase(u.title))}">${photo(u,true)}<div class="listing-heading"><p class="listing-availability"><span class="listing-highlight"${isAvailableNow(u.available)?' data-listing-highlight="green"':''}>${escape(availabilityLabel(u.available))}</span></p><div class="listing-title"><h3>${escape(titleCase(u.title))}</h3><p class="address">${escape(u.address || u.neighborhood)}</p></div><div class="listing-rent"><strong aria-label="${escape(money(u.price))} per month">${money(u.price)}<span class="rent-period"> / mo</span></strong><span class="rent-share">${uiIcon('people')}<span>${money(u.price/state.guests)} each</span></span></div></div><div class="unit-details" aria-label="Unit attributes"><span class="unit-attribute${state.guests > u.beds ? ' bedrooms-over-capacity' : ''}">${uiIcon('bed')}<span class="listing-highlight"${state.guests>u.beds?' data-listing-highlight="red"':''}>${u.beds === 0 ? 'Studio' : `${u.beds} ${u.beds === 1 ? 'bedroom' : 'bedrooms'}`}</span></span><span class="unit-attribute${u.baths==null?' attribute-unspecified':''}">${uiIcon('bath')}<span>${u.baths!=null?`${u.baths} ${u.baths===1?'bathroom':'bathrooms'}`:'Bathrooms: Not specified'}</span></span><span class="unit-attribute${!u.sqft?' attribute-unspecified':''}">${uiIcon('area')}<span>${u.sqft?`${u.sqft.toLocaleString()} ft²`:'Area: Not specified'}</span></span>${extraAttributes(u,expanded)}</div><div class="card-bottom"><div class="listing-actions" role="group" aria-label="Listing actions"><button type="button" class="like-button" data-like="${escape(u.id)}" aria-label="Like ${escape(titleCase(u.title))}" aria-pressed="${!!u.likedBy?.[state.user]}">${uiIcon('heart')}</button><button type="button" class="note-button" data-note="${escape(u.id)}" aria-label="Add note to ${escape(titleCase(u.title))}">${uiIcon('note-plus')}</button><button type="button" class="edit" data-edit="${u.id}" aria-label="Edit ${escape(titleCase(u.title))}">${uiIcon('pencil')}</button></div><div class="liked-profiles" data-liked-by="${escape(u.id)}">${likedProfiles(u)}</div>${link?`<a class="view-listing" href="${escape(link)}" target="_blank" rel="noopener noreferrer">Original Listing ${uiIcon('arrow-up-right')}</a>`:'<span>Added manually</span>'}</div></article>`;
 }
 async function renderMap(units) {
   const version=++mapRenderVersion;
@@ -251,9 +252,9 @@ async function renderMap(units) {
       const u=group[0];
       return new kit.Annotation(new kit.Coordinate(u.lat,u.lng),()=>{
         const wrap=document.createElement('div');wrap.className='apple-map-pin'+(u.approximate?' approximate':'');
-        for(const unit of group){const button=document.createElement('button');button.className='map-price';button.textContent=money(unit.price);button.setAttribute('aria-label',`${unit.title}${unit.approximate?', approximate neighborhood location':''}`);button.onclick=()=>openDetails(unit.id);wrap.append(button);}
+        for(const unit of group){const button=document.createElement('button');button.className='map-price';button.textContent=money(unit.price);button.setAttribute('aria-label',`${titleCase(unit.title)}${unit.approximate?', approximate neighborhood location':''}`);button.onclick=()=>openDetails(unit.id);wrap.append(button);}
         return wrap;
-      },{title:group.length>1?`${group.length} listings`:u.title,calloutEnabled:false});
+      },{title:group.length>1?`${group.length} listings`:titleCase(u.title),calloutEnabled:false});
     });
     map.addAnnotations(annotations);
     if(annotations.length)map.showItems([...annotations,...areas],{padding:new kit.Padding(50,50,50,50)});
@@ -296,7 +297,7 @@ function renderDetailNeighbors(id) {
     preview.append(toolbar,content);
     const target=document.createElement('button');target.type='button';target.className='detail-peek-target';
     target.dataset.neighbor=unit.id;target.dataset.direction=direction;
-    target.setAttribute('aria-label',`${direction<0?'Previous':'Next'} listing: ${unit.title}`);
+    target.setAttribute('aria-label',`${direction<0?'Previous':'Next'} listing: ${titleCase(unit.title)}`);
     peek.append(preview,target);host.append(peek);
   }
 }
@@ -324,7 +325,7 @@ function openDetails(id) {
   populateDetailContent(content,unit);
 
   renderDetailNeighbors(id);
-  dialog.setAttribute('aria-label',unit.title);
+  dialog.setAttribute('aria-label',titleCase(unit.title));
   if(!dialog.open){
     const panel=$('.detail-panel');
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -436,7 +437,7 @@ $('#guests-select').onchange=async()=>{
 };
 $('#settings-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const proposed=new URL($('#api-url').value);if(proposed.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(proposed.hostname))throw new Error('Use HTTPS for your server.');api=proposed.origin;const data=await request('/login',{method:'POST',body:JSON.stringify({user:$('#signin-user').value,code:$('#password').value})});token=data.token;state.user=data.user;localStorage.setItem('units-user',data.user);sessionStorage.setItem('units-token',token);localStorage.setItem('units-api',api);$('#password').value='';$('#settings').close();await load();}catch(error){$('#settings-message').textContent=error.message;}finally{button.disabled=false;}};
 $('#logout').onclick=async()=>{try{await request('/logout',{method:'POST'});}catch{}token='';sessionStorage.removeItem('units-token');state.units=[];state.guests=1;state.connected=false;state.user='';$('#settings').close();await load();};
-$('#unit-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const unit=Object.fromEntries(new FormData(e.target));unit.attributes=editorAttributes;unit.images=unit.images.split(/\n/).map(s=>s.trim()).filter(Boolean);unit.imageUrl=unit.images[0]||'';if(unit.beds==='')throw new Error('Select the number of bedrooms.');for(const key of ['price','beds','baths','sqft','lat','lng'])unit[key]=unit[key]===''?null:Number(unit[key]);await request(editing?'/units/'+editing:'/units',{method:editing?'PUT':'POST',body:JSON.stringify(unit)});$('#editor').close();await load();}catch(error){$('#form-error').textContent=error.message;}finally{button.disabled=false;}};
+$('#unit-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const unit=Object.fromEntries(new FormData(e.target));unit.title=titleCase(unit.title);unit.attributes=editorAttributes;unit.images=unit.images.split(/\n/).map(s=>s.trim()).filter(Boolean);unit.imageUrl=unit.images[0]||'';if(unit.beds==='')throw new Error('Select the number of bedrooms.');for(const key of ['price','beds','baths','sqft','lat','lng'])unit[key]=unit[key]===''?null:Number(unit[key]);await request(editing?'/units/'+editing:'/units',{method:editing?'PUT':'POST',body:JSON.stringify(unit)});$('#editor').close();await load();}catch(error){$('#form-error').textContent=error.message;}finally{button.disabled=false;}};
 $('#delete').onclick=async()=>{if(!confirm('Delete this unit? This cannot be undone.'))return;try{await request('/units/'+editing,{method:'DELETE'});$('#editor').close();await load();}catch(e){$('#form-error').textContent=e.message;}};
 $('#editor').addEventListener('close',()=>{importVersion++;});
 $('#import').onclick=async()=>{
