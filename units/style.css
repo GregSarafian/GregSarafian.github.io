@@ -367,7 +367,6 @@ header { justify-content: flex-end; }
 .stats strong, .price-row strong, #guest-count { font-variant-numeric: tabular-nums; }
 
 /* Guest total is always visible in the navigation dropdown. */
-#guests-select { height: 38px; min-width: 108px; padding: 0 30px 0 14px; border-radius: 999px; background-color: var(--control); box-shadow: var(--control-shadow); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; cursor: pointer; }
 #guests-select:disabled { cursor: default; color: var(--muted); }
 .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 800px) {
@@ -379,7 +378,6 @@ header { justify-content: flex-end; }
   .top-nav .brand-icon { display: none; }
   .top-nav .nav-actions { gap: 6px; }
   .nav-actions #add { padding: 9px 10px; font-size: 13px; }
-  #guests-select { min-width: 98px; padding-left: 12px; padding-right: 26px; font-size: 13px; }
 }
 
 /* Equal outer tracks center the city selector independently of the actions. */
@@ -1058,10 +1056,10 @@ dialog { overscroll-behavior: contain; }
 #results .compact-attributes .unit-attribute { align-items: center; gap: 6px; }
 #results .compact-attributes .ui-icon { width: 18px; height: 18px; flex-basis: 18px; margin-top: 0; }
 
-.toolbar .filters #guests-select { width: auto; min-width: 154px; padding-left: 16px; padding-right: 36px; font-size: 14px; font-weight: 500; }
+.toolbar .filters #guests-select { width: auto; min-width: 154px; }
 @media (max-width: 600px) {
   .toolbar .filters .rent-divide-filter { grid-column: 1 / -1; }
-  .toolbar .filters #guests-select { width: 100%; min-width: 0; font-size: 16px; }
+  .toolbar .filters #guests-select { width: 100%; min-width: 0; }
 }
 
 .unit-photo .photo-listing-link { position: absolute; right: 12px; bottom: 12px; z-index: 6; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: rgb(0 0 0 / 48%); color: #fff; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); transition: transform 160ms ease; }
