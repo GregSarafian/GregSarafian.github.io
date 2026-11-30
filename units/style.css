@@ -1119,3 +1119,9 @@ dialog { overscroll-behavior: contain; }
 .card-note-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; font-weight: 400; line-height: 1.5; }
 
 .card-note-author .like-profile { width: 22px; height: 22px; border: 0; font-size: 10px; }
+
+.card-note-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.card-note-header .card-note-author { margin-bottom: 0; }
+#results .card-note-edit { padding: 4px 0 4px 8px; min-height: 28px; border: 0; background: transparent; box-shadow: none; color: var(--secondary); font-size: 12px; font-weight: 500; }
+#results .card-note-edit:hover { background: transparent; color: var(--text); scale: 1; text-decoration: underline; }
+#results .card-bottom .listing-actions:empty { display: none; }
