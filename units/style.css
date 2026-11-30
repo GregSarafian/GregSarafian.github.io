@@ -1070,3 +1070,10 @@ dialog { overscroll-behavior: contain; }
 .unit-photo .photo-listing-link:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 @media (pointer: coarse) { .unit-photo .photo-listing-link { width: 44px; height: 44px; } }
 @media (prefers-reduced-motion: reduce) { .unit-photo .photo-listing-link { transition: none; } }
+
+.card-bottom .listing-actions .like-button { width: auto; flex-basis: auto; padding: 0 8px; gap: 6px; border-radius: 999px; }
+.card-bottom .like-button .liked-profiles { flex: 0 0 auto; }
+.card-bottom .like-button .liked-profiles:empty { display: none; }
+#results .card-bottom .listing-actions { flex: 1 1 100%; width: 100%; }
+#results .card-bottom .listing-actions .note-button { flex: 1 1 auto; width: auto; gap: 8px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 500; }
+@media (max-width: 600px) { .card-bottom .listing-actions .like-button { padding: 0 10px; } }
