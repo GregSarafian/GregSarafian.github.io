@@ -1309,3 +1309,23 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 .notification-switch[aria-checked="true"] span { transform: translateX(16px); background: var(--surface); }
 #notifications-message { margin: 0 0 14px; font-size: 11px; line-height: 1.5; color: var(--muted); }
 @media(prefers-reduced-motion:reduce) { .notification-switch span { transition: none; } }
+
+/* Mobile sorting and filtering share the same live controls as desktop. */
+#mobile-filters-button { display: none; }
+#mobile-filters-dialog { width: min(440px, calc(100vw - 24px)); }
+#mobile-filters-dialog .dialog-heading h2 { font-size: 20px; }
+#mobile-filter-controls { display: flex; flex-direction: column; align-items: stretch; }
+#mobile-filter-controls .filters { display: flex; flex-direction: column; gap: 16px; }
+#mobile-filter-controls .filters label { display: flex; flex-direction: column; gap: 8px; }
+#mobile-filter-controls label > .sr { position: static; width: auto; height: auto; clip: auto; clip-path: none; overflow: visible; white-space: normal; font-size: 13px; color: var(--secondary); }
+#mobile-filter-controls .filters select, #mobile-filter-controls #budget-button { width: 100%; height: 44px; min-height: 44px; font-size: 16px; }
+#mobile-filter-controls .results-bar { margin: 8px 0 0; }
+#mobile-filter-controls .sort-label > span { display: inline; white-space: nowrap; }
+#mobile-filter-controls .sort-label { height: 44px; }
+#mobile-filters-dialog .dialog-actions { position: sticky; bottom: -20px; background: var(--surface); padding-bottom: env(safe-area-inset-bottom); }
+#mobile-filters-dialog .dialog-actions button { width: 100%; min-height: 44px; }
+@media (max-width: 600px) {
+ #listing-toolbar { flex-wrap: nowrap; justify-content: space-between; }
+ #mobile-filters-button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; border-radius: 999px; background: var(--control); border: 1px solid var(--control-outline); color: var(--text); font-size: 14px; font-weight: 500; padding: 0 16px; }
+ #mobile-filters-button .ui-icon { width: 20px; height: 20px; }
+}

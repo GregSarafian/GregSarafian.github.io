@@ -459,7 +459,7 @@ window.addEventListener('resize',positionBudget);
 window.visualViewport?.addEventListener('resize',positionBudget);
 window.visualViewport?.addEventListener('scroll',positionBudget);
 window.addEventListener('scroll',positionBudget,true);
-$('#budget-button').onclick=()=>{ if($('#budget-dialog').open){$('#budget-dialog').close();return;} $('#budget-min').value=state.budget.min||''; $('#budget-max').value=state.budget.max??''; $('#budget-error').textContent=''; paintBudget(); $('#budget-dialog').show(); $('#budget-button').setAttribute('aria-expanded','true'); positionBudget(); };
+$('#budget-button').onclick=()=>{ if($('#budget-dialog').open){$('#budget-dialog').close();return;} $('#budget-min').value=state.budget.min||''; $('#budget-max').value=state.budget.max??''; $('#budget-error').textContent=''; paintBudget(); $('#mobile-filters-dialog').open?$('#budget-dialog').showModal():$('#budget-dialog').show(); $('#budget-button').setAttribute('aria-expanded','true'); positionBudget(); };
 $('#budget-low').oninput=()=>{const upper=$('#budget-max').value===''?budgetCeiling:Number($('#budget-max').value);$('#budget-min').value=Math.min(Number($('#budget-low').value),upper);paintBudget();};
 $('#budget-high').oninput=()=>{const value=Math.max(Number($('#budget-high').value),Number($('#budget-min').value)||0);$('#budget-max').value=value===budgetCeiling?'':value;paintBudget();};
 for(const id of ['budget-min','budget-max'])$('#'+id).addEventListener('input',paintBudget);
@@ -571,3 +571,18 @@ document.addEventListener('click',event=>{if(!event.target.closest('.nav-search'
 $('#search').addEventListener('keydown',event=>{if(event.key==='Escape'||event.key==='Enter'){event.preventDefault();closeNavSearch();searchButton.focus();}});
 $('#search').addEventListener('input',()=>{searchButton.classList.toggle('has-query',!!$('#search').value);searchButton.setAttribute('aria-label',$('#search').value?'Search units, filter active':'Search units');});
 window.addEventListener('resize',positionNavSearch);
+
+// Move the existing controls rather than duplicating their state or event handlers.
+const mobileFiltersMedia=matchMedia('(max-width: 600px)');
+const filterToolbar=$('#listing-toolbar'),filterFields=filterToolbar.querySelector('.filters'),sortFields=filterToolbar.querySelector('.results-bar');
+const mobileFilters=$('#mobile-filters-dialog'),mobileControls=$('#mobile-filter-controls');
+function arrangeFilters(){
+ $('#budget-dialog').close();
+ if(mobileFiltersMedia.matches){mobileControls.append(filterFields,sortFields);}
+ else {mobileFilters.close();filterToolbar.insertBefore(filterFields,filterToolbar.querySelector('.views'));filterToolbar.insertBefore(sortFields,filterToolbar.querySelector('.views'));}
+}
+$('#mobile-filters-button').onclick=()=>{closeNavSearch();mobileFilters.showModal();};
+mobileFilters.addEventListener('click',event=>{if(event.target===mobileFilters){const r=mobileFilters.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)mobileFilters.close();}});
+mobileFilters.addEventListener('close',()=>{$('#budget-dialog').close();});
+mobileFiltersMedia.addEventListener('change',arrangeFilters);
+arrangeFilters();
