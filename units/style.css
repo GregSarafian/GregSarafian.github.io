@@ -750,7 +750,7 @@ header { justify-content: flex-end; }
 @media (max-width: 600px) { .city-nav, .city-nav #cities { gap: 2px; } .city-nav .nav, .city-nav .nav.active { min-width: 44px; padding-left: 8px; padding-right: 8px; } }
 
 /* Full-window stage for the focused listing. */
-#unit-detail { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; overflow: hidden; background: transparent; box-shadow: none; }
+#unit-detail { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; overflow: clip; background: transparent; box-shadow: none; }
 #unit-detail[open] { display: flex; align-items: center; justify-content: center; }
 .detail-panel { position: relative; z-index: 2; width: min(1120px, calc(100vw - 144px)); max-height: 96dvh; overflow-y: auto; overscroll-behavior: contain; border-radius: 20px; background: var(--surface); box-shadow: var(--floating-shadow); }
 

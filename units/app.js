@@ -341,10 +341,13 @@ function openDetails(id) {
     const panel=$('.detail-panel');
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
     const version=++detailTransition;
-    if(!reduced)dialog.classList.add('detail-opening');
+    // Native dialog autofocus must run while the panel is at its final position.
+    // Focusing a translated-offscreen child can scroll the dialog stage itself.
     dialog.showModal();
-    panel.scrollTop=0;
     $('#detail-edit').focus({preventScroll:true});
+    dialog.scrollTop=0;
+    panel.scrollTop=0;
+    if(!reduced)dialog.classList.add('detail-opening');
     if(!reduced){
       // Let the top layer and its final dimensions settle before starting the
       // compositor-only motion. The opening class holds it below the viewport.
