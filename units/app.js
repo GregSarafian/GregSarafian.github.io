@@ -85,7 +85,6 @@ function render() {
   $('#neighborhood').value = [...$('#neighborhood').options].some(o=>o.value===neighborhood) ? neighborhood : '';
   const units = filtered();
   $('#guests-select').value = String(state.guests);
-  $('#guest-badge').textContent = String(state.guests);
   $('#guests-select').disabled = !state.connected;
   $('#results').className = state.view === 'list' ? 'list' : '';
   $('#results').hidden = state.view === 'map'; $('#map').hidden = state.view !== 'map'; $('#map-note').hidden = state.view !== 'map';

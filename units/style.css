@@ -1057,3 +1057,9 @@ dialog { overscroll-behavior: contain; }
 #results .card .compact-attributes { display: flex; flex-wrap: wrap; gap: 18px; font-size: 12px; line-height: 18px; color: var(--secondary); }
 #results .compact-attributes .unit-attribute { align-items: center; gap: 6px; }
 #results .compact-attributes .ui-icon { width: 18px; height: 18px; flex-basis: 18px; margin-top: 0; }
+
+.toolbar .filters #guests-select { width: auto; min-width: 154px; padding-left: 16px; padding-right: 36px; font-size: 14px; font-weight: 500; }
+@media (max-width: 600px) {
+  .toolbar .filters .rent-divide-filter { grid-column: 1 / -1; }
+  .toolbar .filters #guests-select { width: 100%; min-width: 0; font-size: 16px; }
+}
