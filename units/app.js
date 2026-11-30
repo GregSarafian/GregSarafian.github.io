@@ -181,6 +181,8 @@ function selectPhoto(gallery, next) {
   }
 }
 document.addEventListener('click',event=>{
+  const tile=event.target.closest('[data-detail-photo]');
+  if(tile){const gallery=tile.closest('.detail-gallery').querySelector('[data-gallery]');selectPhoto(gallery,Number(tile.dataset.detailPhoto));return;}
   const button=event.target.closest('[data-photo-step],.photo-thumbnails button');if(!button)return;
   const gallery=button.closest('[data-gallery]')||button.closest('.photo-thumbnails').previousElementSibling;
   selectPhoto(gallery,button.hasAttribute('data-photo-step')?Number(gallery.dataset.photoIndex)+Number(button.dataset.photoStep):Number(button.dataset.photoIndex));
@@ -308,13 +310,23 @@ function clearDetailMaps() {
 }
 let detailTransition=0, detailMoving=false, detailRefreshPending=false;
 function populateDetailContent(content,unit) {
-  content.innerHTML=card(unit,true)+`<section class="detail-extra"><dl><div><dt>Location</dt><dd>${escape([unit.neighborhood,unit.city].filter(Boolean).join(', '))}</dd></div><div><dt>Status</dt><dd>${escape(unit.status||'—')}</dd></div><div><dt>Available from</dt><dd>${escape(unit.available||'Not specified')}</dd></div></dl>${unit.sourceNotes?`<h3>About this listing</h3><p class="detail-notes">${escape(unit.sourceNotes)}</p>`:''}${unit.notes?`<h3>Existing listing notes</h3><p class="detail-notes">${escape(unit.notes)}</p>`:''}${['Greg','Annie','John'].filter(name=>unit.notesBy?.[name]).map(name=>`<h3>${escape(name)}’s note</h3><p class="detail-notes">${escape(unit.notesBy[name])}</p>`).join('')}</section>`;
-  const cardNode=content.querySelector('.card');cardNode.removeAttribute('data-open');cardNode.removeAttribute('tabindex');cardNode.removeAttribute('aria-label');
-
+  const existing=document.createElement('div');existing.innerHTML=card(unit,true);
   const images=(unit.images?.length?unit.images:[unit.imageUrl]).map(safeLink).filter(Boolean);
-  if(images.length>1)content.querySelector('[data-gallery]').insertAdjacentHTML('afterend',`<div class="photo-thumbnails" role="group" aria-label="Listing photos">${images.map((src,index)=>`<button type="button" data-photo-index="${index}" aria-label="Show photo ${index+1} of ${images.length}" aria-pressed="${index===0}"><img src="${escape(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></button>`).join('')}</div>`);
-
+  const attrs=existing.querySelector('.unit-details');
+  const core=[...attrs.children].slice(0,3).map(node=>node.outerHTML).join('');
+  const amenities=[...attrs.children].slice(3).map(node=>node.outerHTML).join('');
+  const link=safeLink(unit.url);
+  content.innerHTML=`<header class="detail-heading"><div><p class="listing-availability"><span class="listing-highlight"${isAvailableNow(unit.available)?' data-listing-highlight="green"':''}>${escape(availabilityLabel(unit.available))}</span></p><h1>${escape(titleCase(unit.title))}</h1><p class="detail-location-label">${escape([unit.neighborhood,unit.city].filter(Boolean).join(', '))}</p></div>${photoLikeButton(unit)}</header>
+    <div class="detail-gallery${images.length<3?' detail-gallery-simple':''}"><div class="detail-gallery-main">${photo(unit)}${images.length>1?`<div class="photo-thumbnails" role="group" aria-label="Listing photos">${images.map((src,index)=>`<button type="button" data-photo-index="${index}" aria-label="Show photo ${index+1} of ${images.length}" aria-pressed="${index===0}"><img src="${escape(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></button>`).join('')}</div>`:''}</div>${images.length>=3?`<div class="detail-gallery-tiles">${images.slice(1,5).map((src,index)=>`<button type="button" data-detail-photo="${index+1}" aria-label="Show photo ${index+2} of ${images.length}"><img src="${escape(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></button>`).join('')}</div>`:''}</div>
+    <div class="detail-columns"><div class="detail-body">
+      <section class="detail-section detail-overview"><h2>${escape(unit.neighborhood||unit.city)}</h2><div class="unit-details detail-core">${core}</div></section>
+      ${unit.sourceNotes?`<section class="detail-section"><h2>About this listing</h2><p class="detail-notes">${escape(unit.sourceNotes)}</p></section>`:''}
+      <section class="detail-section"><h2>What this place offers</h2><div class="unit-details detail-amenities">${amenities}</div></section>
+      <section class="detail-section detail-notes-section"><div class="detail-section-heading"><h2>Notes</h2>${!unit.notesBy?.[state.user]?`<button type="button" data-note="${escape(unit.id)}">${uiIcon('note-plus')} Add Note</button>`:''}</div>${cardNotes(unit)}${unit.notes?`<p class="detail-notes">${escape(unit.notes)}</p>`:''}</section>
+      <section class="detail-section detail-location"><h2>Location</h2><p>${escape([unit.address,unit.neighborhood,unit.city].filter(Boolean).join(', '))}</p>${mapPreview(unit)}${neighborhoodLocation(unit)?'<p class="detail-location-disclaimer">Approximate area. Exact address is not specified.</p>':''}</section>
+    </div><aside class="detail-summary"><div class="detail-summary-box">${existing.querySelector('.listing-rent').outerHTML}<div class="detail-summary-row">${uiIcon('calendar')}<span>${escape(availabilityLabel(unit.available))}</span></div><div class="detail-summary-row">${uiIcon('people')}<span>Divided between ${state.guests} ${state.guests===1?'person':'people'}</span></div>${unit.status?`<div class="detail-summary-status">${escape(unit.status)}</div>`:''}${link?`<a class="view-listing" href="${escape(link)}" target="_blank" rel="noopener noreferrer">Original Listing ${uiIcon('arrow-up-right')}</a>`:'<p>Added manually</p>'}</div></aside></div>`;
 }
+
 function renderDetailNeighbors(id) {
   const units=filtered(),index=units.findIndex(unit=>unit.id===id);
   const neighbors=index<0?[]:[{unit:units[index-1],direction:-1},{unit:units[index+1],direction:1}];
