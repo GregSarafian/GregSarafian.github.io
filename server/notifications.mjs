@@ -29,7 +29,7 @@ export async function notifyNewListings(env,report,runId,fetcher=fetch){
   if(await env.DB.prepare('SELECT sent_at FROM push_deliveries WHERE run_id=? AND endpoint=?').bind(runId,row.endpoint).first())continue;
   try{
    const subscription=await validateSubscription(JSON.parse(row.subscription));
-   const data=JSON.stringify({title:'Units · Auto Scan',body:`${report.added} new ${report.added===1?'listing is':'listings are'} ready to review.`,tag:'units-scan-'+runId,url:'/units/#review'});
+   const data=JSON.stringify({title:'Auto Scan',body:`${report.added} new ${report.added===1?'listing is':'listings are'} ready to review.`,tag:'units-scan-'+runId,url:'/units/#review'});
    const payload=await buildPushPayload({data,options:{ttl:86400}},subscription,keys);
    const response=await fetcher(subscription.endpoint,{...payload,redirect:'error',signal:AbortSignal.timeout(15000)});
    if(response.status===404||response.status===410){await env.DB.prepare('DELETE FROM push_subscriptions WHERE endpoint=?').bind(row.endpoint).run();continue;}
