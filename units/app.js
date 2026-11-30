@@ -308,7 +308,7 @@ async function renderMap(units) {
 function clearDetailMaps() {
   for(let i=miniMaps.length-1;i>=0;i--)if($('#detail-content').contains(miniMaps[i].element)){miniMaps[i].destroy();miniMaps.splice(i,1);}
 }
-let detailTransition=0, detailMoving=false, detailRefreshPending=false;
+let detailTransition=0, detailRefreshPending=false;
 function populateDetailContent(content,unit) {
   const existing=document.createElement('div');existing.innerHTML=card(unit,true);
   const images=(unit.images?.length?unit.images:[unit.imageUrl]).map(safeLink).filter(Boolean);
@@ -327,46 +327,6 @@ function populateDetailContent(content,unit) {
     </div><aside class="detail-summary"><div class="detail-summary-box">${existing.querySelector('.listing-rent').outerHTML}<div class="detail-summary-row">${uiIcon('calendar')}<span>${escape(availabilityLabel(unit.available))}</span></div><div class="detail-summary-row">${uiIcon('people')}<span>Divided between ${state.guests} ${state.guests===1?'person':'people'}</span></div>${unit.status?`<div class="detail-summary-status">${escape(unit.status)}</div>`:''}${link?`<a class="view-listing" href="${escape(link)}" target="_blank" rel="noopener noreferrer">Original Listing ${uiIcon('arrow-up-right')}</a>`:'<p>Added manually</p>'}</div></aside></div>`;
 }
 
-function renderDetailNeighbors(id) {
-  const units=filtered(),index=units.findIndex(unit=>unit.id===id);
-  const neighbors=index<0?[]:[{unit:units[index-1],direction:-1},{unit:units[index+1],direction:1}];
-  const host=$('#detail-neighbors');host.replaceChildren();
-  for(const [selector,offset] of [['#detail-previous',-1],['#detail-next',1]]) {
-    const button=$(selector),neighbor=index<0?null:units[index+offset];
-    button.disabled=!neighbor;button.onclick=()=>{if(neighbor)switchDetail(neighbor.id,offset);};
-  }
-  for(const {unit,direction} of neighbors.filter(({unit})=>unit)) {
-    const peek=document.createElement('div');
-    peek.className=`detail-peek ${direction<0?'previous':'next'}`;
-    const preview=document.createElement('div');
-    preview.className='detail-peek-preview';preview.inert=true;preview.setAttribute('aria-hidden','true');
-    const toolbar=$('.detail-panel .detail-toolbar').cloneNode(true);
-    toolbar.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));
-    const content=document.createElement('div');content.className='detail-view-content';
-    populateDetailContent(content,unit);
-    // Offscreen previews do not create additional interactive map instances.
-    content.querySelectorAll('.photo-map').forEach(map=>map.remove());
-    preview.append(toolbar,content);
-    const target=document.createElement('button');target.type='button';target.className='detail-peek-target';
-    target.dataset.neighbor=unit.id;target.dataset.direction=direction;
-    target.setAttribute('aria-label',`${direction<0?'Previous':'Next'} listing: ${titleCase(unit.title)}`);
-    peek.append(preview,target);host.append(peek);
-  }
-}
-async function switchDetail(id,direction) {
-  if(detailMoving)return;
-  detailMoving=true;const version=++detailTransition,panel=$('.detail-panel');
-  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  try {
-    if(!reduced)await panel.animate([{transform:'translateX(0)',opacity:1},{transform:`translateX(${-direction*90}px)`,opacity:0}],{duration:160,easing:'ease-in',fill:'forwards'}).finished;
-    if(version!==detailTransition||!$('#unit-detail').open)return;
-    panel.getAnimations().forEach(animation=>animation.cancel());
-    openDetails(id);panel.scrollTop=0;
-    if(!reduced)await panel.animate([{transform:`translateX(${direction*120}px)`,opacity:0},{transform:'translateX(0)',opacity:1}],{duration:240,easing:'cubic-bezier(.22,.8,.25,1)'}).finished;
-    $('#detail-edit').focus({preventScroll:true});
-  } catch {} finally {if(version===detailTransition)detailMoving=false;}
-}
-$('#detail-neighbors').addEventListener('click',event=>{const button=event.target.closest('[data-neighbor]');if(button)switchDetail(button.dataset.neighbor,Number(button.dataset.direction));});
 function openDetails(id) {
   const unit=state.units.find(u=>u.id===id);if(!unit)return;
   const dialog=$('#unit-detail'),content=$('#detail-content');
@@ -376,28 +336,33 @@ function openDetails(id) {
   clearDetailMaps();
   populateDetailContent(content,unit);
 
-  renderDetailNeighbors(id);
   dialog.setAttribute('aria-label',titleCase(unit.title));
   if(!dialog.open){
     const panel=$('.detail-panel');
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
     const version=++detailTransition;
-    // Install the starting transform before showModal can paint or focus content.
-    const animation=reduced?null:panel.animate([
-      {transform:'translate3d(0, calc(50dvh + 50%), 0)'},
-      {transform:'translate3d(0, 0, 0)'}
-    ],{duration:480,easing:'cubic-bezier(.22,1,.36,1)',fill:'both'});
-    if(animation){detailMoving=true;dialog.classList.add('detail-opening');}
+    if(!reduced)dialog.classList.add('detail-opening');
     dialog.showModal();
-    $('#detail-edit').focus({preventScroll:true});panel.scrollTop=0;
-    if(animation){
-      animation.finished.then(()=>{
+    panel.scrollTop=0;
+    $('#detail-edit').focus({preventScroll:true});
+    if(!reduced){
+      // Let the top layer and its final dimensions settle before starting the
+      // compositor-only motion. The opening class holds it below the viewport.
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{
         if(version!==detailTransition||!dialog.open)return;
-        animation.cancel();
-        detailMoving=false;dialog.classList.remove('detail-opening');
-        if(detailRefreshPending){detailRefreshPending=false;openDetails(viewing);}
-        else {observeMiniMaps([unit],content);syncListingHighlights();}
-      }).catch(()=>{});
+        const distance=window.innerHeight;
+        const animation=panel.animate([
+          {transform:`translate3d(0, ${distance}px, 0)`},
+          {transform:'translate3d(0, 0, 0)'}
+        ],{duration:420,easing:'cubic-bezier(.22,.85,.25,1)',fill:'both'});
+        animation.finished.then(()=>{
+          if(version!==detailTransition||!dialog.open)return;
+          dialog.classList.remove('detail-opening');
+          animation.cancel();
+          if(detailRefreshPending){detailRefreshPending=false;openDetails(viewing);}
+          else {observeMiniMaps([unit],content);syncListingHighlights();}
+        }).catch(()=>{});
+      }));
       return;
     }
   }
@@ -412,7 +377,7 @@ $('#unit-detail').addEventListener('click',event=>{
   if(detailBackdropPress&&event.target===event.currentTarget)event.currentTarget.close();
   detailBackdropPress=false;
 });
-$('#unit-detail').addEventListener('close',()=>{detailTransition++;detailMoving=false;detailRefreshPending=false;$('#unit-detail').classList.remove('detail-opening');$('.detail-panel').getAnimations().forEach(animation=>animation.cancel());clearDetailMaps();$('#detail-content').replaceChildren();$('#detail-neighbors').replaceChildren();viewing=null;syncListingHighlights();});
+$('#unit-detail').addEventListener('close',()=>{detailTransition++;detailRefreshPending=false;$('#unit-detail').classList.remove('detail-opening');$('.detail-panel').getAnimations().forEach(animation=>animation.cancel());clearDetailMaps();$('#detail-content').replaceChildren();viewing=null;syncListingHighlights();});
 $('#detail-edit').onclick=()=>{const id=viewing;$('#unit-detail').close();openEditor(id);};
 function syncCountOptions() {
   for(const name of ['beds','baths']) {
