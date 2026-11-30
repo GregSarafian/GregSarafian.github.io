@@ -24,7 +24,7 @@ aside .eyebrow{margin:0 12px 12px}
 aside .eyebrow:not(:first-child){margin-top:24px}
 .nav{display:flex;align-items:center;justify-content:space-between;text-align:left;width:100%;border:0;border-radius:8px;margin-bottom:5px;background:none;color:var(--secondary);font-size:14px;padding:13px 12px}
 .nav.active{background:var(--selected);color:var(--text)}
-.nav span{font-size:12px;opacity:.65}
+.nav span{font-size:12px}
 .sidebar-bottom{margin-top:auto;border:1px solid var(--line);border-radius:14px;padding:22px 17px;background:radial-gradient(ellipse at top left,#34303f,transparent 80%)}
 .split-icon{font-size:40px;color:var(--secondary)}
 .sidebar-bottom h3{font-size:16px;font-weight:500;line-height:1.4}
