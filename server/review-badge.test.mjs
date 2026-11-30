@@ -13,11 +13,11 @@ test('scan badge stays active outside the dialog and restores counts after compl
  globalThis.setTimeout=(callback,delay)=>{scheduled={callback,delay};return 1;};globalThis.clearTimeout=()=>{};
  try{
   let signedIn=true,data={cloudRun:{state:'running'},candidates:[]};
-  const refresh=setupReview(async()=>data,()=>{},()=> 'San Diego',()=>signedIn);
+  let activity;const refresh=setupReview(async()=>data,()=>{},()=> 'San Diego',()=>signedIn,value=>{activity=value;});
   await refresh();assert.equal(badge.hidden,false);assert.ok(classes.has('is-scanning'));assert.equal(scheduled.delay,15000);
   data={cloudRun:{state:'completed'},candidates:[{},{}]};await scheduled.callback();
   assert.equal(classes.has('is-scanning'),false);assert.equal(badge.textContent,'2');assert.equal(badge.hidden,false);assert.equal(scheduled.delay,60000);
-  data.candidates=[];await refresh();assert.equal(badge.hidden,true);
+  data.candidates=[];data.cityActivity={Austin:{running:true,count:3}};await refresh();assert.equal(badge.hidden,true);assert.equal(activity.Austin.running,true);assert.equal(activity.Austin.count,3);assert.equal(scheduled.delay,15000);
   signedIn=false;await refresh();assert.equal(badge.hidden,true);
  }finally{globalThis.document=oldDocument;globalThis.setTimeout=oldSet;globalThis.clearTimeout=oldClear;}
 });

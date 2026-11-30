@@ -1,7 +1,7 @@
 import {setupNotifications} from './notifications.js?v=2';
 import {beginLoading,endLoading,finishLoading,mapLoading,setupMediaLoading,showWorkspace,listingSample} from './loading.js?v=2';
 import { titleCase } from './listing-title.js';
-import {setupReview} from './review.js?v=14';
+import {setupReview} from './review.js?v=15';
 import { isAvailableNow } from './listing-status.js';
 import { syncListingHighlights, resetListingHighlights } from './listing-highlights.js?v=3';
 import { standardizedAttributes } from './attributes.js?v=3';
@@ -14,7 +14,7 @@ const cities = ['San Diego', 'New York', 'San Francisco', 'Hawaii', 'Austin'];
 const cityShortNames = { 'San Diego': 'SD', 'New York': 'NYC', 'San Francisco': 'SF', 'Mexico City': 'CDMX', 'Hawaii': 'HI', 'Austin': 'ATX' };
 const cityIcons = { 'San Diego': 'san-diego', 'New York': 'new-york', 'San Francisco': 'san-francisco', 'Mexico City': 'mexico-city', 'Hawaii': 'hawaii', 'Austin': 'austin' };
 const cityIcon = city => `<img class="city-art" src="/units/icons/${cityIcons[city]}.svg?v=3" alt="" width="32" height="32">`;
-const state = { units: [], guests: 1, city: 'San Diego', view: 'cards', connected: false, user: '', allowedCities: [], budget: {min: 0, max: null} };
+const state = { units: [], guests: 1, city: 'San Diego', view: 'cards', reviewActivity: {}, connected: false, user: '', allowedCities: [], budget: {min: 0, max: null} };
 let api = localStorage.getItem('units-api') || window.UNITS_API;
 let token = sessionStorage.getItem('units-token') || '';
 let editing = null, viewing = null, map;
@@ -29,7 +29,7 @@ async function request(path, options = {}) {
   if (!res.ok) {const error=new Error(data.error || 'The server could not complete this request.');error.status=res.status;throw error;}
   return data;
 }
-const refreshReview=setupReview(request,load,()=>state.city==='Austin'?'Austin':'San Diego',()=>state.connected);
+const refreshReview=setupReview(request,load,()=>state.city==='Austin'?'Austin':'San Diego',()=>state.connected,activity=>{state.reviewActivity=activity;updateCityBadges();});
 const syncNotifications=setupNotifications(request,()=>state.connected);
 function openNotificationReview(){
  if(!state.connected)return;
@@ -78,6 +78,15 @@ function filtered() {
   const items = state.units.filter(u => (!state.city || u.city === state.city) && (!$('#neighborhood').value || u.neighborhood === $('#neighborhood').value) && (bed === '' || (bed === '4' ? u.beds >= 4 : u.beds === Number(bed))) && (!likedBy || (likedBy==='any' ? ['Greg','Annie','John'].some(name=>u.likedBy?.[name]) : !!u.likedBy?.[likedBy])) && withinBudget(u.price, state.budget) && (!$('#status').value || u.status === $('#status').value) && [u.title,u.address,u.neighborhood,u.city,u.notes].join(' ').toLowerCase().includes(query));
   return items.sort((a,b) => ({ 'price-asc': a.price-b.price, 'price-desc': b.price-a.price, beds: b.beds-a.beds, size: (b.sqft||0)-(a.sqft||0), recent: b.createdAt.localeCompare(a.createdAt) }[$('#sort').value]));
 }
+function updateCityBadges(){
+ for(const tab of document.querySelectorAll('#cities [data-city]')){
+  const {count=0,running=false}=state.reviewActivity[tab.dataset.city]||{};
+  const badge=tab.querySelector('.city-review-badge');
+  badge.classList.toggle('is-scanning',running);badge.textContent=running?'':String(count);badge.hidden=!running&&!count;
+  const label=tab.dataset.city+(running?', scanning in progress':count?`, ${count} ${count===1?'listing':'listings'} to review`:'');
+  tab.setAttribute('aria-label',label);tab.title=label;
+ }
+}
 function updateCityIndicator() {
   const nav=$('.city-nav'), active=nav.querySelector('.nav.active');
   if(!active)return;
@@ -99,8 +108,8 @@ function render() {
   const {min,max}=state.budget;
   $('#budget-button').innerHTML = `${max!==null ? (min ? money(min)+' – '+money(max) : 'Up to '+money(max)) : min ? money(min)+'+' : 'Budget'}`;
   $('#budget-button').classList.toggle('is-filtered', min>0 || max!==null);
-  $('#cities').innerHTML = cities.filter(city=>state.allowedCities.includes(city)).map(city => `<button class="nav ${state.city === city ? 'active' : ''}" data-city="${city}" aria-label="${city}" title="${city}"><span class="city-label">${cityIcon(city)}<span class="city-name-full">${city}</span><span class="city-name-short" aria-hidden="true">${cityShortNames[city]}</span></span><span class="city-count">${state.units.filter(u=>u.city===city).length}</span></button>`).join('');
-  updateCityIndicator();
+  $('#cities').innerHTML = cities.filter(city=>state.allowedCities.includes(city)).map(city => `<button class="nav ${state.city === city ? 'active' : ''}" data-city="${city}" aria-label="${city}" title="${city}"><span class="city-label"><span class="city-icon-wrap">${cityIcon(city)}<span class="review-badge city-review-badge" hidden aria-hidden="true"></span></span><span class="city-name-full">${city}</span><span class="city-name-short" aria-hidden="true">${cityShortNames[city]}</span></span><span class="city-count">${state.units.filter(u=>u.city===city).length}</span></button>`).join('');
+  updateCityIndicator();updateCityBadges();
   const neighborhood = $('#neighborhood').value;
   $('#neighborhood').innerHTML = '<option value="">All neighborhoods</option>' + [...new Set(state.units.filter(u => !state.city || u.city === state.city).map(u => u.neighborhood))].sort().map(n => `<option>${escape(n)}</option>`).join('');
   $('#neighborhood').value = [...$('#neighborhood').options].some(o=>o.value===neighborhood) ? neighborhood : '';

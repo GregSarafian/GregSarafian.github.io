@@ -2,17 +2,18 @@ import {beginLoading,finishLoading,endLoading} from './loading.js?v=2';
 import { titleCase } from './listing-title.js';
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=value=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(value);
-export function setupReview(request,onSaved,getCity=()=> 'San Diego',isSignedIn=()=>true) {
+export function setupReview(request,onSaved,getCity=()=> 'San Diego',isSignedIn=()=>true,onActivity=()=>{}) {
  const dialog=document.querySelector('#review-dialog'),body=document.querySelector('#review-body'),status=document.querySelector('#review-status'),button=document.querySelector('#review-button');
  const badge=button.querySelector('.review-badge'),scanButton=document.querySelector('#scan-now');
- let poll,starting=false,running=false,count=0,revision=0;
+ let poll,starting=false,running=false,count=0,revision=0,activity={};
  function paintBadge(){
   const busy=running||starting;
   badge.classList.toggle('is-scanning',busy);badge.textContent=busy?'':String(count);badge.hidden=!busy&&count===0;
   button.setAttribute('aria-label',busy?'Auto Scan, scanning in progress':`Auto Scan, ${count} ${count===1?'listing':'listings'} to review`);
   button.title=busy?'Scanning…':'Auto Scan';
+  onActivity({...activity,[getCity()]:{count,running:busy}});
  }
- function schedulePoll(){clearTimeout(poll);if(isSignedIn())poll=setTimeout(()=>refresh(dialog.open).catch(error=>{if(dialog.open)status.textContent=error.message;schedulePoll();}),running||starting?15000:60000);}
+ function schedulePoll(){clearTimeout(poll);if(isSignedIn())poll=setTimeout(()=>refresh(dialog.open).catch(error=>{if(dialog.open)status.textContent=error.message;schedulePoll();}),running||starting||Object.values(activity).some(city=>city.running)?15000:60000);}
 
  scanButton.onclick=async()=>{
   if(starting||scanButton.disabled)return;
@@ -23,11 +24,11 @@ export function setupReview(request,onSaved,getCity=()=> 'San Diego',isSignedIn=
  };
 
  async function refresh(open=false){
-  if(!isSignedIn()){clearTimeout(poll);running=false;count=0;paintBadge();return;}
+  if(!isSignedIn()){clearTimeout(poll);running=false;count=0;activity={};paintBadge();return;}
   const city=getCity(),current=++revision;
   const data=await request('/review?city='+encodeURIComponent(city));
   if(current!==revision||city!==getCity()||!isSignedIn())return;
-  count=data.candidates.length;running=data.cloudRun?.state==='running';paintBadge();schedulePoll();
+  activity=data.cityActivity||{};count=data.candidates.length;running=data.cloudRun?.state==='running';paintBadge();schedulePoll();
   if(!open||!dialog.open)return;
   const profile=data.profile;
   const criteria=[['map','Location',profile.city==='Austin'?'Austin · Within 2 miles of Lady Bird Lake':'Mission Beach to Carlsbad'],['fee','Monthly budget',profile.city==='Austin'?'Studios & 1 bed: $1,500 · 2 beds: $3,000':'$2,000 per bedroom · Studios up to $2,000'],['sofa',profile.furnished?'Furnished homes':'Unfurnished homes',profile.city==='Austin'?'Studios, 1 or 2 bedrooms · At least 1 bathroom':'Any bedrooms · At least 1 bathroom'],['pets','Pets',profile.petsRequired?'Pets must be allowed':'No pet requirement'],['calendar','Move-in window','January–February 2027'],['calendar','Length of stay','About 3 months · May stay longer'],['building','Sources',profile.sources.map(domain=>domain.replace(/\.com$|\.org$/,'')).join(', ')]];

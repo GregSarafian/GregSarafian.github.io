@@ -259,7 +259,7 @@ test('review access does not reveal or allow decisions on another city',async()=
   const data={unit:{...unit,city:'New York',attributes:[{kind:'policy',label:'Pets',value:'Allowed'}]},evidence:{pets:'Pets allowed'}};
   sqlite.prepare("INSERT INTO review_candidates VALUES (?,?,?,'pending',?,?,?)").run('nyc-review','https://www.furnishedfinder.com/property/999_1',JSON.stringify(data),'run',new Date().toISOString(),new Date().toISOString());
   const review=await (await call('/review','GET',undefined,token)).json();
-  assert.equal(review.candidates.length,0);assert.equal(review.seen.length,0);
+  assert.equal(review.candidates.length,0);assert.equal(review.seen.length,0);assert.equal(review.cityActivity.Austin,undefined);
   for(const action of ['accept','dismiss'])assert.equal((await call('/review/nyc-review/'+action,'POST',{},token)).status,404);
   assert.equal(sqlite.prepare('SELECT state FROM review_candidates').get().state,'pending');
  } finally {sqlite.close();}
@@ -328,6 +328,6 @@ test('only Greg can view and start Austin scans, independently of a running San 
  sqlite.prepare("INSERT INTO cloud_search_runs(date,instance_id,state,started_at) VALUES ('2026-11-29','sd-running','running',?)").run(new Date().toISOString());
  for(const user of ['Annie','John']){const {token}=await(await call('/login','POST',{user,code:user.toLowerCase()+'-test-code'})).json();assert.equal((await call('/review?city=Austin','GET',undefined,token)).status,403);assert.equal((await call('/review/scan','POST',{city:'Austin'},token)).status,403);}
  const {token}=await(await call('/login','POST',{user:'Greg',code:'greg-test-code'})).json();
- const review=await(await call('/review?city=Austin','GET',undefined,token)).json();assert.equal(review.profile.furnished,false);assert.equal(review.profile.petsRequired,false);assert.equal(review.cloudRun,null);
+ const review=await(await call('/review?city=Austin','GET',undefined,token)).json();assert.equal(review.profile.furnished,false);assert.equal(review.profile.petsRequired,false);assert.equal(review.cloudRun,null);assert.equal(review.cityActivity['San Diego'].running,true);assert.equal(review.cityActivity.Austin.running,false);
  const scan=await call('/review/scan','POST',{city:'Austin'},token);assert.equal(scan.status,202);assert.equal(dispatched[0].params.city,'Austin');assert.equal((await scan.json()).existing,false);sqlite.close();
 });

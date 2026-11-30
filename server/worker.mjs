@@ -92,7 +92,9 @@ export default { async fetch(request,env,ctx) {
       const seen=await env.DB.prepare('SELECT source_url,state,data FROM review_candidates').all();
       const cloudRun=env.RENTAL_SEARCH?await env.DB.prepare('SELECT date,state,started_at,finished_at,report FROM cloud_search_runs WHERE city=? ORDER BY started_at DESC LIMIT 1').bind(scanCity).first():null;
       if(cloudRun){cloudRun.message=cloudRun.report?JSON.parse(cloudRun.report).summary:null;delete cloudRun.report;}
-      return json({cloudRun:cloudRun||null,seen:seen.results.filter(row=>canAccess(JSON.parse(row.data).unit?.city)).map(({source_url,state})=>({source_url,state})),profile,profiles:Object.values(searchProfiles).filter(p=>canAccess(p.city)),candidates:results.filter(row=>JSON.parse(row.data).unit?.city===scanCity&&canAccess(scanCity)).map(row=>({...JSON.parse(row.data),id:row.id,createdAt:row.created_at})),lastRun:latest?{...JSON.parse(latest.data),at:latest.created_at}:null});
+      const cityActivity=Object.fromEntries(cityAccess.map(city=>[city,{count:results.filter(row=>JSON.parse(row.data).unit?.city===city).length,running:false}]));
+      if(env.RENTAL_SEARCH){const runs=await env.DB.prepare('SELECT city,state FROM cloud_search_runs ORDER BY started_at DESC').all();const checked=new Set();for(const run of runs.results){if(checked.has(run.city))continue;checked.add(run.city);if(cityActivity[run.city])cityActivity[run.city].running=run.state==='running';}}
+      return json({cityActivity,cloudRun:cloudRun||null,seen:seen.results.filter(row=>canAccess(JSON.parse(row.data).unit?.city)).map(({source_url,state})=>({source_url,state})),profile,profiles:Object.values(searchProfiles).filter(p=>canAccess(p.city)),candidates:results.filter(row=>JSON.parse(row.data).unit?.city===scanCity&&canAccess(scanCity)).map(row=>({...JSON.parse(row.data),id:row.id,createdAt:row.created_at})),lastRun:latest?{...JSON.parse(latest.data),at:latest.created_at}:null});
     }
     if(path==='/api/review/scan'&&request.method==='POST'){
       const input=await body(request),scanCity=input.city||'San Diego';assertCity(scanCity);profileFor(scanCity);

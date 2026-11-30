@@ -1355,3 +1355,6 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 .review-badge.is-scanning::after { content: ''; width: 10px; height: 10px; border: 1.5px solid rgb(255 255 255 / 30%); border-top-color: #fff; border-right-color: #fff; border-radius: 50%; animation: scan-badge-spin 750ms linear infinite; }
 @keyframes scan-badge-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .review-badge.is-scanning::after { animation-duration: 2s; } }
+
+.city-icon-wrap { position: relative; display: inline-flex; flex: 0 0 auto; }
+.top-nav .city-review-badge { top: -5px; right: -6px; bottom: auto; z-index: 1; }
