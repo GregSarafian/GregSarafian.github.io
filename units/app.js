@@ -461,7 +461,8 @@ document.querySelectorAll('[data-login-user]').forEach(button=>button.addEventLi
   const user=button.dataset.loginUser;
   document.querySelectorAll('[data-login-user]').forEach(profile=>profile.setAttribute('aria-pressed',String(profile===button)));
   $('#login-user').value=user;$('#login-password').value='';$('#login-message').textContent='';
-  $('#login-form').hidden=false;$('#login-password').focus();
+  $('#login-form').hidden=false;
+  requestAnimationFrame(()=>{if(!$('#login-form').hidden&&$('#login-user').value===user)$('#login-password').focus({preventScroll:true});});
 }));
 $('#login-form').onsubmit=async event=>{
   event.preventDefault();if(loginBusy)return;

@@ -1235,3 +1235,13 @@ body.signed-out > .top-nav, body.signed-out > .workspace { display: none; }
  .login-feature { gap: 16px; }
  .login-feature h2 { font-size: 17px; }
 }
+
+/* Reveal sign-in without reserving empty space beneath the profiles. */
+.login-layout .login-center { position: relative; padding: 0; min-height: 400px; }
+.login-center .login-profiles { transform: translateY(0); transition: transform 360ms cubic-bezier(.22,1,.36,1); }
+.login-center .login-form-space { position: absolute; top: calc(50% + 20px); margin-top: 0; min-height: 0; opacity: 0; visibility: hidden; transform: translateY(18px); transition: opacity 240ms ease, transform 360ms cubic-bezier(.22,1,.36,1), visibility 240ms; }
+.login-center:has(#login-form:not([hidden])) .login-profiles { transform: translateY(-76px); }
+.login-center:has(#login-form:not([hidden])) .login-form-space { opacity: 1; visibility: visible; transform: translateY(0); }
+@media(prefers-reduced-motion:reduce) {
+ .login-center .login-profiles, .login-center .login-form-space { transition: none; }
+}
