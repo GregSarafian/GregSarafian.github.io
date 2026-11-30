@@ -1,5 +1,6 @@
+import {beginLoading,endLoading,mapLoading,setupMediaLoading,showWorkspace,listingSample} from './loading.js?v=1';
 import { titleCase } from './listing-title.js';
-import {setupReview} from './review.js?v=7';
+import {setupReview} from './review.js?v=8';
 import { isAvailableNow } from './listing-status.js';
 import { syncListingHighlights, resetListingHighlights } from './listing-highlights.js?v=2';
 import { standardizedAttributes } from './attributes.js?v=3';
@@ -33,6 +34,7 @@ function settings() { $('#api-url').value = api; $('#signin-user').value=state.u
 async function load() {
   try {
     if (!token) {state.connected=false;state.units=[];state.user='';render();return;}
+    if(!state.connected){$('#results').hidden=false;$('#map').hidden=true;showWorkspace(true);beginLoading($('#results'),listingSample,'Loading saved units');}
     const data = await request('/workspace');
     state.user=data.user;state.allowedCities=data.allowedCities||['San Diego'];if(!state.allowedCities.includes(state.city))state.city='San Diego'; state.units = data.units; state.guests = data.guests ?? ((data.roommates ?? 0) + 1); state.connected = true;
     $('#connection').textContent = state.user; notice('');
@@ -75,8 +77,8 @@ function updateCityIndicator() {
   if(!indicator.hasAttribute('data-ready'))requestAnimationFrame(()=>indicator.setAttribute('data-ready',''));
 }
 function render() {
-  document.body.classList.toggle('signed-out',!state.connected);
-  $('#login-screen').hidden=state.connected;
+  showWorkspace(state.connected);
+  endLoading($('#results'));
   document.querySelectorAll('[data-switch-user]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.switchUser===state.user)));
   if(!state.connected)document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
   clearMiniMaps();
@@ -130,6 +132,7 @@ function observeMiniMaps(units, root=document) {
     observer.unobserve(entry.target);
     const node=entry.target,u=units.find(unit=>unit.id===node.dataset.mapUnit);
     if(!u)continue;
+    mapLoading(node);
     Promise.all([previewLocation(u),appleMaps(request)]).then(([point,kit])=>{
       const {lat,lng}=point, approximate=neighborhoodLocation(u);
       if(!node.isConnected)return;
@@ -280,6 +283,7 @@ function card(u,expanded=false) {
 }
 async function renderMap(units) {
   const version=++mapRenderVersion;
+  const skeleton=!map?mapLoading($('#map')):null;
   $('#map-note').textContent=units.length?'Locating listings…':'No listings to map.';
   try {
     const [kit,located]=await Promise.all([appleMaps(request),resolveMapLocations(units,previewLocation)]);
@@ -303,7 +307,7 @@ async function renderMap(units) {
     else {const center=({'San Diego':[32.82,-117.2],'New York':[40.73,-73.98],'San Francisco':[37.77,-122.43],'Mexico City':[19.43,-99.13],'Hawaii':[20.8,-157.3],'Austin':[30.2672,-97.7431]})[state.city]||[37.5,-98.5];map.region=new kit.CoordinateRegion(new kit.Coordinate(...center),new kit.CoordinateSpan(state.city==='Hawaii'?5:state.city?0.25:45,state.city==='Hawaii'?8:state.city?0.25:90));}
     const approximate=located.filter(u=>u.approximate).length;
     $('#map-note').textContent=`${located.length} of ${units.length} units mapped.${approximate?' '+approximate+' use shaded approximate areas, not exact property locations.':''}${located.length<units.length?' Some locations could not be found; add a street address or coordinates in Edit.':''}`;
-  }catch(error){if(version===mapRenderVersion)$('#map-note').textContent=error.message;}
+  }catch(error){if(version===mapRenderVersion)$('#map-note').textContent=error.message;}finally{skeleton?.remove();}
 }
 function clearDetailMaps() {
   for(let i=miniMaps.length-1;i>=0;i--)if($('#detail-content').contains(miniMaps[i].element)){miniMaps[i].destroy();miniMaps.splice(i,1);}
@@ -455,6 +459,7 @@ $('#guests-select').onchange=async()=>{
   catch(error) { notice(error.message); }
   render();
 };
+setupMediaLoading();
 let loginBusy=false;
 document.querySelectorAll('[data-login-user]').forEach(button=>button.addEventListener('click',()=>{
   if(loginBusy)return;
