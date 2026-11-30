@@ -123,14 +123,14 @@ export default { async fetch(request,env,ctx) {
       return json({fields});
     }
     const noteMatch=path.match(/^\/api\/units\/([\w-]+)\/notes$/);
-    if(noteMatch&&request.method==='POST'){
-      const {note}=await body(request);if(typeof note!=='string'||!note.trim()||note.length>5000)throw error('Enter a note of up to 5,000 characters.');
-      const row=await env.DB.prepare('SELECT data FROM units WHERE id=?').bind(noteMatch[1]).first();if(!row)throw error('Unit not found.',404);
-      const unit=JSON.parse(row.data),notes=[unit.notes,note.trim()].filter(Boolean).join('\n\n');
-      if(notes.length>5000)throw error('This listing has reached the 5,000-character note limit. Shorten existing notes in Edit first.');
-      const result=await env.DB.prepare("UPDATE units SET data=json_set(data,'$.notes',?) WHERE id=? AND data=?").bind(notes,noteMatch[1],row.data).run();
-      if(!(result.meta?.changes??result.changes))throw error('The listing changed. Please try saving your note again.',409);
-      return json({notes});
+    if(noteMatch&&['POST','PUT'].includes(request.method)){
+      const {note}=await body(request);if(typeof note!=='string'||note.length>5000)throw error('Enter a note of up to 5,000 characters.');
+      // The session owns this slot; clients cannot choose another author.
+      const userPath='$.notesBy.'+session.user_name;
+      const result=await env.DB.prepare("UPDATE units SET data=json_set(data,?,?) WHERE id=?").bind(userPath,note.trim(),noteMatch[1]).run();
+      if(!(result.meta?.changes??result.changes))throw error('Unit not found.',404);
+      const row=await env.DB.prepare('SELECT data FROM units WHERE id=?').bind(noteMatch[1]).first();
+      return json({notesBy:JSON.parse(row.data).notesBy});
     }
     const like=path.match(/^\/api\/units\/([\w-]+)\/like$/);
     if(like&&request.method==='PUT'){
@@ -144,7 +144,7 @@ export default { async fetch(request,env,ctx) {
     const match=path.match(/^\/api\/units\/([\w-]+)$/);
     if(match&&['PUT','DELETE'].includes(request.method)){
       const row=await env.DB.prepare('SELECT id,data FROM units WHERE id=?').bind(match[1]).first();if(!row)throw error('Unit not found.',404);
-      if(request.method==='PUT'){const input=await body(request);const unit=validateUnit({...JSON.parse(row.data),...input,liked:input.liked??Boolean(JSON.parse(row.data).liked)});await env.DB.prepare("UPDATE units SET data=json_set(?,'$.likedBy',json(coalesce(json_extract(data,'$.likedBy'),'{}')),'$.liked',json(coalesce(json_extract(data,'$.liked'),'false'))) WHERE id=?").bind(JSON.stringify(unit),match[1]).run();}
+      if(request.method==='PUT'){const input=await body(request);const unit=validateUnit({...JSON.parse(row.data),...input,liked:input.liked??Boolean(JSON.parse(row.data).liked)});await env.DB.prepare("UPDATE units SET data=json_set(?,'$.notesBy',json(coalesce(json_extract(data,'$.notesBy'),'{}')),'$.likedBy',json(coalesce(json_extract(data,'$.likedBy'),'{}')),'$.liked',json(coalesce(json_extract(data,'$.liked'),'false'))) WHERE id=?").bind(JSON.stringify(unit),match[1]).run();}
       else await env.DB.prepare('DELETE FROM units WHERE id=?').bind(match[1]).run();
       return json({ok:true});
     }

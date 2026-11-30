@@ -101,15 +101,31 @@ test('likes persist without changing listing data and survive edits from older f
  sqlite.close();
 });
 
-test('quick notes append without replacing amenities or other listing fields',async()=>{
- const {call,sqlite}=fixture();const {token}=await (await call('/login','POST',{user:'Greg',code:'greg-test-code'})).json();
- const {id}=await (await call('/units','POST',{...unit,notes:'Amenities: WiFi'},token)).json();
- const path='/units/'+id+'/notes';
- assert.equal((await call(path,'POST',{note:'Nice view'})).status,401);
- assert.equal((await call(path,'POST',{note:'   '},token)).status,400);
- const response=await call(path,'POST',{note:'Nice view'},token);assert.equal(response.status,200);assert.equal((await response.json()).notes,'Amenities: WiFi\n\nNice view');
- const saved=(await (await call('/workspace','GET',undefined,token)).json()).units[0];assert.equal(saved.price,unit.price);assert.equal(saved.notes,'Amenities: WiFi\n\nNice view');
- assert.equal((await call(path,'POST',{note:'x'.repeat(5000)},token)).status,400);sqlite.close();
+test('one note per authenticated user replaces only their note and survives listing edits',async()=>{
+ const {call,sqlite}=fixture();
+ try {
+  const tokens={};
+  for(const name of ['Greg','Annie','John'])tokens[name]=(await (await call('/login','POST',{user:name,code:name.toLowerCase()+'-test-code'})).json()).token;
+  const {id}=await (await call('/units','POST',{...unit,notes:'Existing shared note'},tokens.Greg)).json();
+  const path='/units/'+id+'/notes';
+  assert.equal((await call(path,'PUT',{note:'Unauthorized'})).status,401);
+  for(const name of ['Greg','Annie','John']){
+   assert.equal((await call(path,'PUT',{note:name+' note',user:'John'},tokens[name])).status,200);
+  }
+  const response=await call(path,'POST',{note:'Revised Greg note',notesBy:{Annie:'Overwrite attempt'}},tokens.Greg);
+  assert.equal(response.status,200);
+  assert.deepEqual((await response.json()).notesBy,{Greg:'Revised Greg note',Annie:'Annie note',John:'John note'});
+  assert.equal((await call(path,'PUT',{note:'x'.repeat(5001)},tokens.Greg)).status,400);
+  assert.equal((await call(path,'PUT',{note:42},tokens.Greg)).status,400);
+  assert.equal((await call('/units/'+id,'PUT',{...unit,price:4500,notesBy:{John:'Overwrite attempt'}},tokens.Annie)).status,200);
+  let saved=(await (await call('/workspace','GET',undefined,tokens.Greg)).json()).units[0];
+  assert.equal(saved.price,4500);assert.equal(saved.notes,'Existing shared note');
+  assert.deepEqual(saved.notesBy,{Greg:'Revised Greg note',Annie:'Annie note',John:'John note'});
+  assert.equal((await call(path,'PUT',{note:'   '},tokens.Annie)).status,200);
+  saved=(await (await call('/workspace','GET',undefined,tokens.John)).json()).units[0];
+  assert.deepEqual(saved.notesBy,{Greg:'Revised Greg note',Annie:'',John:'John note'});
+  assert.equal((await call('/units/missing/notes','PUT',{note:'Hello'},tokens.Greg)).status,404);
+ } finally {sqlite.close();}
 });
 
 test('each named user has a distinct code and session identity; legacy login is rejected',async()=>{
