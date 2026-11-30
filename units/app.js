@@ -141,9 +141,24 @@ function observeMiniMaps(units, root=document) {
   miniObservers.push(observer);
   root.querySelectorAll('[data-map-unit]').forEach(node=>observer.observe(node));
 }
+function photoPages(count) {
+  return `<span class="photo-pages" style="--page-slots:${Math.min(count,7)}"><span class="photo-page-track" aria-hidden="true">${Array.from({length:count},(_,index)=>`<span class="photo-dot${index===0?' active':''}" style="--dot-scale:${count>7&&index===6?.45:count>7&&index===5?.7:1}"></span>`).join('')}</span><span class="sr photo-page-status" aria-live="polite">Photo 1 of ${count}</span></span>`;
+}
+function updatePhotoPages(gallery,index,count) {
+  const pages=gallery.querySelector('.photo-pages');
+  const start=Math.max(0,Math.min(index-3,count-7)),end=Math.min(count-1,start+6);
+  pages.querySelector('.photo-page-track').style.transform=`translateX(${-start*10}px)`;
+  pages.querySelectorAll('.photo-dot').forEach((dot,i)=>{
+    dot.classList.toggle('active',i===index);
+    const edge=(start>0&&i===start)||(end<count-1&&i===end);
+    const nearEdge=(start>0&&i===start+1)||(end<count-1&&i===end-1);
+    dot.style.setProperty('--dot-scale',i===index?1:edge?.45:nearEdge?.7:1);
+  });
+  pages.querySelector('.photo-page-status').textContent=`Photo ${index+1} of ${count}`;
+}
 function photo(u, withMap=false) {
   const images=(u.images?.length?u.images:[u.imageUrl]).map(safeLink).filter(Boolean),src=images[0];
-  return `<div class="unit-photo" data-gallery="${escape(u.id)}" data-photo-index="0">${src ? `<img src="${escape(src)}" alt="${escape(titleCase(u.title))}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}<span class="photo-placeholder" ${src ? 'hidden' : ''}>${uiIcon('building')}<span>Photo unavailable</span></span>${images.length>1?`<button type="button" class="photo-prev photo-arrow" data-photo-step="-1" aria-label="Previous photo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><button type="button" class="photo-next photo-arrow" data-photo-step="1" aria-label="Next photo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button><span class="photo-count" aria-live="polite">1 / ${images.length}</span>`:''}${withMap?mapPreview(u):''}</div>`;
+  return `<div class="unit-photo" data-gallery="${escape(u.id)}" data-photo-index="0">${src ? `<img src="${escape(src)}" alt="${escape(titleCase(u.title))}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}<span class="photo-placeholder" ${src ? 'hidden' : ''}>${uiIcon('building')}<span>Photo unavailable</span></span>${images.length>1?`<button type="button" class="photo-prev photo-arrow" data-photo-step="-1" aria-label="Previous photo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><button type="button" class="photo-next photo-arrow" data-photo-step="1" aria-label="Next photo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>${photoPages(images.length)}`:''}${withMap?mapPreview(u):''}</div>`;
 }
 function selectPhoto(gallery, next) {
   const unit=state.units.find(u=>u.id===gallery.dataset.gallery);
@@ -152,7 +167,7 @@ function selectPhoto(gallery, next) {
   gallery.dataset.photoIndex=index;
   const img=gallery.querySelector(':scope > img');img.hidden=false;img.src=images[index];img.alt=`${titleCase(unit.title)} — photo ${index+1}`;
   gallery.querySelector('.photo-placeholder').hidden=true;
-  gallery.querySelector('.photo-count').textContent=`${index+1} / ${images.length}`;
+  updatePhotoPages(gallery,index,images.length);
   const strip=gallery.nextElementSibling;
   if(strip?.matches('.photo-thumbnails')){
     strip.querySelectorAll('[data-photo-index]').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.photoIndex)===index)));

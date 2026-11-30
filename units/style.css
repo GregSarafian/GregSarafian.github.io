@@ -1039,3 +1039,9 @@ dialog { overscroll-behavior: contain; }
 @media (min-width: 601px) {
   #results.list .card .photo-map { width: 48px; height: 48px; }
 }
+
+.photo-pages { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); width: calc(var(--page-slots) * 10px); height: 12px; overflow: hidden; pointer-events: none; z-index: 2; }
+.photo-page-track { display: flex; align-items: center; width: max-content; height: 12px; transition: transform 220ms ease; }
+.photo-dot { display: block; flex: 0 0 6px; width: 6px; height: 6px; margin: 0 2px; border-radius: 50%; background: rgb(255 255 255 / 50%); box-shadow: 0 1px 3px #0006; transform: scale(var(--dot-scale, 1)); transition: transform 220ms ease, background-color 220ms ease; }
+.photo-dot.active { background: #fff; }
+@media (prefers-reduced-motion: reduce) { .photo-page-track, .photo-dot { transition: none; } }
