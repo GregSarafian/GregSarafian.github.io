@@ -22,3 +22,16 @@ test('new-listing push is encrypted, deduplicated, and expired subscriptions are
  await notifyNewListings(env,{added:1},'two',async()=>new Response(null,{status:410}));
  assert.equal(sql.prepare('SELECT count(*) AS n FROM push_subscriptions').get().n,0);sql.close();
 });
+
+test('activity alerts describe the event, link to the listing, and exclude actors and inaccessible cities',async()=>{
+ const {notifyActivity,activityMessage}=await import('./notifications.mjs');
+ const {sql,env}=fixture();env.VAPID_KEYS=JSON.stringify(await keys());
+ for(const user of ['Greg','Annie','John']){const sub=await subscription();sub.endpoint+='-'+user;sql.prepare('INSERT INTO push_subscriptions VALUES (?,?,?,?)').run(sub.endpoint,user,JSON.stringify(sub),new Date().toISOString());}
+ const unit={id:'test-unit',title:'Beach House',city:'New York'};
+ for(const kind of ['listing','note','like']){
+  const message=activityMessage(kind,'Greg',unit);assert.match(message.body,/Greg.*Beach House/);assert.equal(message.url,'/units/#unit=test-unit');
+  const recipients=[];const sent=await notifyActivity(env,kind,'Greg',unit,kind,async url=>{recipients.push(url);return new Response(null,{status:201});});
+  assert.equal(sent.sent,1);assert.match(recipients[0],/-Annie$/);
+ }
+ sql.close();
+});

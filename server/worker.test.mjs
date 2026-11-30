@@ -9,8 +9,9 @@ function fixture(){
  sqlite.exec(readFileSync(new URL('./migrations/0003_daily_review.sql',import.meta.url),'utf8'));
  function prepare(sql,values=[]){return {bind(...v){return prepare(sql,v);},async first(){return sqlite.prepare(sql).get(...values);},async all(){return {results:sqlite.prepare(sql).all(...values)};},async run(){return sqlite.prepare(sql).run(...values);}};}
  const env={DB:{prepare,batch:async stmts=>Promise.all(stmts.map(s=>s.run()))},ACCESS_CODES:JSON.stringify({Greg:'greg-test-code',Annie:'annie-test-code',John:'john-test-code'}),ALLOWED_ORIGIN:'https://sarafian.me'};
- const call=async(path,method='GET',data,token='',origin='https://sarafian.me')=>worker.fetch(new Request('https://api.example.com/api'+path,{method,headers:{Origin:origin,'Content-Type':'application/json',Authorization:'Bearer '+token},body:data===undefined?undefined:JSON.stringify(data)}),env,{waitUntil(p){p.catch(()=>{});}});
- return {call,sqlite,env};
+ const pending=[];
+ const call=async(path,method='GET',data,token='',origin='https://sarafian.me')=>worker.fetch(new Request('https://api.example.com/api'+path,{method,headers:{Origin:origin,'Content-Type':'application/json',Authorization:'Bearer '+token},body:data===undefined?undefined:JSON.stringify(data)}),env,{waitUntil(p){pending.push(p.catch(()=>{}));}});
+ return {call,sqlite,env,pending};
 }
 const unit={imageUrl:'https://photos.example.com/unit.jpg',title:'Test',city:'San Diego',neighborhood:'Encinitas',price:4000,beds:2,status:'Saved'};
 test('authenticated CRUD, persisted roommate settings, logout and CORS',async()=>{
@@ -295,4 +296,27 @@ test('notification settings are authenticated and scoped to the current profile'
  assert.equal(sqlite.prepare('SELECT count(*) AS n FROM push_subscriptions').get().n,1);
  await call('/notifications','DELETE',{endpoint:sub.endpoint},greg);
  assert.equal(sqlite.prepare('SELECT count(*) AS n FROM push_subscriptions').get().n,0);sqlite.close();
+});
+
+test('manual adds, new notes, and new likes notify once without alerting for edits or unlikes',async()=>{
+ const {call,sqlite,env,pending}=fixture();
+ sqlite.exec(readFileSync(new URL('./migrations/0007_push_notifications.sql',import.meta.url),'utf8'));
+ const b64=x=>Buffer.from(x).toString('base64url');
+ const pair=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']);
+ const publicKey=b64(await crypto.subtle.exportKey('raw',pair.publicKey));
+ env.VAPID_KEYS=JSON.stringify({publicKey,privateKey:(await crypto.subtle.exportKey('jwk',pair.privateKey)).d,subject:'https://sarafian.me/units/'});
+ const sub={endpoint:'https://fcm.googleapis.com/fcm/send/annie',keys:{p256dh:publicKey,auth:b64(crypto.getRandomValues(new Uint8Array(16)))}};
+ sqlite.prepare('INSERT INTO push_subscriptions VALUES (?,?,?,?)').run(sub.endpoint,'Annie',JSON.stringify(sub),new Date().toISOString());
+ const originalFetch=globalThis.fetch;let sent=0;
+ globalThis.fetch=async()=>{sent++;return new Response(null,{status:201});};
+ try{
+  const {token}=await (await call('/login','POST',{user:'Greg',code:'greg-test-code'})).json();
+  const {id}=await (await call('/units','POST',unit,token)).json();await Promise.all(pending);assert.equal(sent,1);
+  await call('/units/'+id+'/notes','PUT',{note:'Looks great'},token);await Promise.all(pending);assert.equal(sent,2);
+  await call('/units/'+id+'/notes','PUT',{note:'Edited note'},token);await Promise.all(pending);assert.equal(sent,2);
+  await call('/units/'+id+'/like','PUT',{liked:true},token);await Promise.all(pending);assert.equal(sent,3);
+  await call('/units/'+id+'/like','PUT',{liked:true},token);await Promise.all(pending);assert.equal(sent,3);
+  await call('/units/'+id+'/like','PUT',{liked:false},token);await Promise.all(pending);assert.equal(sent,3);
+  await call('/units/'+id+'/notes','PUT',{note:''},token);await Promise.all(pending);assert.equal(sent,3);
+ }finally{globalThis.fetch=originalFetch;sqlite.close();}
 });

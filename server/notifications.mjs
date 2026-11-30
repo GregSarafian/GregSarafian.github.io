@@ -21,15 +21,26 @@ export async function validateSubscription(input){
 }
 export async function notifyNewListings(env,report,runId,fetcher=fetch){
  if(!report.added)return {sent:0};
+ return sendNotification(env,{title:'Auto Scan',body:`${report.added} new ${report.added===1?'listing is':'listings are'} ready to review.`,tag:'units-scan-'+runId,url:'/units/#review'},runId,'San Diego',null,fetcher);
+}
+export function activityMessage(kind,actor,unit){
+ const titles={listing:'New Listing',note:'New Note',like:'New Like'};
+ const verbs={listing:'added',note:'left a note on',like:'liked'};
+ return {title:titles[kind],body:`${actor} ${verbs[kind]} ${String(unit.title||'a listing').slice(0,160)}.`,url:'/units/#unit='+encodeURIComponent(unit.id)};
+}
+export function notifyActivity(env,kind,actor,unit,eventId=crypto.randomUUID(),fetcher=fetch){
+ return sendNotification(env,{...activityMessage(kind,actor,unit),tag:'units-activity-'+eventId},eventId,unit.city,actor,fetcher);
+}
+async function sendNotification(env,message,runId,city,actor,fetcher){
  const keys=pushKeys(env);if(!keys)return {sent:0,unconfigured:true};
  const {results}=await env.DB.prepare('SELECT endpoint,user_name,subscription FROM push_subscriptions').all();
  let sent=0,failed=0;
  for(const row of results){
-  if(!allowedCities(row.user_name).includes('San Diego'))continue;
+  if(row.user_name===actor||!allowedCities(row.user_name).includes(city))continue;
   if(await env.DB.prepare('SELECT sent_at FROM push_deliveries WHERE run_id=? AND endpoint=?').bind(runId,row.endpoint).first())continue;
   try{
    const subscription=await validateSubscription(JSON.parse(row.subscription));
-   const data=JSON.stringify({title:'Auto Scan',body:`${report.added} new ${report.added===1?'listing is':'listings are'} ready to review.`,tag:'units-scan-'+runId,url:'/units/#review'});
+   const data=JSON.stringify(message);
    const payload=await buildPushPayload({data,options:{ttl:86400}},subscription,keys);
    const response=await fetcher(subscription.endpoint,{...payload,redirect:'error',signal:AbortSignal.timeout(15000)});
    if(response.status===404||response.status===410){await env.DB.prepare('DELETE FROM push_subscriptions WHERE endpoint=?').bind(row.endpoint).run();continue;}

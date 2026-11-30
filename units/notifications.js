@@ -7,11 +7,11 @@ export function setupNotifications(request,isSignedIn){
  async function sync(){
   if(!supported||busy||!isSignedIn())return;
   try{
-   const registration=await navigator.serviceWorker.getRegistration('/units/');
+   const registration=await navigator.serviceWorker.register('/units/sw.js',{scope:'/units/'});
    const subscription=await registration?.pushManager.getSubscription();
    const enabled=subscription&&Notification.permission==='granted'&&(await request('/notifications/status',{method:'POST',body:JSON.stringify({endpoint:subscription.endpoint})})).enabled;
    paint(!!enabled);
-   message.textContent=Notification.permission==='denied'?'Notifications are blocked. Allow them in browser site settings.':'New listings · This browser';
+   message.textContent=Notification.permission==='denied'?'Notifications are blocked. Allow them in browser site settings.':'Listings, notes & likes · This browser';
   }catch{paint(false);message.textContent='Could not check notifications. Try again.';}
  }
  toggle.onclick=async()=>{
@@ -35,7 +35,7 @@ export function setupNotifications(request,isSignedIn){
     await request('/notifications',{method:'DELETE',body:JSON.stringify({endpoint:subscription.endpoint})});
     await subscription.unsubscribe();
    }
-   paint(enable);message.textContent=enable?'New listings · This browser':'Notifications off';
+   paint(enable);message.textContent=enable?'Listings, notes & likes · This browser':'Notifications off';
   }catch(error){if(created)await created.unsubscribe().catch(()=>{});message.textContent=error.message;}
   finally{busy=false;toggle.disabled=false;}
  };

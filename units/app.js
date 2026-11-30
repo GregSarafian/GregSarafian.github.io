@@ -1,4 +1,4 @@
-import {setupNotifications} from './notifications.js?v=1';
+import {setupNotifications} from './notifications.js?v=2';
 import {beginLoading,endLoading,finishLoading,mapLoading,setupMediaLoading,showWorkspace,listingSample} from './loading.js?v=2';
 import { titleCase } from './listing-title.js';
 import {setupReview} from './review.js?v=12';
@@ -31,7 +31,15 @@ async function request(path, options = {}) {
 }
 const refreshReview=setupReview(request,load);
 const syncNotifications=setupNotifications(request,()=>state.connected);
-function openNotificationReview(){if(state.connected&&location.hash==='#review'){history.replaceState(null,'',location.pathname+location.search);$('#review-button').click();}}
+function openNotificationReview(){
+ if(!state.connected)return;
+ const hash=location.hash;
+ if(hash==='#review'||/^#unit=[\w-]+$/.test(hash)){
+  history.replaceState(null,'',location.pathname+location.search);
+  if(hash==='#review')$('#review-button').click();
+  else {const unit=state.units.find(u=>u.id===hash.slice(6));if(unit){state.city=unit.city;render();openDetails(unit.id);}else notice('This listing is no longer available.');}
+ }
+}
 window.addEventListener('hashchange',openNotificationReview);
 function notice(text) { $('#notice').textContent = text; }
 function settings() { $('#api-url').value = api; $('#signin-user').value=state.user||localStorage.getItem('units-user')||'Greg'; $('#signin-title').textContent=state.connected?'Signed in as '+state.user:'Sign in'; $('#logout').hidden=!state.connected; $('#settings-message').textContent = ''; $('#settings').showModal(); }

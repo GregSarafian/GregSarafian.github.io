@@ -104,9 +104,9 @@ export async function decideCandidate(db,id,action) {
  const unit=validateUnit(data.unit);
  if(!petPermission(unit)||!data.evidence?.pets)throw new Error('This candidate does not have verified permission for pets.');
  // Both statements run atomically in D1; deterministic ID makes repeated acceptance idempotent.
- await db.batch([
+ const writes=await db.batch([
   db.prepare("INSERT OR IGNORE INTO units (id,data,created_at) SELECT ?,?,? WHERE EXISTS (SELECT 1 FROM review_candidates WHERE id=? AND state='pending')").bind(existing?.id||id,JSON.stringify(unit),timestamp,id),
   db.prepare("UPDATE review_candidates SET state='accepted',updated_at=? WHERE id=? AND state='pending'").bind(timestamp,id)
  ]);
- return {state:'accepted',id:existing?.id||id};
+ return {state:'accepted',id:existing?.id||id,created:!existing&&!!(writes[0].meta?.changes??writes[0].changes)};
 }

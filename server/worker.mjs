@@ -1,4 +1,4 @@
-import {pushKeys,validateEndpoint,validateSubscription,notifyNewListings} from './notifications.mjs';
+import {pushKeys,validateEndpoint,validateSubscription,notifyNewListings,notifyActivity} from './notifications.mjs';
 import {allowedCities} from './access.mjs';
 import {searchProfile,ingestRun,decideCandidate,removeIneligibleCandidates} from './daily-search.mjs';
 import {mergeResearch} from './listing-attributes.mjs';
@@ -112,7 +112,9 @@ export default { async fetch(request,env,ctx) {
     if(reviewAction&&request.method==='POST'){
       const row=await env.DB.prepare('SELECT data FROM review_candidates WHERE id=?').bind(reviewAction[1]).first();
       if(!row||!canAccess(JSON.parse(row.data).unit?.city))throw error('Candidate not found.',404);
-      return json(await decideCandidate(env.DB,reviewAction[1],reviewAction[2]));
+      const decision=await decideCandidate(env.DB,reviewAction[1],reviewAction[2]);
+      if(decision.created)ctx.waitUntil(notifyActivity(env,'listing',session.user_name,{...JSON.parse(row.data).unit,id:decision.id},'listing-'+decision.id).catch(()=>console.warn('Activity notification delivery failed.')));
+      return json(decision);
     }
     if(path==='/api/maps-token'&&request.method==='GET'){
       if(!env.APPLE_MAPS_TOKEN)throw error('Apple Maps is not configured yet.',503);
@@ -129,7 +131,9 @@ export default { async fetch(request,env,ctx) {
     if(path==='/api/units'&&request.method==='POST'){
       const unit=validateUnit(await body(request)),id=crypto.randomUUID(),createdAt=new Date().toISOString();
       assertCity(unit.city);
-      await env.DB.prepare('INSERT INTO units (id,data,created_at) VALUES (?,?,?)').bind(id,JSON.stringify(unit),createdAt).run();return json({...unit,id,createdAt},201);
+      await env.DB.prepare('INSERT INTO units (id,data,created_at) VALUES (?,?,?)').bind(id,JSON.stringify(unit),createdAt).run();
+      ctx.waitUntil(notifyActivity(env,'listing',session.user_name,{...unit,id},'listing-'+id).catch(()=>console.warn('Activity notification delivery failed.')));
+      return json({...unit,id,createdAt},201);
     }
     const researchRefresh=path.match(/^\/api\/units\/([\w-]+)\/research$/);
     if(researchRefresh&&request.method==='POST') {
@@ -175,19 +179,25 @@ export default { async fetch(request,env,ctx) {
       const {note}=await body(request);if(typeof note!=='string'||note.length>5000)throw error('Enter a note of up to 5,000 characters.');
       // The session owns this slot; clients cannot choose another author.
       const userPath='$.notesBy.'+session.user_name;
+      const fresh=note.trim()?await env.DB.prepare("UPDATE units SET data=json_set(data,?,?) WHERE id=? AND json_extract(data,'$.city') IN (SELECT value FROM json_each(?)) AND coalesce(json_extract(data,?),'')=''").bind(userPath,note.trim(),noteMatch[1],cityAccessJSON,userPath).run():null;
       const result=await env.DB.prepare("UPDATE units SET data=json_set(data,?,?) WHERE id=? AND json_extract(data,'$.city') IN (SELECT value FROM json_each(?))").bind(userPath,note.trim(),noteMatch[1],cityAccessJSON).run();
       if(!(result.meta?.changes??result.changes))throw error('Unit not found.',404);
       const row=await env.DB.prepare('SELECT data FROM units WHERE id=?').bind(noteMatch[1]).first();
-      assertCity(JSON.parse(row.data).city);return json({notesBy:JSON.parse(row.data).notesBy});
+      const unit=JSON.parse(row.data);assertCity(unit.city);
+      if(fresh&&(fresh.meta?.changes??fresh.changes))ctx.waitUntil(notifyActivity(env,'note',session.user_name,{...unit,id:noteMatch[1]}).catch(()=>console.warn('Activity notification delivery failed.')));
+      return json({notesBy:unit.notesBy});
     }
     const like=path.match(/^\/api\/units\/([\w-]+)\/like$/);
     if(like&&request.method==='PUT'){
       const {liked}=await body(request);if(typeof liked!=='boolean')throw error('Invalid liked value.');
       const userPath='$.likedBy.'+session.user_name;
+      const fresh=liked?await env.DB.prepare("UPDATE units SET data=json_set(data,?,json('true')) WHERE id=? AND json_extract(data,'$.city') IN (SELECT value FROM json_each(?)) AND coalesce(json_extract(data,?),0)=0").bind(userPath,like[1],cityAccessJSON,userPath).run():null;
       const result=await env.DB.prepare("UPDATE units SET data=json_set(data,?,json(?)) WHERE id=? AND json_extract(data,'$.city') IN (SELECT value FROM json_each(?))").bind(userPath,JSON.stringify(liked),like[1],cityAccessJSON).run();
       if(!(result.meta?.changes??result.changes))throw error('Unit not found.',404);
       const row=await env.DB.prepare('SELECT data FROM units WHERE id=?').bind(like[1]).first();
-      assertCity(JSON.parse(row.data).city);return json({liked,likedBy:JSON.parse(row.data).likedBy});
+      const unit=JSON.parse(row.data);assertCity(unit.city);
+      if(fresh&&(fresh.meta?.changes??fresh.changes))ctx.waitUntil(notifyActivity(env,'like',session.user_name,{...unit,id:like[1]}).catch(()=>console.warn('Activity notification delivery failed.')));
+      return json({liked,likedBy:unit.likedBy});
     }
     const match=path.match(/^\/api\/units\/([\w-]+)$/);
     if(match&&['PUT','DELETE'].includes(request.method)){
