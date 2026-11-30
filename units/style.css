@@ -872,3 +872,45 @@ button:not(.nav):not(.detail-peek):not(.photo-arrow), .view-listing, .brand, .to
 .review-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 20px; }
 .review-actions .view-listing { margin-right: auto; }
 @media(max-width:600px) { .review-heading { flex-direction: column; gap: 8px; } }
+
+/* Aave Pro dark controls: one outer stroke, no elevation shadow. */
+:root:not([data-theme="light"]) {
+  --secondary: #bcbbbb;
+  --muted: #8f8e8e;
+  --control-shadow: 0 0 0 1px var(--control-outline);
+  --segmented-selected: #2a2828;
+}
+@supports (color: color(display-p3 1 1 1)) {
+  :root:not([data-theme="light"]) {
+    --canvas: color(display-p3 .0627451 .0588235 .0588235);
+    --surface: color(display-p3 .101961 .0980392 .0980392);
+    --control: color(display-p3 .121569 .117647 .117647);
+    --secondary: color(display-p3 .737255 .733333 .733333);
+    --muted: color(display-p3 .560784 .556863 .556863);
+    --line: color(display-p3 1 1 1 / .06);
+    --outline: color(display-p3 1 1 1 / .08);
+    --control-outline: color(display-p3 1 1 1 / .1);
+    --segmented-selected: color(display-p3 .164706 .156863 .156863);
+  }
+}
+:root:not([data-theme="light"]) :is(.toolbar .filters select, .toolbar #budget-button, .toolbar #review-button, .toolbar .sort-label, .card-bottom .view-listing, .card-bottom .listing-actions button) {
+  border: 0;
+  background-color: var(--control);
+  box-shadow: var(--control-shadow);
+}
+:root:not([data-theme="light"]) .toolbar .search-pill {
+  border: 0;
+  background: transparent;
+  box-shadow: 0 0 0 1px var(--outline);
+}
+:root:not([data-theme="light"]) .toolbar .views {
+  border: 0;
+  background: var(--control);
+  box-shadow: 0 0 0 1px var(--outline);
+}
+:root:not([data-theme="light"]) .toolbar .views button.active { background: var(--segmented-selected); }
+:root:not([data-theme="light"]) .toolbar #budget-button.is-filtered { box-shadow: 0 0 0 1px var(--accent); }
+:root:not([data-theme="light"]) .toolbar .search-pill > .ui-icon { color: var(--muted); }
+:root:not([data-theme="light"]) .toolbar {
+  --filter-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='20' viewBox='0 0 16 20' fill='none' stroke='%238f8e8e' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 6 3-3 3 3M5 14l3 3 3-3'/%3E%3C/svg%3E");
+}
