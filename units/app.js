@@ -277,6 +277,10 @@ function renderDetailNeighbors(id) {
   const units=filtered(),index=units.findIndex(unit=>unit.id===id);
   const neighbors=index<0?[]:[{unit:units[index-1],direction:-1},{unit:units[index+1],direction:1}];
   const host=$('#detail-neighbors');host.replaceChildren();
+  for(const [selector,offset] of [['#detail-previous',-1],['#detail-next',1]]) {
+    const button=$(selector),neighbor=index<0?null:units[index+offset];
+    button.disabled=!neighbor;button.onclick=()=>{if(neighbor)switchDetail(neighbor.id,offset);};
+  }
   for(const {unit,direction} of neighbors.filter(({unit})=>unit)) {
     const peek=document.createElement('div');
     peek.className=`detail-peek ${direction<0?'previous':'next'}`;
@@ -401,13 +405,19 @@ function positionBudget() {
   const anchor=$('#budget-button').getBoundingClientRect();
   const width=popup.getBoundingClientRect().width;
   popup.style.left=`${Math.max(12,Math.min(anchor.left,window.innerWidth-width-12))}px`;
-  popup.style.top=`${anchor.bottom+8}px`;
-  popup.style.maxHeight=`${Math.max(120,window.innerHeight-anchor.bottom-20)}px`;
+  const viewport=window.visualViewport;
+  const top=(viewport?.offsetTop||0)+12,bottom=(viewport?.offsetTop||0)+(viewport?.height||innerHeight)-12;
+  const desired=Math.min(popup.scrollHeight,bottom-top);
+  const y=Math.max(top,Math.min(anchor.bottom+8,bottom-desired));
+  popup.style.top=`${y}px`;
+  popup.style.maxHeight=`${Math.max(0,bottom-y)}px`;
 }
 $('#budget-dialog').addEventListener('close',()=>$('#budget-button').setAttribute('aria-expanded','false'));
 document.addEventListener('pointerdown',event=>{if($('#budget-dialog').open&&!event.target.closest('#budget-dialog, #budget-button'))$('#budget-dialog').close();});
 document.addEventListener('keydown',event=>{if(event.key==='Escape'&&$('#budget-dialog').open){event.preventDefault();$('#budget-dialog').close();$('#budget-button').focus();}});
 window.addEventListener('resize',positionBudget);
+window.visualViewport?.addEventListener('resize',positionBudget);
+window.visualViewport?.addEventListener('scroll',positionBudget);
 window.addEventListener('scroll',positionBudget,true);
 $('#budget-button').onclick=()=>{ if($('#budget-dialog').open){$('#budget-dialog').close();return;} $('#budget-min').value=state.budget.min||''; $('#budget-max').value=state.budget.max??''; $('#budget-error').textContent=''; paintBudget(); $('#budget-dialog').show(); $('#budget-button').setAttribute('aria-expanded','true'); positionBudget(); };
 $('#budget-low').oninput=()=>{const upper=$('#budget-max').value===''?budgetCeiling:Number($('#budget-max').value);$('#budget-min').value=Math.min(Number($('#budget-low').value),upper);paintBudget();};

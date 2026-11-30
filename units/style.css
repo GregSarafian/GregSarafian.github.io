@@ -914,3 +914,64 @@ button:not(.nav):not(.detail-peek):not(.photo-arrow), .view-listing, .brand, .to
 :root:not([data-theme="light"]) .toolbar {
   --filter-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='20' viewBox='0 0 16 20' fill='none' stroke='%238f8e8e' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 6 3-3 3 3M5 14l3 3 3-3'/%3E%3C/svg%3E");
 }
+
+/* Mobile ergonomics without changing the desktop controls or palette. */
+html:has(dialog:modal) { overflow: hidden; }
+dialog { overscroll-behavior: contain; }
+.detail-step { display: none; }
+@media (max-width: 600px) {
+  .top-nav { padding: max(12px, env(safe-area-inset-top)) 16px 8px; column-gap: 8px; }
+  .nav-actions { gap: 8px; }
+  .top-nav #menu-button, .top-nav #add, .guest-control #guests-select { height: 44px; min-height: 44px; }
+  .top-nav #menu-button { width: 44px; min-width: 44px; padding: 10px; }
+  .city-nav { justify-self: stretch; width: 100%; scroll-padding-inline: 8px; }
+  main { padding-left: 16px; padding-right: 16px; }
+  input:not([type=range]), select, textarea, .toolbar .search-pill input, .toolbar .sort-label select { font-size: 16px; }
+  .toolbar { gap: 10px; }
+  .toolbar #review-button, .toolbar .search-pill, .toolbar .filters select, .toolbar #budget-button, .toolbar .sort-label { height: 44px; min-height: 44px; }
+  .toolbar .search-pill { flex: 1; width: auto; min-width: 0; }
+  .toolbar .filter-divider { display: none; }
+  .toolbar .filters { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); width: 100%; gap: 10px; }
+  .toolbar .filters label, .toolbar .filters select { width: 100%; min-width: 0; }
+  .toolbar .filters select { text-overflow: ellipsis; }
+  .toolbar .results-bar { flex: 1; min-width: 0; margin: 0; }
+  .toolbar .results-bar > div, .toolbar .sort-label { width: 100%; min-width: 0; }
+  .toolbar .sort-label { padding-left: 12px; }
+  .toolbar .sort-label > span { display: none; }
+  .toolbar .sort-label select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+  .toolbar .views { flex-shrink: 0; }
+  .toolbar .views button { width: 44px; height: 44px; min-width: 44px; padding: 10px; }
+  .listing-heading .listing-title { flex: 1 0 100%; overflow-wrap: anywhere; }
+  #results .listing-title h3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .listing-heading .listing-rent { width: 100%; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; text-align: left; }
+  .card-bottom { gap: 8px; }
+  .card-bottom .listing-actions { gap: 6px; }
+  .card-bottom .listing-actions button, .dialog-heading > .close, .detail-toolbar .close, .detail-step { width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 10px; }
+  .card-bottom .view-listing { min-height: 44px; padding: 10px; }
+  .card-bottom .liked-profiles:empty { display: none; }
+  .unit-photo .photo-arrow { width: 44px; min-width: 44px; max-width: 44px; height: 44px; min-height: 44px; max-height: 44px; }
+  .detail-peek { display: none; }
+  #unit-detail .detail-panel { width: 100%; height: 100dvh; max-height: 100dvh; border-radius: 0; scrollbar-gutter: auto; }
+  .detail-toolbar { padding: max(8px, env(safe-area-inset-top)) 12px 8px; }
+  .detail-toolbar > span { display: none; }
+  .detail-toolbar > div { width: 100%; gap: 8px; }
+  .detail-step { display: inline-flex; align-items: center; justify-content: center; }
+  #detail-edit { margin-left: auto; min-height: 44px; }
+  .detail-view-content { padding: 16px 16px max(24px, env(safe-area-inset-bottom)); }
+  .detail-view-content .unit-photo { height: auto; aspect-ratio: 4 / 3; min-height: 0; }
+  dialog:not(#unit-detail):not(#budget-dialog) { width: calc(100vw - 24px); max-height: calc(100dvh - 24px); padding: 20px; }
+  dialog input:not([type=range]), dialog select, dialog button, .count-buttons button { min-height: 44px; }
+  .count-buttons { flex-wrap: wrap; }
+  .import-row input { min-width: 0; }
+  .dialog-actions { flex-wrap: wrap; }
+  #budget-dialog { padding: 20px; }
+  .budget-fields { gap: 12px; }
+  .budget-fields input { min-width: 0; width: 100%; }
+  #map { height: max(320px, 60dvh); }
+}
+@media (max-width: 359px) {
+  .brand-logo { width: 64px; height: auto; }
+  #add span { display: none; }
+  .top-nav #add { width: 44px; padding: 10px; }
+  .card-bottom .view-listing { font-size: 12px; }
+}
