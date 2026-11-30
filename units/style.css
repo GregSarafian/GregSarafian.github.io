@@ -1290,3 +1290,7 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 #review-dialog .scan-heading > .close { position: absolute; top: 0; right: 0; }
 .scan-heading #review-status { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
 #review-body { margin-top: 24px; }
+
+.scan-actions { display: flex; justify-content: center; margin-top: 28px; }
+#scan-now { min-width: 140px; min-height: 44px; }
+[data-theme="light"] .top-nav :is(#review-button,#search-button,#menu-button):hover { background: rgb(0 0 0 / 5%); }

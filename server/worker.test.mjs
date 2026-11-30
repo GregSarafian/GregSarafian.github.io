@@ -262,3 +262,19 @@ test('review access does not reveal or allow decisions on another city',async()=
   assert.equal(sqlite.prepare('SELECT state FROM review_candidates').get().state,'pending');
  } finally {sqlite.close();}
 });
+
+test('manual scans require authentication, dispatch to Cloudflare, and reuse running scans',async()=>{
+ const {call,sqlite,env}=fixture();
+ sqlite.exec(readFileSync(new URL('./migrations/0004_cloud_search.sql',import.meta.url),'utf8'));
+ const dispatched=[];env.RENTAL_SEARCH={create:async input=>{dispatched.push(input);return {id:input.id};}};
+ assert.equal((await call('/review/scan','POST')).status,401);
+ const {token}=await (await call('/login','POST',{user:'John',code:'john-test-code'})).json();
+ const response=await call('/review/scan','POST',{},token);
+ assert.equal(response.status,202);const result=await response.json();
+ assert.equal(dispatched.length,1);assert.deepEqual(dispatched[0].params,{manual:true});
+ assert.equal((await call('/review/scan','POST',{},token)).status,429);
+ sqlite.prepare('INSERT INTO cloud_search_runs(date,instance_id,state,started_at) VALUES (?,?,?,?)').run('manual-test',result.id,'running',new Date().toISOString());
+ const reused=await (await call('/review/scan','POST',{},token)).json();
+ assert.equal(reused.existing,true);assert.equal(reused.id,result.id);assert.equal(dispatched.length,1);
+ sqlite.close();
+});

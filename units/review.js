@@ -4,12 +4,25 @@ const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&
 const money=value=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(value);
 export function setupReview(request,onSaved) {
  const dialog=document.querySelector('#review-dialog'),body=document.querySelector('#review-body'),status=document.querySelector('#review-status'),button=document.querySelector('#review-button');
- const badge=button.querySelector('.review-badge');
+ const badge=button.querySelector('.review-badge'),scanButton=document.querySelector('#scan-now');
+ let poll,starting=false;
+ function schedulePoll(){clearTimeout(poll);if(dialog.open)poll=setTimeout(()=>refresh(true).catch(error=>{status.textContent=error.message;schedulePoll();}),15000);}
+ scanButton.onclick=async()=>{
+  if(starting||scanButton.disabled)return;
+  starting=true;scanButton.disabled=true;scanButton.textContent='Starting…';
+  try{await request('/review/scan',{method:'POST'});scanButton.textContent='Scanning…';status.textContent='Scanning for new units… You can close this window; the scan continues in the cloud.';schedulePoll();}
+  catch(error){status.textContent=error.message;scanButton.disabled=false;scanButton.textContent='Scan Now';}
+  finally{starting=false;}
+ };
+
  function updateCount(count){badge.textContent=String(count);badge.hidden=count===0;button.setAttribute('aria-label',`Auto Scan, ${count} ${count===1?'listing':'listings'} to review`);}
  async function refresh(open=false){
   const data=await request('/review');
   updateCount(data.candidates.length);
-  if(!open)return;
+  if(!open||!dialog.open)return;
+  const running=data.cloudRun?.state==='running';
+  scanButton.disabled=running||starting;scanButton.textContent=running?'Scanning…':'Scan Now';
+  if(running)schedulePoll();else clearTimeout(poll);
   status.textContent=data.cloudRun?.state==='running'?'Scanning for new units…':data.cloudRun?.state==='failed'?'Scan failed. '+(data.cloudRun.message||'Check workflow logs for details.'):data.lastRun?`Last scan: ${new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(data.lastRun.at))}`:'New units from automatic scans will appear here.';
   const html=data.candidates.length?data.candidates.map(c=>{
    const u=c.unit;
@@ -23,6 +36,6 @@ export function setupReview(request,onSaved) {
   const controls=[...body.querySelectorAll('button')];controls.forEach(b=>b.disabled=true);
   try{await request(`/review/${target.dataset.reviewId}/${target.dataset.reviewAction}`,{method:'POST'});if(target.dataset.reviewAction==='accept')await onSaved();await refresh(true);}catch(error){status.textContent=error.message;}finally{controls.forEach(b=>b.disabled=false);}
  });
- dialog.addEventListener('close',()=>endLoading(body));
+ dialog.addEventListener('close',()=>{clearTimeout(poll);endLoading(body);});
  return ()=>refresh().catch(()=>{badge.hidden=true;button.setAttribute('aria-label','Auto Scan');});
 }

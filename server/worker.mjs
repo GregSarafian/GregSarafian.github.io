@@ -66,9 +66,20 @@ export default { async fetch(request,env,ctx) {
       const {results}=await env.DB.prepare("SELECT id,data,created_at FROM review_candidates WHERE state='pending' ORDER BY created_at DESC").all();
       const latest=await env.DB.prepare('SELECT data,created_at FROM search_runs ORDER BY created_at DESC LIMIT 1').first();
       const seen=await env.DB.prepare('SELECT source_url,state,data FROM review_candidates').all();
-      const cloudRun=env.RENTAL_SEARCH?await env.DB.prepare('SELECT date,state,started_at,finished_at,report FROM cloud_search_runs ORDER BY date DESC LIMIT 1').first():null;
+      const cloudRun=env.RENTAL_SEARCH?await env.DB.prepare('SELECT date,state,started_at,finished_at,report FROM cloud_search_runs ORDER BY started_at DESC LIMIT 1').first():null;
       if(cloudRun){cloudRun.message=cloudRun.report?JSON.parse(cloudRun.report).summary:null;delete cloudRun.report;}
       return json({cloudRun,seen:seen.results.filter(row=>canAccess(JSON.parse(row.data).unit?.city)).map(({source_url,state})=>({source_url,state})),profile:searchProfile,candidates:results.filter(row=>canAccess(JSON.parse(row.data).unit?.city)).map(row=>({...JSON.parse(row.data),id:row.id,createdAt:row.created_at})),lastRun:latest?{...JSON.parse(latest.data),at:latest.created_at}:null});
+    }
+    if(path==='/api/review/scan'&&request.method==='POST'){
+      if(!canAccess('San Diego'))throw error('San Diego access required.',403);
+      if(!env.RENTAL_SEARCH)throw error('Auto Scan is not configured.',503);
+      const running=await env.DB.prepare("SELECT instance_id FROM cloud_search_runs WHERE state='running' ORDER BY started_at DESC LIMIT 1").first();
+      if(running)return json({id:running.instance_id,state:'running',existing:true},202);
+      // Atomic rate limit also closes the gap before a new workflow claims its run.
+      await rateLimit(env.DB,'manual-scan',1,60);
+      const id='rentals-manual-'+crypto.randomUUID();
+      await env.RENTAL_SEARCH.create({id,params:{manual:true}});
+      return json({id,state:'running',existing:false},202);
     }
     if(path==='/api/search-runs'&&request.method==='POST'){
       await rateLimit(env.DB,'search-run',10,3600);
