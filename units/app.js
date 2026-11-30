@@ -77,6 +77,7 @@ function updateCityIndicator() {
 function render() {
   document.body.classList.toggle('signed-out',!state.connected);
   $('#login-screen').hidden=state.connected;
+  document.querySelectorAll('[data-switch-user]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.switchUser===state.user)));
   if(!state.connected)document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
   clearMiniMaps();
   const {min,max}=state.budget;
@@ -466,7 +467,7 @@ $('#budget-high').oninput=()=>{const value=Math.max(Number($('#budget-high').val
 for(const id of ['budget-min','budget-max'])$('#'+id).addEventListener('input',paintBudget);
 $('#budget-reset').onclick=()=>{$('#budget-min').value='';$('#budget-max').value='';$('#budget-error').textContent='';paintBudget();};
 $('#budget-form').onsubmit=e=>{e.preventDefault();const min=Number($('#budget-min').value)||0,max=$('#budget-max').value===''?null:Number($('#budget-max').value);if(max!==null&&min>max){$('#budget-error').textContent='Minimum price must be no greater than maximum price.';return;}state.budget={min,max};$('#budget-dialog').close();render();};
-$('#add').onclick=()=>openEditor(); $('#settings-button').onclick=settings;
+$('#add').onclick=()=>openEditor(); $('#settings-button').onclick=()=>$('#logout').onclick();
 $('#guests-select').onchange=async()=>{
   const select=$('#guests-select'), next=Number(select.value);
   select.disabled=true;
@@ -496,7 +497,13 @@ $('#login-form').onsubmit=async event=>{
   finally{loginBusy=false;button.disabled=false;button.textContent='Sign In';document.querySelectorAll('[data-login-user]').forEach(profile=>profile.disabled=false);}
 };
 $('#settings-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const proposed=new URL($('#api-url').value);if(proposed.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(proposed.hostname))throw new Error('Use HTTPS for your server.');api=proposed.origin;const data=await request('/login',{method:'POST',body:JSON.stringify({user:$('#signin-user').value,code:$('#password').value})});token=data.token;state.user=data.user;localStorage.setItem('units-user',data.user);sessionStorage.setItem('units-token',token);localStorage.setItem('units-api',api);$('#password').value='';$('#settings').close();await load();}catch(error){$('#settings-message').textContent=error.message;}finally{button.disabled=false;}};
-$('#logout').onclick=async()=>{try{await request('/logout',{method:'POST'});}catch{}token='';sessionStorage.removeItem('units-token');state.units=[];state.guests=1;state.connected=false;state.user='';$('#settings').close();await load();};
+$('#logout').onclick=async()=>{try{await request('/logout',{method:'POST'});}catch{}token='';sessionStorage.removeItem('units-token');state.units=[];state.guests=1;state.connected=false;state.user='';$('#menu').hidden=true;$('#menu-button').setAttribute('aria-expanded','false');$('#settings').close();await load();};
+document.querySelectorAll('[data-switch-user]').forEach(button=>button.onclick=async()=>{
+  if(button.dataset.switchUser===state.user)return;
+  await $('#logout').onclick();
+  document.querySelector(`[data-login-user="${button.dataset.switchUser}"]`).click();
+});
+
 $('#unit-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const unit=Object.fromEntries(new FormData(e.target));unit.title=titleCase(unit.title);unit.attributes=editorAttributes;unit.images=unit.images.split(/\n/).map(s=>s.trim()).filter(Boolean);unit.imageUrl=unit.images[0]||'';if(unit.beds==='')throw new Error('Select the number of bedrooms.');for(const key of ['price','beds','baths','sqft','lat','lng'])unit[key]=unit[key]===''?null:Number(unit[key]);await request(editing?'/units/'+editing:'/units',{method:editing?'PUT':'POST',body:JSON.stringify(unit)});$('#editor').close();await load();}catch(error){$('#form-error').textContent=error.message;}finally{button.disabled=false;}};
 $('#delete').onclick=async()=>{if(!confirm('Delete this unit? This cannot be undone.'))return;try{await request('/units/'+editing,{method:'DELETE'});$('#editor').close();await load();}catch(e){$('#form-error').textContent=e.message;}};
 $('#editor').addEventListener('close',()=>{importVersion++;});
