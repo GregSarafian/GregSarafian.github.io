@@ -19,6 +19,7 @@ test('cloud verification requires opened pages and pet permission but tolerates 
  const url='https://www.furnishedfinder.com/property/123_1',now=new Date('2026-11-29T17:00:00Z');
  const result={pageStatus:'verified',exactPageOpened:true,galleryTotal:1,fields:{title:'Home',price:4000,beds:2,baths:1,neighborhood:'Encinitas',images:['https://www.furnishedfinder.com/_pdp_/123/1/a.jpg'],attributes:[{kind:'policy',label:'Pets',value:'Allowed'}]},evidence:['monthly rent','bedrooms','bathrooms','neighborhood','Pets'].map(field=>({field,text:'Verified fact'})),warnings:[]};
  assert.equal(researchCandidate(url,result,now).unit.images.length,1);
+ assert.equal(researchCandidate(url,{...result,fields:{...result.fields,images:[]}},now).unit.images.length,0);
  assert.throws(()=>researchCandidate(url,{...result,disqualifications:['Seasonal rent exceeds budget']},now),/Seasonal rent/);
  assert.throws(()=>researchCandidate(url,{...result,exactPageOpened:false},now),/not opened/);
  assert.match(researchCandidate(url,{...result,galleryTotal:2},now).caveats.join(' '),/Partial photo gallery/);

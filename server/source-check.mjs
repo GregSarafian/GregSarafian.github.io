@@ -20,8 +20,9 @@ export async function checkSourcePage(raw,fetcher=fetch){
 }
 
 export async function checkGallery(images,fetcher=fetch){
- const checked=[];
+ const checked=[],deadline=Date.now()+20000;
  for(let offset=0;offset<Math.min(images.length,100);offset+=6)checked.push(...await Promise.all(images.slice(offset,offset+6).map(async src=>{
+  if(Date.now()>=deadline)return {src,status:'unverified'};
   const host=new URL(src).hostname;
   // Only probe known listing image hosts; never follow an image redirect server-side.
   if(!['furnishedfinder.com','muscache.com','azurefd.net'].some(domain=>host===domain||host.endsWith('.'+domain)))return {src,status:'unverified'};
