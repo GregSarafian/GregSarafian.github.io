@@ -975,3 +975,10 @@ dialog { overscroll-behavior: contain; }
   .top-nav #add { width: 44px; padding: 10px; }
   .card-bottom .view-listing { font-size: 12px; }
 }
+@media (max-width: 600px) {
+  #editor .form-grid { grid-template-columns: minmax(0, 1fr); }
+  #editor .form-grid .wide { grid-column: 1 / -1; }
+  #editor .form-grid label, #editor .coordinate-fields > label { min-width: 0; }
+  #editor .coordinate-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #editor .geo-row { flex-wrap: wrap; }
+}
