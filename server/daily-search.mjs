@@ -84,7 +84,7 @@ export async function ingestRun(db,input,now=new Date()) {
    else {const inserted=await db.prepare("INSERT OR IGNORE INTO review_candidates (id,source_url,data,run_id,created_at,updated_at) VALUES (?,?,?,?,?,?)").bind(crypto.randomUUID(),url,JSON.stringify(data),runId,timestamp,timestamp).run();if(inserted.meta?.changes??inserted.changes)result.added++;else result.skipped++;}
   } catch(error){result.rejected.push({index,reason:error.message});}
  }
- const report={...result,date:input.date,summary:text(input.summary,2000),sources:(Array.isArray(input.sources)?input.sources:[]).slice(0,30).map(s=>text(s,1000)),blindSpots:(Array.isArray(input.blindSpots)?input.blindSpots:[]).slice(0,20).map(s=>text(s,500))};
+ const report={...result,date:input.date,summary:text(input.summary,2000),sources:(Array.isArray(input.sources)?input.sources:[]).slice(0,64).map(s=>text(s,1000)),blindSpots:(Array.isArray(input.blindSpots)?input.blindSpots:[]).slice(0,80).map(s=>text(s,1000))};
  await db.prepare('INSERT INTO search_runs (id,data,created_at) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data,created_at=excluded.created_at').bind(runId,JSON.stringify(report),now.toISOString()).run();
  return report;
 }
