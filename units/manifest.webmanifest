@@ -1,0 +1,9 @@
+{
+  "id": "/units/",
+  "name": "Units",
+  "short_name": "Units",
+  "start_url": "/units/",
+  "scope": "/units/",
+  "display": "standalone",
+  "icons": [{"src":"/units/icons/apple-touch-icon.png","sizes":"1000x1000","type":"image/png","purpose":"any"}]
+}

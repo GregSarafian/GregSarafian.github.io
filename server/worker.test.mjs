@@ -278,3 +278,21 @@ test('manual scans require authentication, dispatch to Cloudflare, and reuse run
  assert.equal(reused.existing,true);assert.equal(reused.id,result.id);assert.equal(dispatched.length,1);
  sqlite.close();
 });
+
+test('notification settings are authenticated and scoped to the current profile',async()=>{
+ const {call,sqlite,env}=fixture();sqlite.exec(readFileSync(new URL('./migrations/0007_push_notifications.sql',import.meta.url),'utf8'));
+ env.VAPID_KEYS=JSON.stringify({publicKey:'public-test-key',privateKey:'private-test-key'});
+ assert.equal((await call('/notifications/key')).status,401);
+ const greg=(await (await call('/login','POST',{user:'Greg',code:'greg-test-code'})).json()).token;
+ const john=(await (await call('/login','POST',{user:'John',code:'john-test-code'})).json()).token;
+ assert.deepEqual(await (await call('/notifications/key','GET',undefined,greg)).json(),{publicKey:'public-test-key'});
+ const pair=await crypto.subtle.generateKey({name:'ECDH',namedCurve:'P-256'},true,['deriveBits']);
+ const sub={endpoint:'https://fcm.googleapis.com/fcm/send/test',keys:{p256dh:Buffer.from(await crypto.subtle.exportKey('raw',pair.publicKey)).toString('base64url'),auth:Buffer.alloc(16,1).toString('base64url')}};
+ assert.equal((await call('/notifications','PUT',sub,greg)).status,200);
+ assert.equal((await (await call('/notifications/status','POST',{endpoint:sub.endpoint},greg)).json()).enabled,true);
+ assert.equal((await (await call('/notifications/status','POST',{endpoint:sub.endpoint},john)).json()).enabled,false);
+ await call('/notifications','DELETE',{endpoint:sub.endpoint},john);
+ assert.equal(sqlite.prepare('SELECT count(*) AS n FROM push_subscriptions').get().n,1);
+ await call('/notifications','DELETE',{endpoint:sub.endpoint},greg);
+ assert.equal(sqlite.prepare('SELECT count(*) AS n FROM push_subscriptions').get().n,0);sqlite.close();
+});

@@ -1,3 +1,4 @@
+import {setupNotifications} from './notifications.js?v=1';
 import {beginLoading,endLoading,finishLoading,mapLoading,setupMediaLoading,showWorkspace,listingSample} from './loading.js?v=2';
 import { titleCase } from './listing-title.js';
 import {setupReview} from './review.js?v=12';
@@ -29,6 +30,9 @@ async function request(path, options = {}) {
   return data;
 }
 const refreshReview=setupReview(request,load);
+const syncNotifications=setupNotifications(request,()=>state.connected);
+function openNotificationReview(){if(state.connected&&location.hash==='#review'){history.replaceState(null,'',location.pathname+location.search);$('#review-button').click();}}
+window.addEventListener('hashchange',openNotificationReview);
 function notice(text) { $('#notice').textContent = text; }
 function settings() { $('#api-url').value = api; $('#signin-user').value=state.user||localStorage.getItem('units-user')||'Greg'; $('#signin-title').textContent=state.connected?'Signed in as '+state.user:'Sign in'; $('#logout').hidden=!state.connected; $('#settings-message').textContent = ''; $('#settings').showModal(); }
 async function load() {
@@ -45,7 +49,7 @@ async function load() {
     notice('');
   }
   render();
-  if(state.connected)void refreshReview();
+  if(state.connected){void refreshReview();void syncNotifications();openNotificationReview();}
   if (state.connected) void fillMissingListingFields();
 }
 async function fillMissingListingFields() {
@@ -543,7 +547,7 @@ function applyTheme(preference) {
   if(window.mapkit){const scheme=document.documentElement.dataset.theme==='dark'?mapkit.ColorScheme.Dark:mapkit.ColorScheme.Light;if(map)map.colorScheme=scheme;for(const preview of miniMaps)preview.colorScheme=scheme;}
   document.querySelectorAll('[data-theme]').forEach(b=>{if(b.tagName==='BUTTON'){b.classList.toggle('active', b.dataset.theme===preference);b.setAttribute('aria-pressed',String(b.dataset.theme===preference));}});
 }
-$('#menu-button').onclick=()=>{const menu=$('#menu');menu.hidden=!menu.hidden;$('#menu-button').setAttribute('aria-expanded',String(!menu.hidden));};
+$('#menu-button').onclick=()=>{const menu=$('#menu');menu.hidden=!menu.hidden;$('#menu-button').setAttribute('aria-expanded',String(!menu.hidden));if(!menu.hidden)void syncNotifications();};
 document.querySelectorAll('button[data-theme]').forEach(b=>b.onclick=()=>applyTheme(b.dataset.theme));
 document.addEventListener('click',e=>{if(!e.target.closest('.menu-wrap')){$('#menu').hidden=true;$('#menu-button').setAttribute('aria-expanded','false');}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#menu').hidden=true;$('#menu-button').setAttribute('aria-expanded','false');}});

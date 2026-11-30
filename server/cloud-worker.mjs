@@ -1,3 +1,4 @@
+import {notifyNewListings} from './notifications.mjs';
 import {WorkflowEntrypoint} from 'cloudflare:workers';
 import worker from './worker.mjs';
 import {SEARCH_TRACKS,fairLeads,chicagoDate,isSearchTime,discover,verifyListing,targetedURLs} from './cloud-search.mjs';
@@ -48,6 +49,7 @@ export class RentalSearch extends WorkflowEntrypoint {
     await this.env.DB.prepare('UPDATE cloud_search_runs SET state=?,finished_at=?,report=? WHERE date=?').bind(failed?'failed':'completed',new Date().toISOString(),JSON.stringify(result),runKey).run();
     return result;
    });
+   if(report.added)await step.do('notify subscribers',{retries:{limit:2,delay:'30 seconds',backoff:'exponential'},timeout:'5 minutes'},()=>notifyNewListings(this.env,report,runKey)).catch(()=>{console.warn('Browser notification delivery failed; scan results remain available.');});
    return {state:failed?'failed':'completed',...report};
   }catch(error){
    await step.do('record failure',async()=>{await this.env.DB.prepare("UPDATE cloud_search_runs SET state='failed',finished_at=?,report=? WHERE date=?").bind(new Date().toISOString(),JSON.stringify({summary:safeError(error)}),runKey).run();});

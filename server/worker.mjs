@@ -1,3 +1,4 @@
+import {pushKeys,validateEndpoint,validateSubscription,notifyNewListings} from './notifications.mjs';
 import {allowedCities} from './access.mjs';
 import {searchProfile,ingestRun,decideCandidate,removeIneligibleCandidates} from './daily-search.mjs';
 import {mergeResearch} from './listing-attributes.mjs';
@@ -55,6 +56,26 @@ export default { async fetch(request,env,ctx) {
       if(!row||!canAccess(JSON.parse(row.data).city))throw error('Unit not found.',404);
     }
     if(path==='/api/logout'&&request.method==='POST'){await env.DB.prepare('DELETE FROM sessions WHERE token_hash=?').bind(tokenHash).run();return json({ok:true});}
+    if(path==='/api/notifications/key'&&request.method==='GET'){
+      const keys=pushKeys(env);return json({publicKey:keys?.publicKey||null});
+    }
+    if(path==='/api/notifications/status'&&request.method==='POST'){
+      let endpoint;try{endpoint=validateEndpoint((await body(request)).endpoint);}catch{throw error('Invalid notification subscription.');}
+      const row=await env.DB.prepare('SELECT user_name FROM push_subscriptions WHERE endpoint=? AND user_name=?').bind(endpoint,session.user_name).first();
+      return json({enabled:!!row});
+    }
+    if(path==='/api/notifications'&&['PUT','DELETE'].includes(request.method)){
+      await rateLimit(env.DB,'push:'+session.user_name,30,3600);
+      const input=await body(request);
+      if(request.method==='DELETE'){
+        let endpoint;try{endpoint=validateEndpoint(input.endpoint);}catch{throw error('Invalid notification subscription.');}
+        await env.DB.prepare('DELETE FROM push_subscriptions WHERE endpoint=? AND user_name=?').bind(endpoint,session.user_name).run();return json({enabled:false});
+      }
+      if(!pushKeys(env))throw error('Notifications are not configured.',503);
+      let subscription;try{subscription=await validateSubscription(input);}catch{throw error('Invalid notification subscription.');}
+      await env.DB.prepare('INSERT INTO push_subscriptions(endpoint,user_name,subscription,created_at) VALUES (?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET user_name=excluded.user_name,subscription=excluded.subscription,created_at=excluded.created_at').bind(subscription.endpoint,session.user_name,JSON.stringify(subscription),new Date().toISOString()).run();
+      return json({enabled:true});
+    }
     if(path==='/api/workspace'&&request.method==='GET'){
       const {results}=await env.DB.prepare('SELECT id,data,created_at FROM units ORDER BY created_at DESC').all();
       const settings=await env.DB.prepare('SELECT roommates FROM settings WHERE id=1').first();
@@ -83,7 +104,9 @@ export default { async fetch(request,env,ctx) {
     }
     if(path==='/api/search-runs'&&request.method==='POST'){
       await rateLimit(env.DB,'search-run',10,3600);
-      return json(await ingestRun(env.DB,await body(request)));
+      const report=await ingestRun(env.DB,await body(request));
+      ctx.waitUntil(notifyNewListings(env,report,'import-'+crypto.randomUUID()).catch(()=>{}));
+      return json(report);
     }
     const reviewAction=path.match(/^\/api\/review\/([\w-]+)\/(accept|dismiss)$/);
     if(reviewAction&&request.method==='POST'){
