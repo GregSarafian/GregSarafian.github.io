@@ -1329,3 +1329,5 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
  #mobile-filters-button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; border-radius: 999px; background: var(--control); border: 1px solid var(--control-outline); color: var(--text); font-size: 14px; font-weight: 500; padding: 0 16px; }
  #mobile-filters-button .ui-icon { width: 20px; height: 20px; }
 }
+#mobile-filter-controls .sort-label { display: flex; flex-direction: row; align-items: center; gap: 6px; }
+#mobile-filter-controls .sort-label select { flex: 1; width: auto; margin: 0; }
