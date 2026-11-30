@@ -2,7 +2,7 @@ const plain = value => String(value || '').replace(/<[^>]*>/g,' ').replace(/&nbs
 const numeric = value => { if(value==null || value==='')return null; const n=Number(String(value).replace(/[$,]/g,''));return Number.isFinite(n)?n:null; };
 export function locationFields(locality) {
   const name=String(locality||'').trim();
-  const cities=['San Diego','New York','San Francisco','Mexico City','Hawaii'];
+  const cities=['San Diego','New York','San Francisco','Mexico City','Hawaii','Austin'];
   const groups={'San Diego':['Encinitas','La Jolla','Pacific Beach','North Park','Little Italy','Ocean Beach','Leucadia','Cardiff-by-the-Sea','Del Mar','Solana Beach','Carlsbad'],'Mexico City':['Ciudad de México','Ciudad de Mexico','CDMX','Roma Norte','Roma Sur','Condesa','Polanco','Coyoacán'],'Hawaii':['Honolulu','Waikiki','Waikīkī','Kailua','Kihei','Lahaina','Hilo','Kailua-Kona','Maui','Oahu','Oʻahu','Kauai','Kauaʻi'],'New York':['Manhattan','Brooklyn','Queens','Bronx','Staten Island']};
   const city=cities.find(c=>c.toLowerCase()===name.toLowerCase()) || Object.keys(groups).find(c=>groups[c].some(n=>n.toLowerCase()===name.toLowerCase()));
   return city ? {city,...(city.toLowerCase()!==name.toLowerCase()?{neighborhood:name}:{})} : {};
@@ -37,7 +37,7 @@ export function detailedFields(html, sourceURL='') {
     if(fields.beds==null && /\bstudio\b/i.test(plain(heading[1])))fields.beds=0;
     fields.baths=numeric(text.match(/\b(\d+(?:\.\d+)?)\s*(?:(?:Private|Shared|Full)\s+)?(?:Bathrooms?|baths?|ba)\b/i)?.[1]);
     fields.sqft=numeric(text.match(/\b([\d,]+)\s*(?:Sq\.?\s*Ft\.?|sqft|square feet)\b/i)?.[1]);
-    const locality=text.match(/\b(?:Apartment|House|Condo|Room|Townhouse|Cottage|Studio)\s+in\s+([^,]{2,60}),\s*(?:California|New York|CA|NY)\b/i)?.[1];
+    const locality=text.match(/\b(?:Apartment|House|Condo|Room|Townhouse|Cottage|Studio)\s+in\s+([^,]{2,60}),\s*(?:California|New York|Texas|CA|NY|TX)\b/i)?.[1];
     Object.assign(fields,locationFields(locality));
     fields.available=dateOnly(text.match(/\bAvailable(?: from)?\s*:\s*(\d{4}-\d{2}-\d{2}|[A-Za-z]{3,9}\.?\s+\d{1,2},\s+\d{4})/i)?.[1]);
     const notes=[];

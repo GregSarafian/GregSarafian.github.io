@@ -7,9 +7,9 @@ import { appleMaps, appleGeocode, appleMapOptions, neighborhoodOverlay } from '.
 import { budgetBounds, withinBudget, budgetHistogram } from './budget.js';
 const uiIcon = name => `<svg class="ui-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="/units/icons/ui.svg?v=9#${name}"></use></svg>`;
 const $ = s => document.querySelector(s);
-const cities = ['San Diego', 'New York', 'San Francisco', 'Mexico City', 'Hawaii'];
-const cityShortNames = { 'San Diego': 'SD', 'New York': 'NYC', 'San Francisco': 'SF', 'Mexico City': 'CDMX', 'Hawaii': 'HI' };
-const cityIcons = { 'San Diego': 'san-diego', 'New York': 'new-york', 'San Francisco': 'san-francisco', 'Mexico City': 'mexico-city', 'Hawaii': 'hawaii' };
+const cities = ['San Diego', 'New York', 'San Francisco', 'Mexico City', 'Hawaii', 'Austin'];
+const cityShortNames = { 'San Diego': 'SD', 'New York': 'NYC', 'San Francisco': 'SF', 'Mexico City': 'CDMX', 'Hawaii': 'HI', 'Austin': 'ATX' };
+const cityIcons = { 'San Diego': 'san-diego', 'New York': 'new-york', 'San Francisco': 'san-francisco', 'Mexico City': 'mexico-city', 'Hawaii': 'hawaii', 'Austin': 'austin' };
 const cityIcon = city => `<img class="city-art" src="/units/icons/${cityIcons[city]}.svg?v=3" alt="" width="32" height="32">`;
 const state = { units: [], guests: 1, city: '', view: 'cards', connected: false, user: '', budget: {min: 0, max: null} };
 let api = localStorage.getItem('units-api') || window.UNITS_API;
@@ -256,7 +256,7 @@ async function renderMap(units) {
     });
     map.addAnnotations(annotations);
     if(annotations.length)map.showItems([...annotations,...areas],{padding:new kit.Padding(50,50,50,50)});
-    else {const center=({'San Diego':[32.82,-117.2],'New York':[40.73,-73.98],'San Francisco':[37.77,-122.43],'Mexico City':[19.43,-99.13],'Hawaii':[20.8,-157.3]})[state.city]||[37.5,-98.5];map.region=new kit.CoordinateRegion(new kit.Coordinate(...center),new kit.CoordinateSpan(state.city==='Hawaii'?5:state.city?0.25:45,state.city==='Hawaii'?8:state.city?0.25:90));}
+    else {const center=({'San Diego':[32.82,-117.2],'New York':[40.73,-73.98],'San Francisco':[37.77,-122.43],'Mexico City':[19.43,-99.13],'Hawaii':[20.8,-157.3],'Austin':[30.2672,-97.7431]})[state.city]||[37.5,-98.5];map.region=new kit.CoordinateRegion(new kit.Coordinate(...center),new kit.CoordinateSpan(state.city==='Hawaii'?5:state.city?0.25:45,state.city==='Hawaii'?8:state.city?0.25:90));}
     const approximate=located.filter(u=>u.approximate).length;
     $('#map-note').textContent=`${located.length} of ${units.length} units mapped.${approximate?' '+approximate+' use shaded approximate areas, not exact property locations.':''}${located.length<units.length?' Some locations could not be found; add a street address or coordinates in Edit.':''}`;
   }catch(error){if(version===mapRenderVersion)$('#map-note').textContent=error.message;}

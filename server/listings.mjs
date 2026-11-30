@@ -1,6 +1,6 @@
 import {validateAttributes} from './listing-attributes.mjs';
 import { detailedFields, locationFields, propertyLocation } from './import-details.mjs';
-export const cities = ['San Diego', 'New York', 'San Francisco', 'Mexico City', 'Hawaii'];
+export const cities = ['San Diego', 'New York', 'San Francisco', 'Mexico City', 'Hawaii', 'Austin'];
 export const statuses = ['Saved', 'Contacted', 'Tour scheduled', 'Applied', 'Passed'];
 export function validateUnit(input) {
   if (!input || typeof input !== 'object') throw new Error('A listing is required.');
