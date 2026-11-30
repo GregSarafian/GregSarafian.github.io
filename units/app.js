@@ -58,8 +58,8 @@ async function fillMissingListingFields() {
   }
 }
 function filtered() {
-  const query = $('#search').value.toLowerCase(), bed = $('#beds').value;
-  const items = state.units.filter(u => (!state.city || u.city === state.city) && (!$('#neighborhood').value || u.neighborhood === $('#neighborhood').value) && (bed === '' || (bed === '4' ? u.beds >= 4 : u.beds === Number(bed))) && withinBudget(u.price, state.budget) && (!$('#status').value || u.status === $('#status').value) && [u.title,u.address,u.neighborhood,u.city,u.notes].join(' ').toLowerCase().includes(query));
+  const query = $('#search').value.toLowerCase(), bed = $('#beds').value, likedBy = $('#liked-filter').value;
+  const items = state.units.filter(u => (!state.city || u.city === state.city) && (!$('#neighborhood').value || u.neighborhood === $('#neighborhood').value) && (bed === '' || (bed === '4' ? u.beds >= 4 : u.beds === Number(bed))) && (!likedBy || (likedBy==='any' ? ['Greg','Annie','John'].some(name=>u.likedBy?.[name]) : !!u.likedBy?.[likedBy])) && withinBudget(u.price, state.budget) && (!$('#status').value || u.status === $('#status').value) && [u.title,u.address,u.neighborhood,u.city,u.notes].join(' ').toLowerCase().includes(query));
   return items.sort((a,b) => ({ 'price-asc': a.price-b.price, 'price-desc': b.price-a.price, beds: b.beds-a.beds, size: (b.sqft||0)-(a.sqft||0), recent: b.createdAt.localeCompare(a.createdAt) }[$('#sort').value]));
 }
 function updateCityIndicator() {
@@ -91,7 +91,7 @@ function render() {
   document.querySelectorAll('[data-view]').forEach(b=>{b.classList.toggle('active',b.dataset.view===state.view);b.setAttribute('aria-pressed',String(b.dataset.view===state.view));});
   if (!units.length) {
     $('#results').innerHTML = `<div class="empty"><div class="empty-icon">${uiIcon('building')}</div><h2>${!state.connected?'Sign in':state.units.length ? 'No units match these filters' : 'No units saved'}</h2><p>${!state.connected?'Choose your name and enter your access code.':state.units.length ? 'Try a different city, neighborhood, or budget.' : 'Add a listing link or enter unit details manually.'}</p><button class="primary" id="empty-add">${!state.connected?'Sign in':state.units.length ? 'Clear filters' : uiIcon('plus') + 'Add unit'}</button></div>`;
-    $('#empty-add').onclick = () => { if(!state.connected)return settings(); if (!state.units.length) return openEditor(); state.city=''; state.budget={min:0,max:null}; for (const id of ['neighborhood','beds','status','search']) $('#'+id).value=''; render(); };
+    $('#empty-add').onclick = () => { if(!state.connected)return settings(); if (!state.units.length) return openEditor(); state.city=''; state.budget={min:0,max:null}; for (const id of ['neighborhood','beds','status','liked-filter','search']) $('#'+id).value=''; render(); };
   } else {
     $('#results').innerHTML = `<div class="cards">${units.map(unit=>card(unit)).join('')}</div>`;
   }
@@ -213,7 +213,7 @@ document.addEventListener('click',async event=>{
   paint(liked,true);
   try{const result=await request('/units/'+id+'/like',{method:'PUT',body:JSON.stringify({liked})});unit.likedBy=result.likedBy;document.querySelectorAll('[data-photo-liked-by]').forEach(node=>{if(node.dataset.photoLikedBy===id)node.innerHTML=otherPhotoLikes(unit);});document.querySelectorAll('[data-liked-by]').forEach(node=>{if(node.dataset.likedBy===id)node.innerHTML=likedProfiles(unit);});notice('');}
   catch(error){notice(error.message);}
-  finally{pendingLikes.delete(id);paint(!!unit.likedBy?.[state.user],false);}
+  finally{pendingLikes.delete(id);paint(!!unit.likedBy?.[state.user],false);if($('#liked-filter').value)render();}
 });
 let noting=null;
 document.addEventListener('click',event=>{
@@ -422,7 +422,7 @@ function openEditor(id) {
 }
 document.addEventListener('click', e=>{ const city=e.target.closest('[data-city]'), edit=e.target.closest('[data-edit]'), view=e.target.closest('[data-view]'); if(city){state.city=city.dataset.city;$('#neighborhood').value='';render();} if(edit){if($('#unit-detail').open)$('#unit-detail').close();openEditor(edit.dataset.edit);} const listing=e.target.closest('[data-open]'); if(listing&&!e.target.closest('a,button,input,select,.photo-map'))openDetails(listing.dataset.open,listing); if(view){state.view=view.dataset.view;render();} if(e.target.closest('.close')) e.target.closest('dialog').close(); });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-open]')){e.preventDefault();openDetails(e.target.dataset.open,e.target);}});
-for(const id of ['neighborhood','beds','status','search','sort']) $('#'+id).addEventListener('input',render);
+for(const id of ['neighborhood','beds','status','liked-filter','search','sort']) $('#'+id).addEventListener('input',render);
 let budgetCeiling=10000;
 function paintBudget() {
   const min=Number($('#budget-min').value)||0, max=$('#budget-max').value===''?null:Number($('#budget-max').value);

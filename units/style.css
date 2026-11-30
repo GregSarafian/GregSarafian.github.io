@@ -1058,7 +1058,6 @@ dialog { overscroll-behavior: contain; }
 
 .toolbar .filters #guests-select { width: auto; min-width: 154px; }
 @media (max-width: 600px) {
-  .toolbar .filters .rent-divide-filter { grid-column: 1 / -1; }
   .toolbar .filters #guests-select { width: 100%; min-width: 0; }
 }
 
