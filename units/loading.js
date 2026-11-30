@@ -21,6 +21,7 @@ export function finishLoading(root,html) {
   reveal.show(fragments(html));
 }
 export function mapLoading(node) {
+  node.classList.add('media-loading-host');
   const box=createSkeletonBox({width:'100%',height:'100%',radius:'inherit'});
   box.classList.add('media-skeleton');box.setAttribute('aria-hidden','true');
   node.append(box);return box;

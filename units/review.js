@@ -1,4 +1,4 @@
-import {beginLoading,finishLoading,endLoading} from './loading.js?v=1';
+import {beginLoading,finishLoading,endLoading} from './loading.js?v=2';
 import { titleCase } from './listing-title.js';
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=value=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(value);
