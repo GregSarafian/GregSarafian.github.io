@@ -1231,3 +1231,6 @@ body.signed-out > .top-nav, body.signed-out > .workspace { display: none; }
 }
 .detail-heading .photo-like-controls { display: flex; align-items: center; gap: 8px; }
 .detail-heading .photo-like-button { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 4px; border: 0; border-radius: 50%; box-shadow: none; }
+.detail-heading > div:first-child { display: block; min-width: 0; }
+.detail-heading { color: var(--text); padding: 0; border: 0; background: transparent; }
+.detail-view-content .detail-core { border: 0; padding: 0; }
