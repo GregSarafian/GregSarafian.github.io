@@ -1,7 +1,7 @@
 import {setupNotifications} from './notifications.js?v=2';
 import {beginLoading,endLoading,finishLoading,mapLoading,setupMediaLoading,showWorkspace,listingSample} from './loading.js?v=2';
 import { titleCase } from './listing-title.js';
-import {setupReview} from './review.js?v=13';
+import {setupReview} from './review.js?v=14';
 import { isAvailableNow } from './listing-status.js';
 import { syncListingHighlights, resetListingHighlights } from './listing-highlights.js?v=3';
 import { standardizedAttributes } from './attributes.js?v=3';
@@ -29,7 +29,7 @@ async function request(path, options = {}) {
   if (!res.ok) {const error=new Error(data.error || 'The server could not complete this request.');error.status=res.status;throw error;}
   return data;
 }
-const refreshReview=setupReview(request,load,()=>state.city==='Austin'?'Austin':'San Diego');
+const refreshReview=setupReview(request,load,()=>state.city==='Austin'?'Austin':'San Diego',()=>state.connected);
 const syncNotifications=setupNotifications(request,()=>state.connected);
 function openNotificationReview(){
  if(!state.connected)return;

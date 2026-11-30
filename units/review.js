@@ -2,30 +2,37 @@ import {beginLoading,finishLoading,endLoading} from './loading.js?v=2';
 import { titleCase } from './listing-title.js';
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=value=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(value);
-export function setupReview(request,onSaved,getCity=()=> 'San Diego') {
+export function setupReview(request,onSaved,getCity=()=> 'San Diego',isSignedIn=()=>true) {
  const dialog=document.querySelector('#review-dialog'),body=document.querySelector('#review-body'),status=document.querySelector('#review-status'),button=document.querySelector('#review-button');
  const badge=button.querySelector('.review-badge'),scanButton=document.querySelector('#scan-now');
- let poll,starting=false;
- function schedulePoll(){clearTimeout(poll);if(dialog.open)poll=setTimeout(()=>refresh(true).catch(error=>{status.textContent=error.message;schedulePoll();}),15000);}
+ let poll,starting=false,running=false,count=0,revision=0;
+ function paintBadge(){
+  const busy=running||starting;
+  badge.classList.toggle('is-scanning',busy);badge.textContent=busy?'':String(count);badge.hidden=!busy&&count===0;
+  button.setAttribute('aria-label',busy?'Auto Scan, scanning in progress':`Auto Scan, ${count} ${count===1?'listing':'listings'} to review`);
+  button.title=busy?'Scanning…':'Auto Scan';
+ }
+ function schedulePoll(){clearTimeout(poll);if(isSignedIn())poll=setTimeout(()=>refresh(dialog.open).catch(error=>{if(dialog.open)status.textContent=error.message;schedulePoll();}),running||starting?15000:60000);}
+
  scanButton.onclick=async()=>{
   if(starting||scanButton.disabled)return;
-  starting=true;scanButton.disabled=true;scanButton.textContent='Starting…';
-  try{await request('/review/scan',{method:'POST',body:JSON.stringify({city:getCity()})});scanButton.textContent='Scanning…';status.textContent='Scanning for new units… You can close this window; the scan continues in the cloud.';schedulePoll();}
+  starting=true;paintBadge();scanButton.disabled=true;scanButton.textContent='Starting…';
+  try{await request('/review/scan',{method:'POST',body:JSON.stringify({city:getCity()})});running=true;paintBadge();scanButton.textContent='Scanning…';status.textContent='Scanning for new units… You can close this window; the scan continues in the cloud.';schedulePoll();}
   catch(error){status.textContent=error.message;scanButton.disabled=false;scanButton.textContent='Scan Now';}
-  finally{starting=false;}
+  finally{starting=false;paintBadge();schedulePoll();}
  };
 
- function updateCount(count){badge.textContent=String(count);badge.hidden=count===0;button.setAttribute('aria-label',`Auto Scan, ${count} ${count===1?'listing':'listings'} to review`);}
  async function refresh(open=false){
-  const data=await request('/review?city='+encodeURIComponent(getCity()));
-  updateCount(data.candidates.length);
+  if(!isSignedIn()){clearTimeout(poll);running=false;count=0;paintBadge();return;}
+  const city=getCity(),current=++revision;
+  const data=await request('/review?city='+encodeURIComponent(city));
+  if(current!==revision||city!==getCity()||!isSignedIn())return;
+  count=data.candidates.length;running=data.cloudRun?.state==='running';paintBadge();schedulePoll();
   if(!open||!dialog.open)return;
   const profile=data.profile;
   const criteria=[['map','Location',profile.city==='Austin'?'Austin · Within 2 miles of Lady Bird Lake':'Mission Beach to Carlsbad'],['fee','Monthly budget',profile.city==='Austin'?'Studios & 1 bed: $1,500 · 2 beds: $3,000':'$2,000 per bedroom · Studios up to $2,000'],['sofa',profile.furnished?'Furnished homes':'Unfurnished homes',profile.city==='Austin'?'Studios, 1 or 2 bedrooms · At least 1 bathroom':'Any bedrooms · At least 1 bathroom'],['pets','Pets',profile.petsRequired?'Pets must be allowed':'No pet requirement'],['calendar','Move-in window','January–February 2027'],['calendar','Length of stay','About 3 months · May stay longer'],['building','Sources',profile.sources.map(domain=>domain.replace(/\.com$|\.org$/,'')).join(', ')]];
   dialog.querySelector('.scan-criteria').innerHTML=criteria.map(([icon,title,text])=>`<div class="scan-criterion"><svg class="ui-icon" width="28" height="28" aria-hidden="true"><use href="/units/icons/ui.svg?v=9#${icon}"></use></svg><div><h3>${escape(title)}</h3><p>${escape(text)}</p></div></div>`).join('');
-  const running=data.cloudRun?.state==='running';
   scanButton.disabled=running||starting;scanButton.textContent=running?'Scanning…':'Scan Now';
-  if(running)schedulePoll();else clearTimeout(poll);
   status.textContent=data.cloudRun?.state==='running'?'Scanning for new units…':data.cloudRun?.state==='failed'?'Scan failed. '+(data.cloudRun.message||'Check workflow logs for details.'):data.lastRun?`Last scan: ${new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(data.lastRun.at))}`:'New units from automatic scans will appear here.';
   const html=data.candidates.length?data.candidates.map(c=>{
    const u=c.unit;
@@ -39,6 +46,7 @@ export function setupReview(request,onSaved,getCity=()=> 'San Diego') {
   const controls=[...body.querySelectorAll('button')];controls.forEach(b=>b.disabled=true);
   try{await request(`/review/${target.dataset.reviewId}/${target.dataset.reviewAction}`,{method:'POST'});if(target.dataset.reviewAction==='accept')await onSaved();await refresh(true);}catch(error){status.textContent=error.message;}finally{controls.forEach(b=>b.disabled=false);}
  });
- dialog.addEventListener('close',()=>{clearTimeout(poll);endLoading(body);});
- return ()=>refresh().catch(()=>{badge.hidden=true;button.setAttribute('aria-label','Auto Scan');});
+ dialog.addEventListener('close',()=>{endLoading(body);schedulePoll();});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&isSignedIn())void refresh(dialog.open).catch(schedulePoll);});
+ return ()=>refresh().catch(()=>{schedulePoll();});
 }

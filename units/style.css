@@ -1350,3 +1350,8 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 
 .source-warning { font-size: 12px; line-height: 1.5; color: var(--secondary); background: var(--selected); padding: 8px 12px; border-radius: 8px; }
 .listing-heading > .source-warning { grid-column: 1 / -1; margin: 0 0 8px; }
+
+.top-nav .review-badge.is-scanning { background: #000; color: #fff; width: 18px; padding: 0; }
+.review-badge.is-scanning::after { content: ''; width: 10px; height: 10px; border: 1.5px solid rgb(255 255 255 / 30%); border-top-color: #fff; border-right-color: #fff; border-radius: 50%; animation: scan-badge-spin 750ms linear infinite; }
+@keyframes scan-badge-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .review-badge.is-scanning::after { animation-duration: 2s; } }
