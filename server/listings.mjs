@@ -35,10 +35,10 @@ export function validateUnit(input) {
   if (out.available && (!/^\d{4}-\d{2}-\d{2}$/.test(out.available) || Number.isNaN(Date.parse(out.available)) || new Date(out.available).toISOString().slice(0,10)!==out.available)) throw new Error('Enter a valid availability date.');
   return out;
 }
-const hosts = ['zillow.com','apartments.com','realtor.com','redfin.com','trulia.com','hotpads.com','streeteasy.com','rent.com','rentals.com','zumper.com','padmapper.com','craigslist.org','compass.com','furnishedfinder.com'];
+const hosts = ['zillow.com','apartments.com','realtor.com','redfin.com','trulia.com','hotpads.com','streeteasy.com','rent.com','rentals.com','zumper.com','padmapper.com','craigslist.org','compass.com','furnishedfinder.com','facebook.com','sabbaticalhomes.com','airbnb.com','hellolanding.com','outsite.co'];
 export function listingURL(raw) {
   const url = new URL(raw);
-  if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443') || !hosts.some(host => url.hostname === host || url.hostname.endsWith('.'+host))) throw new Error('Auto-fill supports Zillow, Apartments.com, Realtor, Redfin, Trulia, HotPads, StreetEasy, Rent, Rentals, Zumper, PadMapper, Craigslist, Compass, and Furnished Finder. Other links can be saved manually.');
+  if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443') || !hosts.some(host => url.hostname === host || url.hostname.endsWith('.'+host))) throw new Error('Auto-fill supports Zillow, Apartments.com, Realtor, Redfin, Trulia, HotPads, StreetEasy, Rent, Rentals, Zumper, PadMapper, Craigslist, Compass, Furnished Finder, Facebook Marketplace, SabbaticalHomes, Airbnb, Landing, and Outsite. Other links can be saved manually.');
   return url;
 }
 const decode = s => String(s || '').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Math.min(Number(n),0x10ffff)));

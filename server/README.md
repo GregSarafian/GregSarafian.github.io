@@ -107,10 +107,10 @@ The card shows six extra attributes; its expanded view shows all attributes.
 
 ### Daily discovery and review queue
 
-Daily Furnished Finder discovery runs via a Codex automation at 9 a.m. America/Chicago.
+Daily discovery across Furnished Finder, Facebook Marketplace, Craigslist, SabbaticalHomes, Zillow, Airbnb, Landing, and Outsite runs on Cloudflare at 9 a.m. America/Chicago.
 Cloudflare D1 stores candidates and run reports; the Units **Review** button lets
 Greg, Annie or John save or dismiss each result. Saved listings and prior queue
 decisions are deduplicated by canonical property/subunit URL. See
 [the daily workflow](../docs/daily-search.md) for criteria, run format, credentials,
-coverage reporting and the local-runner requirement. Apply migration 0003 before
+coverage reporting and cloud-run operations. Apply migration 0003 before
 deploying this feature. No listing is automatically saved to the main workspace.

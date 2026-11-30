@@ -67,3 +67,16 @@ test('daily imports require complete, unique photos from the exact property and 
  input.unit.images=Array.from({length:25},(_,i)=>`https://www.furnishedfinder.com/_pdp_/123/1/${i}.jpg`);input.gallery.total=25;assert.equal(candidate(input,now).unit.images.length,25);
  input.unit.images[24]=input.unit.images[0];assert.throws(()=>candidate(input,now),/Incomplete photo gallery/);
 });
+
+test('new sources require exact listings, furnished and whole-home evidence',()=>{
+ const input=sample();
+ input.unit.url='https://www.airbnb.com/rooms/12345?check_in=2027-01-01';
+ assert.throws(()=>candidate(input,now),/furnished evidence/);
+ input.unit.attributes.push({kind:'feature',label:'Furnished',value:'Yes'},{kind:'policy',label:'Rental type',value:'Entire home'});
+ input.evidence.furnished='Fully furnished';input.evidence.rentalType='Entire home';
+ assert.equal(candidate(input,now).unit.url,'https://www.airbnb.com/rooms/12345');
+ input.unit.attributes.find(a=>a.label==='Rental type').value='Private room';
+ assert.throws(()=>candidate(input,now),/entire home/);
+ input.unit.url='https://www.facebook.com/marketplace/sandiego';
+ assert.throws(()=>candidate(input,now),/exact listing/);
+});

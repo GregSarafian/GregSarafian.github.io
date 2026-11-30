@@ -7,7 +7,7 @@ test('cloud schedule selects 9am Chicago across DST and keeps local dates',()=>{
  assert.equal(isSearchTime(new Date('2026-11-30T14:00:00Z')),false);
  assert.equal(isSearchTime(new Date('2026-07-01T14:00:00Z')),true);
  assert.equal(isSearchTime(new Date('2026-07-01T15:00:00Z')),false);
- assert.equal(SEARCH_TRACKS.length,9);
+ assert.equal(SEARCH_TRACKS.length,16);
 });
 test('discovery only accepts exact property URLs actually observed by search',()=>{
  const url='https://www.furnishedfinder.com/property/123_1';
@@ -32,4 +32,14 @@ test('discovery uses bounded paid calls and surfaces provider errors',async()=>{
 test('verification budget is shared across search areas instead of exhausted by first track',()=>{
  assert.deepEqual(fairLeads([['a','b','c'],['d','a'],['e','f']],5),['a','d','e','b','f']);
  assert.deepEqual(fairLeads([]),[]);
+});
+
+test('all requested sources receive a dedicated discovery track',()=>{
+ for(const domain of ['facebook.com','craigslist.org','sabbaticalhomes.com','zillow.com','airbnb.com','hellolanding.com','outsite.co'])assert.ok(SEARCH_TRACKS.some(t=>t.domain===domain));
+});
+test('multi-source discovery rejects search pages and deduplicates booking variants',()=>{
+ const urls=['https://www.airbnb.com/rooms/12345?check_in=2027-01-01','https://www.airbnb.com/rooms/12345?check_in=2027-02-01','https://www.facebook.com/marketplace/item/12345/','https://www.sabbaticalhomes.com/rental/12345','https://www.zillow.com/homedetails/Coastal-Home/12345_zpid/','https://sandiego.craigslist.org/nsd/apa/d/coastal-home/1234567890.html','https://www.hellolanding.com/apartments/coastal-home/unit-1','https://www.outsite.co/locations/san-diego-encinitas-grandview','https://www.facebook.com/marketplace/sandiego','https://www.airbnb.com/s/San-Diego/homes'];
+ const result=discoveredURLs({status:'completed',output:[{type:'web_search_call',action:{sources:urls.map(url=>({url}))}},{type:'message',content:[{type:'output_text',text:JSON.stringify({urls,notes:''})}]}]});
+ assert.equal(result.urls.length,7);
+ assert.ok(!result.urls.some(url=>url.includes('check_in')||url.includes('/s/')));
 });

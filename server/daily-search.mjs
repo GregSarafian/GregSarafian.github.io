@@ -1,3 +1,4 @@
+import {SEARCH_SOURCES,searchSource} from './search-sources.mjs';
 import {validateUnit} from './listings.mjs';
 import {canonicalListing} from './research-import.mjs';
 export const searchProfile={
@@ -5,7 +6,7 @@ export const searchProfile={
  neighborhoods:['Mission Beach','Pacific Beach','Bird Rock','La Jolla','Del Mar','Solana Beach','Cardiff by the Sea','Encinitas','Leucadia','Carlsbad'],
  monthlyPerBedroom:2000,studioCap:2000,minBaths:1,
  moveInStart:'2027-01-01',moveInEnd:'2027-02-28',stayMonths:3,
- sources:['furnishedfinder.com'],furnished:true,petsRequired:true
+ sources:SEARCH_SOURCES.map(s=>s.domain),furnished:true,petsRequired:true
 };
 const text=(value,max)=>typeof value==='string'?value.trim().slice(0,max):'';
 export function petPermission(unit) {
@@ -26,13 +27,14 @@ export async function removeIneligibleCandidates(db) {
 }
 export function candidate(input,now=new Date()) {
  const url=canonicalListing(input?.unit?.url);
- if(new URL(url).hostname!=='www.furnishedfinder.com')throw new Error('Daily search currently supports Furnished Finder only.');
+ const source=searchSource(url);if(!source)throw new Error('Use an exact listing from a supported daily-search source.');
+ const furnishedFinder=source.domain==='furnishedfinder.com';
  const unit=validateUnit({...input.unit,url,city:'San Diego',status:'',notes:'',liked:false,lat:null,lng:null});
  const gallery=input.gallery;
  if(!gallery||!Number.isInteger(gallery.total)||gallery.total<0||gallery.total>100)throw new Error('Verify the complete source gallery and provide gallery.total (0–100).');
  if(unit.images.length!==gallery.total)throw new Error(`Incomplete photo gallery: imported ${unit.images.length} of ${gallery.total} source photos.`);
  const [propertyId,subunitId]=new URL(url).pathname.split('/').pop().split('_');
- if(unit.images.some(src=>{const photo=new URL(src);return photo.hostname!=='www.furnishedfinder.com'||!photo.pathname.startsWith(`/_pdp_/${propertyId}/${subunitId}/`);}))throw new Error('Gallery photos must belong to this exact Furnished Finder property and subunit.');
+ if(furnishedFinder&&unit.images.some(src=>{const photo=new URL(src);return photo.hostname!=='www.furnishedfinder.com'||!photo.pathname.startsWith(`/_pdp_/${propertyId}/${subunitId}/`);}))throw new Error('Gallery photos must belong to this exact Furnished Finder property and subunit.');
  if(unit.baths===null||unit.baths<searchProfile.minBaths)throw new Error('At least one verified bathroom is required.');
  if(unit.price>2000*Math.max(1,unit.beds))throw new Error('Monthly rent exceeds the per-bedroom budget.');
  if(!searchProfile.neighborhoods.some(n=>n.toLowerCase()===unit.neighborhood.toLowerCase()))throw new Error('Listing is outside the coastal search area.');
@@ -40,8 +42,13 @@ export function candidate(input,now=new Date()) {
  if(now.toISOString().slice(0,10)>searchProfile.moveInEnd)throw new Error('Search move-in window has ended. Update the profile before searching again.');
  if((unit.attributes||[]).some(a=>/^(furnished|furnishings)$/i.test(a.label)&&/^(no|unfurnished|not furnished)$/i.test(a.value)))throw new Error('Listing must be furnished.');
  if(!petPermission(unit))throw new Error('Explicit permission for tenant pets is required; unknown policies and resident pets do not qualify.');
+ if(!furnishedFinder) {
+  const attributes=unit.attributes||[];
+  if(!attributes.some(a=>/^(furnished|furnishings)$/i.test(a.label)&&/^(yes|fully furnished|furnished)$/i.test(a.value)))throw new Error('Explicit furnished evidence is required.');
+  if(!attributes.some(a=>/^(rental type|property type|unit type)$/i.test(a.label)&&/^(entire home|entire apartment|entire house|entire unit|whole home)$/i.test(a.value)))throw new Error('Verify this is an entire home, not a private room.');
+ }
  const evidence={};
- for(const key of ['price','beds','baths','neighborhood','pets']) {
+ for(const key of ['price','beds','baths','neighborhood','pets',...(!furnishedFinder?['furnished','rentalType']:[])]) {
   evidence[key]=text(input.evidence?.[key],700);
   if(!evidence[key])throw new Error('Live-page evidence required for '+key+'.');
  }
@@ -58,7 +65,7 @@ export function candidate(input,now=new Date()) {
   const [,count,period]=minStay.value.match(/^(\d+)\s*(months?|days?)/i);
   if(Number(count)>(/^month/i.test(period)?3:92))throw new Error('Minimum stay is longer than three months.');
  }
- return {unit,gallery:{total:gallery.total},evidence,verifiedAt,stayEvidence,caveats:[...new Set(caveats)],furnishedBasis:'Furnished Finder listing'};
+ return {unit,gallery:{total:gallery.total},evidence,verifiedAt,stayEvidence,caveats:[...new Set(caveats)],furnishedBasis:furnishedFinder?'Furnished Finder listing':evidence.furnished};
 }
 export async function ingestRun(db,input,now=new Date()) {
  if(!input||!/^\d{4}-\d{2}-\d{2}$/.test(input.date)||!Array.isArray(input.candidates)||input.candidates.length>15)throw new Error('Provide a run date and up to 15 candidates.');

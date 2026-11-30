@@ -1,5 +1,5 @@
 import { titleCase } from './listing-title.js';
-import {setupReview} from './review.js?v=6';
+import {setupReview} from './review.js?v=7';
 import { isAvailableNow } from './listing-status.js';
 import { syncListingHighlights, resetListingHighlights } from './listing-highlights.js?v=2';
 import { standardizedAttributes } from './attributes.js?v=3';

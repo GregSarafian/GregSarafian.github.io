@@ -8,9 +8,10 @@ const safeError=error=>String(error?.message||'Search failed').slice(0,500);
 export class RentalSearch extends WorkflowEntrypoint {
  async run(event,step){
   const date=chicagoDate(new Date(event.timestamp));
+  const runKey=event.payload?.manual===true?date+':'+event.instanceId:date;
   if(date>searchProfile.moveInEnd)return {state:'expired',message:'Move-in dates need updating.'};
   const claimed=await step.do('claim daily run',async()=>{
-   const result=await this.env.DB.prepare("INSERT OR IGNORE INTO cloud_search_runs (date,instance_id,state,started_at) VALUES (?,?,'running',?)").bind(date,event.instanceId,new Date().toISOString()).run();
+   const result=await this.env.DB.prepare("INSERT OR IGNORE INTO cloud_search_runs (date,instance_id,state,started_at) VALUES (?,?,'running',?)").bind(runKey,event.instanceId,new Date().toISOString()).run();
    return Boolean(result.meta?.changes);
   });
   if(!claimed)return {state:'skipped',message:'A cloud search already started for this date.'};
@@ -22,13 +23,13 @@ export class RentalSearch extends WorkflowEntrypoint {
    const found=new Set(),groups=[],gaps=[],sources=[],candidates=[];let discoveries=0,verified=0;
    for(const [index,track] of SEARCH_TRACKS.entries()){
     const result=await step.do('discover track '+index,paidStep,async()=>{try{return await discover(this.env,track,seen);}catch(error){return {urls:[],error:safeError(error)};}});
-    if(result.error)gaps.push(track.area+' / '+track.beds+': '+result.error);else discoveries++;
-    if(result.notes)gaps.push(track.area+' / '+track.beds+': '+result.notes);
+    if(result.error)gaps.push(track.domain+' / '+track.area+' / '+track.beds+': '+result.error);else discoveries++;
+    if(result.notes)gaps.push(track.domain+' / '+track.area+' / '+track.beds+': '+result.notes);
     groups.push((result.urls||[]).filter(url=>!seen.includes(url)));
     for(const url of result.urls||[])if(!seen.includes(url))found.add(url);
    }
-   // At most 9 discovery calls and 20 verification calls; no automatic retries of paid calls.
-   const urls=fairLeads(groups,20);
+   // At most 16 discovery calls and 32 verification calls; no automatic retries of paid calls.
+   const urls=fairLeads(groups,32);
    for(let offset=0;offset<urls.length;offset+=3){
     const batch=urls.slice(offset,offset+3);
     const results=await Promise.all(batch.map((url,index)=>step.do('verify property '+(offset+index),paidStep,async()=>{try{return {candidate:await verifyListing(this.env,url)};}catch(error){return {error:safeError(error)};}})));
@@ -40,15 +41,15 @@ export class RentalSearch extends WorkflowEntrypoint {
    }
    if(found.size>urls.length)gaps.push(`${found.size-urls.length} additional leads deferred by daily verification limit.`);
    const failed=discoveries===0;
-   const summary=`Cloudflare: ${discoveries}/9 search tracks completed; ${verified} new listing verification attempts; ${candidates.length} verified matches.${failed?' Search failed; check API billing or service status.':''}`;
+   const summary=`Cloudflare: ${discoveries}/${SEARCH_TRACKS.length} search tracks completed; ${verified} new listing verification attempts; ${candidates.length} verified matches.${failed?' Search failed; check API billing or service status.':''}`;
    const report=await step.do('persist review results',async()=>{
     const result=await ingestRun(this.env.DB,{date,summary,sources,blindSpots:gaps,candidates});
-    await this.env.DB.prepare('UPDATE cloud_search_runs SET state=?,finished_at=?,report=? WHERE date=?').bind(failed?'failed':'completed',new Date().toISOString(),JSON.stringify(result),date).run();
+    await this.env.DB.prepare('UPDATE cloud_search_runs SET state=?,finished_at=?,report=? WHERE date=?').bind(failed?'failed':'completed',new Date().toISOString(),JSON.stringify(result),runKey).run();
     return result;
    });
    return {state:failed?'failed':'completed',...report};
   }catch(error){
-   await step.do('record failure',async()=>{await this.env.DB.prepare("UPDATE cloud_search_runs SET state='failed',finished_at=?,report=? WHERE date=?").bind(new Date().toISOString(),JSON.stringify({summary:safeError(error)}),date).run();});
+   await step.do('record failure',async()=>{await this.env.DB.prepare("UPDATE cloud_search_runs SET state='failed',finished_at=?,report=? WHERE date=?").bind(new Date().toISOString(),JSON.stringify({summary:safeError(error)}),runKey).run();});
    throw error;
   }
  }
