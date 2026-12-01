@@ -1492,3 +1492,20 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 }
 #note-reader.is-editing .note-reader-paper::before { opacity:1; }
 @media(prefers-reduced-motion:reduce) { .note-reader-paper::before { transition:none; } }
+
+/* Annie's notes use pink paper and rose ink in every note view. */
+#results .card-note[data-note-author="Annie"],
+:root[data-theme="light"] #results .card-note[data-note-author="Annie"],
+.detail-notes-section .card-note[data-note-author="Annie"] {
+ background:linear-gradient(180deg,rgb(255 255 255 / 10%) 0 28px,transparent 28px),linear-gradient(145deg,rgb(255 214 231 / 88%),rgb(255 185 212 / 82%));
+ color:#64223f;
+ box-shadow:inset 0 0 0 1px rgb(100 34 63 / 18%),0 2px 3px rgb(75 20 44 / 10%),0 7px 14px rgb(75 20 44 / 9%);
+}
+#results .card-note[data-note-author="Annie"] .card-note-author,
+.detail-notes-section .card-note[data-note-author="Annie"] .card-note-author { color:#84415f; }
+#note-reader[data-note-author="Annie"] .note-reader-paper { background:linear-gradient(145deg,#ffd6e7,#ffb9d4); color:#64223f; box-shadow:inset 0 0 0 1px rgb(100 34 63 / 20%),0 14px 40px #0002; }
+#note-reader[data-note-author="Annie"] :is(#note-reader-title,#note-reader-text) { color:#64223f; caret-color:#64223f; }
+#note-reader[data-note-author="Annie"] #note-reader-listing { color:#84415f; }
+#note-reader[data-note-author="Annie"] :is(#note-reader-edit,#note-reader-close) { color:#64223f; background:rgb(100 34 63 / 7%); }
+#note-reader[data-note-author="Annie"] #note-reader-save { background:#64223f; color:#ffd6e7; box-shadow:0 1px 3px #64223f22; }
+#note-reader[data-note-author="Annie"] .note-reader-paper::before { background:repeating-linear-gradient(135deg,rgb(213 89 140 / 16%) 0 22px,rgb(255 240 245 / 30%) 22px 44px); }

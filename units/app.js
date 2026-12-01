@@ -377,6 +377,7 @@ function openNoteReader(unit,author,edit=false,draft){
  if(!edit&&!unit.notesBy?.[author])return;
  readingNote={id:unit.id,author,editing:false};
  const dialog=$('#note-reader'),photoURL=(unit.images?.length?unit.images:[unit.imageUrl]).map(safeLink).find(Boolean);
+ dialog.dataset.noteAuthor=author;
  $('#note-reader-listing').textContent=titleCase(unit.title);
  $('#note-reader-author').innerHTML=`<span class="like-profile" aria-hidden="true">${author==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':author==='Annie'?'<img src="/units/images/annie-avatar.png" alt="">':escape(author[0])}</span>`;
  $('#note-reader-text').value=draft??unit.notesBy?.[author]??'';
