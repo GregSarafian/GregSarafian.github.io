@@ -549,6 +549,13 @@ function clearDetailMaps() {
   for(let i=miniMaps.length-1;i>=0;i--)if($('#detail-content').contains(miniMaps[i].element)){miniMaps[i].destroy();miniMaps.splice(i,1);}
 }
 let detailTransition=0, detailRefreshPending=false, detailClosePromise=null;
+function updateDetailNav() {
+  const scrolled=$('.detail-panel').scrollTop>48;
+  $('.detail-toolbar').classList.toggle('is-scrolled',scrolled);
+  $('#detail-nav-summary').setAttribute('aria-hidden',String(!scrolled));
+}
+$('.detail-panel').addEventListener('scroll',updateDetailNav,{passive:true});
+
 function populateDetailContent(content,unit) {
   const existing=document.createElement('div');existing.innerHTML=card(unit,true);
   const images=(unit.images?.length?unit.images:[unit.imageUrl]).map(safeLink).filter(Boolean);
@@ -579,6 +586,9 @@ function openDetails(id) {
   viewing=id;
   clearDetailMaps();
   populateDetailContent(content,unit);
+  $('#detail-nav-title').textContent=titleCase(unit.title);
+  $('#detail-nav-meta').textContent=[availabilityLabel(unit.available),unit.neighborhood||unit.city].filter(Boolean).join(' · ');
+  updateDetailNav();
 
   dialog.setAttribute('aria-label',titleCase(unit.title));
   if(!dialog.open){
@@ -591,6 +601,7 @@ function openDetails(id) {
     $('#detail-edit').focus({preventScroll:true});
     dialog.scrollTop=0;
     panel.scrollTop=0;
+    updateDetailNav();
     if(!reduced)dialog.classList.add('detail-opening');
     if(!reduced){
       // Let the top layer and its final dimensions settle before starting the
