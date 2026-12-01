@@ -242,5 +242,10 @@ export default { async fetch(request,env,ctx) {
       const [place]=await res.json();if(!place)throw error('Address not found. Try a complete street address or enter coordinates manually.');return json({lat:Number(place.lat),lng:Number(place.lon)});
     }
     throw error('Not found.',404);
-  }catch(e){return json({error:e.status?e.message:e instanceof TypeError?'Invalid request or external service unavailable.':e.message||'Request failed.'},e.status||400);}
+  }catch(e){
+    if(/^D1_ERROR\b/.test(e.message||'')){
+      console.error('Database request failed',JSON.stringify({path:new URL(request.url).pathname,message:e.message}));
+      return json({error:'The database is temporarily unavailable. Please try again in a moment.',code:'database_unavailable'},503);
+    }
+    return json({error:e.status?e.message:e instanceof TypeError?'Invalid request or external service unavailable.':e.message||'Request failed.'},e.status||400);}
 }};

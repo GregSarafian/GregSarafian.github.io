@@ -341,3 +341,13 @@ test('review recovers a hard request-limit failure even if the job could not sav
  assert.equal(data.cloudRun.state,'failed');assert.equal(data.cloudRun.failureCode,'request_limit');assert.match(data.cloudRun.message,/Failed — request limit/);
  assert.equal(data.cityActivity['San Diego'].running,false);assert.equal(sqlite.prepare('SELECT state FROM cloud_search_runs').get().state,'failed');sqlite.close();
 });
+
+ test('database failures return a service error without exposing internal details',async()=>{
+ const {call,sqlite,env}=fixture();
+ env.DB.prepare=()=>{throw new Error('D1_ERROR: internal-reference');};
+ const response=await call('/workspace');
+ assert.equal(response.status,503);
+ const data=await response.json();assert.equal(data.code,'database_unavailable');
+ assert.doesNotMatch(data.error,/D1_ERROR|internal-reference/);
+ sqlite.close();
+ });

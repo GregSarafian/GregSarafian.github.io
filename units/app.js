@@ -23,9 +23,13 @@ const listingLookups = new Map();
 const money = n => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n);
 const escape = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeLink = s => { try { const u = new URL(s); return ['http:', 'https:'].includes(u.protocol) ? u.href : ''; } catch { return ''; } };
-async function request(path, options = {}) {
+async function request(path, options = {}, retried = false) {
   const res = await fetch(api + '/api' + path, { ...options, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...options.headers }, signal: options.signal || AbortSignal.timeout(20000) });
   const data = await res.json();
+  if (!res.ok && data.code === 'database_unavailable' && (options.method || 'GET').toUpperCase() === 'GET' && !retried) {
+    await new Promise(resolve => setTimeout(resolve, 600));
+    return request(path, options, true);
+  }
   if (!res.ok) {const error=new Error(data.error || 'The server could not complete this request.');error.status=res.status;throw error;}
   return data;
 }
