@@ -463,8 +463,23 @@ function hideReaderSource(){
   node.classList.toggle('note-in-flight',node.dataset.openNote===readingNote?.id&&node.dataset.noteAuthor===readingNote?.author);
  });
 }
-function restoreReaderSource(){
- document.querySelectorAll('.note-in-flight').forEach(node=>node.classList.remove('note-in-flight'));
+function restoreReaderSource(reveal=false){
+ document.querySelectorAll('.note-in-flight').forEach(node=>{
+  node.classList.remove('note-in-flight');
+  if(reveal&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   for(const child of node.children)child.animate([{opacity:0,filter:'blur(5px)'},{opacity:1,filter:'blur(0px)'}],{duration:160,easing:'ease-out'});
+  }
+ });
+}
+function animateNoteContents(opening){
+ for(const node of document.querySelectorAll('.note-reader-heading,#note-reader-text,#note-reader-error')){
+  const current=getComputedStyle(node),start={opacity:current.opacity,filter:current.filter};
+  node.getAnimations().forEach(animation=>animation.cancel());
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)continue;
+  node.animate(opening?[{opacity:0,filter:'blur(6px)'},{opacity:1,filter:'blur(0px)'}]:[start,{opacity:0,filter:'blur(6px)'}],{
+   duration:opening?320:220,delay:opening?40:0,easing:'ease-out',fill:opening?'backwards':'forwards'
+  });
+ }
 }
 function updateNoteTitle(text,reset=false){
  const heading=$('#note-reader-title');
@@ -516,6 +531,7 @@ async function openNoteReader(unit,author,edit=false,draft,source){
   const start=origin?`translate(${origin.left-target.left}px,${origin.top-target.top}px) scale(${origin.width/target.width},${origin.height/target.height})`:'translateY(18px) scale(.96)';
   hideReaderSource();
   stack.style.visibility='';
+  animateNoteContents(true);
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
    stack.animate([{opacity:1,transform:start},{opacity:1,transform:'translate(0,0) scale(1)'}],{duration:380,easing:'cubic-bezier(.22,.85,.25,1)'});
    if(!photoButton.hidden)photoButton.animate([
@@ -530,14 +546,16 @@ function closeNoteReader(){
  const dialog=$('#note-reader'),stack=$('#note-reader-stack');if(!dialog.open)return Promise.resolve();
  const finish=()=>{
   // Remove the moving layer before restoring the original in the same frame.
-  dialog.close();restoreReaderSource();
+  dialog.close();restoreReaderSource(true);
   stack.getAnimations().forEach(animation=>animation.cancel());
+  document.querySelectorAll('.note-reader-heading,#note-reader-text,#note-reader-error').forEach(node=>node.getAnimations().forEach(animation=>animation.cancel()));
   dialog.classList.remove('note-closing');readerClosing=null;
  };
  if(matchMedia('(prefers-reduced-motion: reduce)').matches){finish();return Promise.resolve();}
  dialog.style.setProperty('--note-backdrop-from',getComputedStyle(dialog,'::backdrop').backgroundColor);dialog.classList.add('note-closing');
  const current=getComputedStyle(stack),start={opacity:current.opacity,transform:current.transform};
  stack.getAnimations().forEach(animation=>animation.cancel());
+ animateNoteContents(false);
  const candidates=[...document.querySelectorAll(readingNote.sourceRoot+' [data-open-note]')];
  const source=readingNote.source?.isConnected?readingNote.source:candidates.find(node=>node.dataset.openNote===readingNote.id&&node.dataset.noteAuthor===readingNote.author);
  const destination=source?.getBoundingClientRect(),rect=stack.getBoundingClientRect();

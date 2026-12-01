@@ -1727,3 +1727,14 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 
 /* Preserve the source layout, but never paint both note versions together. */
 .card-note.note-in-flight { visibility:hidden; }
+
+/* The lifted note leaves a faint paper-colored placeholder without duplicate text. */
+:is(#results,.detail-notes-section) .card-note.note-in-flight,
+:root[data-theme="light"] :is(#results,.detail-notes-section) .card-note.note-in-flight {
+ visibility:visible; background:color-mix(in srgb,var(--note-paper-end) 8%,transparent);
+ box-shadow:none; scale:1; pointer-events:none;
+}
+.card-note.note-in-flight > * { visibility:hidden; }
+.photo-like-controls .like-profile {
+ box-shadow:0 1px 3px rgb(0 0 0 / 16%),0 3px 8px rgb(0 0 0 / 10%);
+}
