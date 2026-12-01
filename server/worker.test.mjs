@@ -7,6 +7,7 @@ function fixture(){
  const sqlite=new DatabaseSync(':memory:');sqlite.exec(readFileSync(new URL('./migrations/0001_workspace.sql',import.meta.url),'utf8'));
  sqlite.exec(readFileSync(new URL('./migrations/0002_named_sessions.sql',import.meta.url),'utf8'));
  sqlite.exec(readFileSync(new URL('./migrations/0003_daily_review.sql',import.meta.url),'utf8'));
+ sqlite.exec(readFileSync(new URL('./migrations/0009_import_jobs.sql',import.meta.url),'utf8'));
  function prepare(sql,values=[]){return {bind(...v){return prepare(sql,v);},async first(){return sqlite.prepare(sql).get(...values);},async all(){return {results:sqlite.prepare(sql).all(...values)};},async run(){return sqlite.prepare(sql).run(...values);}};}
  const env={DB:{prepare,batch:async stmts=>Promise.all(stmts.map(s=>s.run()))},ACCESS_CODES:JSON.stringify({Greg:'greg-test-code',Annie:'annie-test-code',John:'john-test-code'}),ALLOWED_ORIGIN:'https://sarafian.me'};
  const pending=[];
@@ -351,3 +352,21 @@ test('review recovers a hard request-limit failure even if the job could not sav
  assert.doesNotMatch(data.error,/D1_ERROR|internal-reference/);
  sqlite.close();
  });
+
+test('background imports persist, deduplicate, isolate users, and reconcile stopped jobs',async()=>{
+ const {call,sqlite,env}=fixture();let starts=0;
+ env.LISTING_IMPORT={create:async()=>{starts++;},get:async()=>({status:async()=>({status:'running'})})};
+ const greg=(await (await call('/login','POST',{user:'Greg',code:'greg-test-code'})).json()).token;
+ const annie=(await (await call('/login','POST',{user:'Annie',code:'annie-test-code'})).json()).token;
+ const input={url:'https://www.furnishedfinder.com/property/123_1',city:'San Diego'};
+ const start=await call('/imports','POST',input,greg);assert.equal(start.status,202);const {id}=await start.json();
+ assert.equal((await (await call('/imports','POST',input,greg)).json()).id,id);assert.equal(starts,1);
+ assert.equal((await (await call('/imports','GET',undefined,greg)).json()).jobs[0].state,'processing');
+ assert.equal((await (await call('/imports','GET',undefined,annie)).json()).jobs.length,0);
+ await call('/imports/'+id,'DELETE',undefined,annie);
+ assert.equal((await (await call('/imports','GET',undefined,greg)).json()).jobs.length,1);
+ env.LISTING_IMPORT.get=async()=>({status:async()=>({status:'errored'})});
+ assert.equal((await (await call('/imports','GET',undefined,greg)).json()).jobs[0].state,'failed');
+ await call('/imports/'+id,'DELETE',undefined,greg);
+ assert.equal((await (await call('/imports','GET',undefined,greg)).json()).jobs.length,0);sqlite.close();
+});

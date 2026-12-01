@@ -1419,3 +1419,19 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 #note-dialog.note-entering::backdrop { animation: detail-backdrop-in 240ms ease both; }
 #note-dialog.note-leaving { pointer-events: none; }
 #note-dialog.note-leaving::backdrop { animation: detail-backdrop-out 180ms ease both; }
+
+/* Background imports remain visible without blocking other listings. */
+.import-card { overflow:hidden; }
+.import-skeleton-photo { aspect-ratio: 1.5; border-radius:inherit; background:var(--control); display:grid; place-items:center; color:var(--muted); }
+.import-skeleton-photo .ui-icon { width:36px; height:36px; }
+.import-card-content { padding:18px 10px 10px; display:flex; flex-direction:column; gap:10px; flex:1; }
+.import-card-content h3,.import-card-content p { margin:0; }
+.import-card-content h3 { font-size:18px; }
+.import-card-content p { font-size:13px; line-height:1.5; }
+.import-skeleton-line { height:12px; width:80%; border-radius:6px; background:var(--control); }
+.import-skeleton-line.short { width:45%; }
+.is-processing :is(.import-skeleton-photo,.import-skeleton-line) { animation:import-pulse 1.6s ease-in-out infinite; }
+.import-card-actions { display:flex; gap:8px; margin-top:auto; padding-top:8px; }
+#map-imports { margin-bottom:20px; }
+@keyframes import-pulse { 50% { opacity:.45; } }
+@media(prefers-reduced-motion:reduce) { .is-processing :is(.import-skeleton-photo,.import-skeleton-line) { animation:none; } }

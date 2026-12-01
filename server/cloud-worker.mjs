@@ -1,3 +1,6 @@
+import {combineImport,needsResearch} from './import-jobs.mjs';
+import {fetchListing} from './listings.mjs';
+import {researchListing} from './research-import.mjs';
 import {isRequestLimit,scanFailure} from './scan-failures.mjs';
 import {searchProfiles,profileFor} from './search-profiles.mjs';
 import {notifyNewListings} from './notifications.mjs';
@@ -108,3 +111,20 @@ export default {...worker,async scheduled(event,env,ctx){
  if(!isSearchTime(now))return;
  for(const profile of Object.values(searchProfiles))if(chicagoDate(now)<=profile.moveInEnd)ctx.waitUntil(env.RENTAL_SEARCH.create({id:'rentals-'+(profile.city==='San Diego'?'':profile.key+'-')+chicagoDate(now),params:{city:profile.city}}));
 }};
+
+// Import work belongs to a durable Workflow, not the lifetime of a browser request.
+export class ListingImport extends WorkflowEntrypoint {
+ async run(event,step) {
+  const {id,url}=event.payload;
+  try {
+   const direct=await step.do('read listing',paidStep,async()=>{try{return await fetchListing(url);}catch(error){return {fields:{},warnings:[safeError(error)]};}});
+   const research=needsResearch(direct)?await step.do('research listing',paidStep,async()=>{try{return await researchListing(url,this.env);}catch(error){return {fields:{},warnings:[safeError(error)]};}}):null;
+   const result=combineImport(direct,research,url);
+   await step.do('save imported draft',()=>this.env.DB.prepare("UPDATE import_jobs SET state='ready',result=?,updated_at=? WHERE id=? AND state='processing'").bind(JSON.stringify(result),new Date().toISOString(),id).run());
+   return {state:'ready'};
+  } catch(error) {
+   await step.do('record import failure',()=>this.env.DB.prepare("UPDATE import_jobs SET state='failed',error=?,updated_at=? WHERE id=? AND state='processing'").bind(safeError(error),new Date().toISOString(),id).run());
+   return {state:'failed'};
+  }
+ }
+}

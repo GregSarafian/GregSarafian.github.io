@@ -19,6 +19,7 @@ const state = { units: [], guests: 1, city: 'San Diego', view: 'cards', reviewAc
 let api = localStorage.getItem('units-api') || window.UNITS_API;
 let token = sessionStorage.getItem('units-token') || '';
 let editing = null, viewing = null, map;
+let importJobs=[],importPoll,editingImport=null;
 let mapRenderVersion=0;
 const listingLookups = new Map();
 const money = n => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(n);
@@ -73,7 +74,7 @@ async function load() {
     notice('');
   }
   render();
-  if(state.connected){void refreshReview();void syncNotifications();openNotificationReview();}
+  if(state.connected){void refreshImports();void refreshReview();void syncNotifications();openNotificationReview();}
   if (state.connected) void fillMissingListingFields();
 }
 async function fillMissingListingFields() {
@@ -136,11 +137,14 @@ function render() {
   $('#results').className = state.view === 'list' ? 'list' : '';
   $('#results').hidden = state.view === 'map'; $('#map').hidden = state.view !== 'map'; $('#map-note').hidden = state.view !== 'map';
   document.querySelectorAll('[data-view]').forEach(b=>{b.classList.toggle('active',b.dataset.view===state.view);b.setAttribute('aria-pressed',String(b.dataset.view===state.view));});
-  if (!units.length) {
+  const jobs=state.connected?importJobs.filter(job=>job.city===state.city):[];
+  const jobHTML=jobs.map(importCard).join('');
+  $('#map-imports').innerHTML=state.view==='map'?jobHTML:'';$('#map-imports').hidden=state.view!=='map'||!jobs.length;
+  if (!units.length&&!jobs.length) {
     displayResults(`<div class="empty"><div class="empty-icon">${uiIcon('building')}</div><h2>${!state.connected?'Sign in':state.units.length ? 'No units match these filters' : 'No units saved'}</h2><p>${!state.connected?'Choose your name and enter your access code.':state.units.length ? 'Try a different city, neighborhood, or budget.' : 'Add a listing link or enter unit details manually.'}</p><button class="primary" id="empty-add">${!state.connected?'Sign in':state.units.length ? 'Clear filters' : uiIcon('plus') + 'Add unit'}</button></div>`);
     $('#empty-add').onclick = () => { if(!state.connected)return settings(); if (!state.units.length) return openEditor(); state.budget={min:0,max:null}; for (const id of ['neighborhood','beds','status','liked-filter','search']) $('#'+id).value=''; render(); };
   } else {
-    displayResults(`<div class="cards">${units.map(unit=>card(unit)).join('')}</div>`);
+    displayResults(`<div class="cards">${jobHTML}${units.map(unit=>card(unit)).join('')}</div>`);
   }
   if (state.view === 'map') renderMap(units); else observeMiniMaps(units,$('#results'));
   if ($('#unit-detail').open && viewing) openDetails(viewing);
@@ -519,6 +523,7 @@ function syncCountOptions() {
 document.addEventListener('click',event=>{const button=event.target.closest('[data-count]');if(!button)return;const input=$('#unit-form').elements[button.dataset.count];input.value=button.dataset.count==='baths'&&input.value===button.dataset.value?'':button.dataset.value;syncCountOptions();});
 let importVersion=0,editorAttributes=[];
 function openEditor(id) {
+  editingImport=null;
   if(state.units.find(u=>u.id===id)?._pending){notice('This new listing is still saving.');return;}
   importVersion++;editorAttributes=id?(state.units.find(u=>u.id===id)?.attributes||[]):[];
   if (!state.connected) { settings(); return; }
@@ -603,7 +608,7 @@ $('#login-form').onsubmit=async event=>{
   finally{loginBusy=false;button.disabled=false;button.textContent='Sign In';document.querySelectorAll('[data-login-user]').forEach(profile=>profile.disabled=false);}
 };
 $('#settings-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const proposed=new URL($('#api-url').value);if(proposed.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(proposed.hostname))throw new Error('Use HTTPS for your server.');api=proposed.origin;const data=await request('/login',{method:'POST',body:JSON.stringify({user:$('#signin-user').value,code:$('#password').value})});token=data.token;state.user=data.user;localStorage.setItem('units-user',data.user);sessionStorage.setItem('units-token',token);localStorage.setItem('units-api',api);$('#password').value='';$('#settings').close();await load();}catch(error){$('#settings-message').textContent=error.message;}finally{button.disabled=false;}};
-$('#logout').onclick=async()=>{void request('/logout',{method:'POST'}).catch(()=>{});token='';sessionStorage.removeItem('units-token');state.units=[];state.guests=1;state.connected=false;state.user='';$('#menu').hidden=true;$('#menu-button').setAttribute('aria-expanded','false');$('#settings').close();await load();};
+$('#logout').onclick=async()=>{void request('/logout',{method:'POST'}).catch(()=>{});token='';clearTimeout(importPoll);importJobs=[];sessionStorage.removeItem('units-token');state.units=[];state.guests=1;state.connected=false;state.user='';$('#menu').hidden=true;$('#menu-button').setAttribute('aria-expanded','false');$('#settings').close();await load();};
 document.querySelectorAll('[data-switch-user]').forEach(button=>button.onclick=async()=>{
   if(button.dataset.switchUser===state.user)return;
   await $('#logout').onclick();
@@ -636,11 +641,11 @@ $('#unit-form').onsubmit=e=>{
  e.preventDefault();let unit;
  try{unit=Object.fromEntries(new FormData(e.target));unit.title=titleCase(unit.title);unit.attributes=editorAttributes;unit.images=unit.images.split(/\n/).map(s=>s.trim()).filter(Boolean);unit.imageUrl=unit.images[0]||'';if(unit.beds==='')throw new Error('Select the number of bedrooms.');for(const key of ['price','beds','baths','sqft','lat','lng'])unit[key]=unit[key]===''?null:Number(unit[key]);}
  catch(error){$('#form-error').textContent=error.message;return;}
- const existing=editing,id=existing||'pending-'+crypto.randomUUID(),previous=state.units.find(u=>u.id===id)||null;
+ const importId=editingImport,existing=editing,id=existing||'pending-'+crypto.randomUUID(),previous=state.units.find(u=>u.id===id)||null;
  const value={...previous,...unit,id,createdAt:previous?.createdAt||new Date().toISOString(),_pending:!existing};
  $('#editor').close();
  void optimistic.set({key:'unit:'+id,value,read:()=>previous,write:next=>writeUnit(id,next),
-  save:async()=>{try{const result=await request(existing?'/units/'+id:'/units',{method:existing?'PUT':'POST',body:JSON.stringify(unit)});return existing?{...value,_pending:false}:result;}
+  save:async()=>{try{const result=await request(existing?'/units/'+id:'/units',{method:existing?'PUT':'POST',body:JSON.stringify(unit)});if(importId)void dismissImport(importId);return existing?{...value,_pending:false}:result;}
    catch(error){error.recover=()=>restoreUnitDraft(existing,unit);throw error;}}
  });
 };
@@ -650,9 +655,53 @@ $('#delete').onclick=()=>{
  if(viewing===id)void closeDetails();
  void optimistic.set({key:'unit:'+id,value:null,read:()=>previous,write:value=>writeUnit(id,value),save:async()=>{await request('/units/'+id,{method:'DELETE'});return null;}});
 };
+function importCard(job) {
+ const processing=job.state==='processing',ready=job.state==='ready';
+ const title=processing?'Importing listing…':ready?'Ready to review':'Import unsuccessful';
+ let host='Listing';try{host=new URL(job.url).hostname.replace(/^www\./,'');}catch{}
+ return `<article class="card import-card ${processing?'is-processing':''}" aria-label="${title}">
+ <div class="import-skeleton-photo" aria-hidden="true">${uiIcon(processing?'building':ready?'check':'close')}</div>
+ <div class="import-card-content"><h3>${title}</h3><p class="muted">${escape(job.result?.fields?.title||host)}</p>
+ ${processing?'<div class="import-skeleton-line" aria-hidden="true"></div><div class="import-skeleton-line short" aria-hidden="true"></div><p class="muted">You can close this window. The import continues in the background.</p>':`<p class="muted">${escape(ready?'Review the imported details before saving.':job.error||'Please try again.')}</p>`}
+ <div class="import-card-actions">${ready?`<button data-import-review="${escape(job.id)}">Review listing</button>`:!processing?`<button data-import-retry="${escape(job.id)}">Try again</button>`:''}<button data-import-dismiss="${escape(job.id)}" aria-label="Dismiss import">${processing?'Hide':'Dismiss'}</button></div></div></article>`;
+}
+async function refreshImports(){
+ clearTimeout(importPoll);if(!state.connected)return;
+ const session=token;
+ try{const {jobs}=await request('/imports');if(session!==token)return;
+  const local=importJobs.filter(job=>job.local);const next=[...local,...jobs];
+  if(JSON.stringify(next)!==JSON.stringify(importJobs)){importJobs=next;render();}
+ }catch(error){if(session===token)notice('Could not refresh imports. '+error.message);}
+ if(session===token&&state.connected)importPoll=setTimeout(refreshImports,importJobs.some(job=>job.state==='processing')?4000:30000);
+}
+async function dismissImport(id){
+ const job=importJobs.find(job=>job.id===id);if(!job)return;
+ const session=token;importJobs=importJobs.filter(job=>job.id!==id);render();
+ if(job.local)return;
+ try{await request('/imports/'+id,{method:'DELETE'});}catch(error){if(session===token){importJobs.unshift(job);render();notice('Could not dismiss the import. '+error.message);}}
+}
+async function startImport(url,city){
+ try{const parsed=new URL(url);if(!['http:','https:'].includes(parsed.protocol))throw new Error();}catch{$('#import-message').textContent='Enter a valid listing URL.';return;}
+ const session=token,id='local-'+crypto.randomUUID();
+ const job={id,url,city,state:'processing',local:true};importJobs.unshift(job);
+ $('#editor').close();state.city=city;render();
+ try{const result=await request('/imports',{method:'POST',body:JSON.stringify({url,city})});if(session!==token)return;
+  importJobs=importJobs.filter(item=>item.id!==id);await refreshImports();
+ }catch(error){if(session===token){job.state='failed';job.error=error.message;render();}}
+}
+document.addEventListener('click',event=>{
+ const review=event.target.closest('[data-import-review]'),retry=event.target.closest('[data-import-retry]'),dismiss=event.target.closest('[data-import-dismiss]');
+ if(review){const job=importJobs.find(job=>job.id===review.dataset.importReview);if(!job)return;
+  restoreUnitDraft(null,{city:job.city,...job.result.fields});editingImport=job.id;
+  $('#import-message').textContent=job.result.message;$('#import-evidence').textContent=(job.result.warnings||[]).join(' ');
+ }
+ if(dismiss)void dismissImport(dismiss.dataset.importDismiss);
+ if(retry){const job=importJobs.find(job=>job.id===retry.dataset.importRetry);if(job)void dismissImport(job.id).then(()=>startImport(job.url,job.city));}
+});
 $('#editor').addEventListener('close',()=>{importVersion++;});
 $('#import').onclick=async()=>{
   const version=++importVersion,form=$('#unit-form'),b=$('#import'),url=form.elements.url.value,text=$('#import-text').value.trim();
+  if(!editing&&!text){void startImport(url,form.elements.city.value);return;}
   const initial=Object.fromEntries([...new FormData(form)]);
   const current=()=>version===importVersion&&$('#editor').open&&form.elements.url.value===url;
   const apply=data=>{

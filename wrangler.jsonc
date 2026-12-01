@@ -21,7 +21,8 @@
       "binding": "RENTAL_SEARCH",
       "class_name": "RentalSearch"
     },
-    {"name":"units-listing-check", "binding":"LISTING_CHECK", "class_name":"ListingCheck"}
+    {"name":"units-listing-check", "binding":"LISTING_CHECK", "class_name":"ListingCheck"},
+    {"name":"units-listing-import", "binding":"LISTING_IMPORT", "class_name":"ListingImport"}
   ],
   "triggers": {
     "crons": [

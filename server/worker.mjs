@@ -1,3 +1,4 @@
+import {canonicalListing} from './research-import.mjs';
 import {isRequestLimit,scanFailure} from './scan-failures.mjs';
 import {profileFor,searchProfiles} from './search-profiles.mjs';
 import {checkSourcePage} from './source-check.mjs';
@@ -78,6 +79,35 @@ export default { async fetch(request,env,ctx) {
       let subscription;try{subscription=await validateSubscription(input);}catch{throw error('Invalid notification subscription.');}
       await env.DB.prepare('INSERT INTO push_subscriptions(endpoint,user_name,subscription,created_at) VALUES (?,?,?,?) ON CONFLICT(endpoint) DO UPDATE SET user_name=excluded.user_name,subscription=excluded.subscription,created_at=excluded.created_at').bind(subscription.endpoint,session.user_name,JSON.stringify(subscription),new Date().toISOString()).run();
       return json({enabled:true});
+    }
+    if(path==='/api/imports'&&request.method==='POST'){
+      if(!env.LISTING_IMPORT)throw error('Background imports are not configured.',503);
+      const input=await body(request),url=canonicalListing(input.url),city=input.city||'San Diego';assertCity(city);
+      const existing=await env.DB.prepare("SELECT id FROM import_jobs WHERE user_name=? AND url=? AND state IN ('processing','ready')").bind(session.user_name,url).first();
+      if(existing)return json({id:existing.id},202);
+      await rateLimit(env.DB,'background-import:'+session.user_name,20,3600);
+      const id=crypto.randomUUID(),now=new Date().toISOString();
+      await env.DB.prepare('INSERT INTO import_jobs(id,user_name,city,url,created_at,updated_at) VALUES(?,?,?,?,?,?)').bind(id,session.user_name,city,url,now,now).run();
+      try{await env.LISTING_IMPORT.create({id,params:{id,url}});}
+      catch(e){await env.DB.prepare("UPDATE import_jobs SET state='failed',error=? WHERE id=?").bind('Could not start the import. Please try again.',id).run();throw e;}
+      return json({id},202);
+    }
+    if(path==='/api/imports'&&request.method==='GET'){
+      const {results}=await env.DB.prepare("SELECT * FROM import_jobs WHERE user_name=? AND state!='dismissed' ORDER BY created_at DESC").bind(session.user_name).all();
+      for(const job of results){
+        if(job.state==='processing'&&env.LISTING_IMPORT){try{
+          const status=await(await env.LISTING_IMPORT.get(job.id)).status();
+          if(['errored','terminated'].includes(status.status)){
+            job.state='failed';job.error='The import stopped before finishing. Please try again.';
+            await env.DB.prepare("UPDATE import_jobs SET state='failed',error=? WHERE id=? AND state='processing'").bind(job.error,job.id).run();
+          }
+        }catch{/* A temporary status failure should not discard a running import. */}}
+      }
+      return json({jobs:results.filter(job=>canAccess(job.city)).map(({user_name,...job})=>({...job,result:job.result?JSON.parse(job.result):null}))});
+    }
+    const importJob=path.match(/^\/api\/imports\/([\w-]+)$/);
+    if(importJob&&request.method==='DELETE'){
+      await env.DB.prepare("UPDATE import_jobs SET state='dismissed',updated_at=? WHERE id=? AND user_name=?").bind(new Date().toISOString(),importJob[1],session.user_name).run();return json({ok:true});
     }
     if(path==='/api/workspace'&&request.method==='GET'){
       const {results}=await env.DB.prepare('SELECT id,data,created_at FROM units ORDER BY created_at DESC').all();
