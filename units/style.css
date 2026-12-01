@@ -1479,3 +1479,16 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 #note-reader-error { margin:14px 0 0; color:#a22e21; font-size:13px; }
 #note-reader-error:empty { display:none; }
 @media(max-width:400px) { .note-reader-heading { gap:8px; } #note-reader-author .like-profile { width:32px; height:32px; } #note-reader-title { font-size:16px; } .note-reader-controls { gap:2px; } }
+
+/* A faded yellow stripe band distinguishes edit mode without moving content. */
+.note-reader-paper { isolation:isolate; }
+.note-reader-paper::before {
+ content:""; position:absolute; z-index:-1; pointer-events:none;
+ inset:0 0 auto; height:140px; border-radius:inherit;
+ background:repeating-linear-gradient(135deg, rgb(224 164 24 / 16%) 0 22px, rgb(255 250 209 / 30%) 22px 44px);
+ -webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 15%,transparent 100%);
+ mask-image:linear-gradient(to bottom,#000 0%,#000 15%,transparent 100%);
+ opacity:0; transition:opacity 180ms ease;
+}
+#note-reader.is-editing .note-reader-paper::before { opacity:1; }
+@media(prefers-reduced-motion:reduce) { .note-reader-paper::before { transition:none; } }

@@ -412,6 +412,7 @@ function sizeNoteReader(){const text=$('#note-reader-text');text.style.height='a
 function setNoteReaderEditing(edit,resetTitle=false){
  if(!readingNote)return;readingNote.editing=edit&&readingNote.author===state.user;
  const editing=readingNote.editing;
+ $('#note-reader').classList.toggle('is-editing',editing);
  updateNoteTitle(editing?'Editing Note':readingNote.author+"’s Note",resetTitle);
  $('#note-reader-text').readOnly=!editing;
  $('#note-reader-edit').hidden=editing||readingNote.author!==state.user;
