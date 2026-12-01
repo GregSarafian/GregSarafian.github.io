@@ -31,7 +31,7 @@ export function researchCandidate(url,result,now=new Date(),profile=searchProfil
  const fields=result.fields;
  const fact=name=>result.evidence.find(e=>e.field.toLowerCase()===name.toLowerCase())?.text||'';
  const pets=(fields.attributes||[]).find(a=>/^(pets|pets allowed|pet policy)$/i.test(a.label));
- const neighborhood=fields.neighborhood||'';
+ const neighborhood=fields.neighborhood||(profile.city==='Austin'?'Not specified':'');
  const sourceNotes=fields.notes||'';
  return candidate({unit:{...fields,url,city:profile.city,neighborhood,sourceNotes},gallery:{total:result.galleryTotal},verifiedAt:now.toISOString(),evidence:{price:fact('monthly rent'),beds:fact('bedrooms'),baths:fact('bathrooms'),neighborhood:fact('neighborhood'),pets:pets?fact(pets.label):'',location:fact('latitude')&&fact('longitude')?[fact('latitude'),fact('longitude')].join('; '):'',furnished:fact('Furnished')||fact('Furnishings'),rentalType:fact('Rental type')||fact('Property type')||fact('Unit type')},stayEvidence:fact('Minimum stay'),caveats:result.warnings||[]},now);
 }

@@ -115,3 +115,8 @@ test('Austin allows unknown furnishings and longer leases only with explicit rev
  const tooLong=austinSample();tooLong.unit.attributes.push({kind:'policy',label:'Minimum stay',value:'13 months'});assert.throws(()=>candidate(tooLong,now),/12 months/);
  const sd=sample();sd.unit.attributes.push({kind:'policy',label:'Minimum stay',value:'6 months'});assert.throws(()=>candidate(sd,now),/3 months/);
 });
+test('Austin exact location does not require a named neighborhood; apartment synonyms are whole units',()=>{
+ const input=austinSample();input.unit.neighborhood='Not specified';delete input.evidence.neighborhood;input.unit.attributes.find(a=>a.label==='Rental type').value='Apartment';
+ assert.equal(candidate(input,now).unit.city,'Austin');
+ input.unit.attributes.push({kind:'policy',label:'Unit type',value:'Private room in apartment'});assert.throws(()=>candidate(input,now),/Private rooms/);
+});

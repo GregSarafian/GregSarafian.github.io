@@ -49,10 +49,11 @@ export function candidate(input,now=new Date()) {
  if(!furnishedFinder) {
   const attributes=unit.attributes||[];
   if(!profile.allowUnknownFurnishings&&!attributes.some(a=>/^(furnished|furnishings)$/i.test(a.label)&&(profile.furnished?/^(yes|fully furnished|furnished)$/i:/^(no|unfurnished|not furnished)$/i).test(a.value)))throw new Error('Explicit '+(profile.furnished?'furnished':'unfurnished')+' evidence is required.');
-  if(!attributes.some(a=>/^(rental type|property type|unit type)$/i.test(a.label)&&/^(entire home|entire apartment|entire house|entire unit|whole home)$/i.test(a.value)))throw new Error('Verify this is an entire home, not a private room.');
+  if(attributes.some(a=>/^(rental type|property type|unit type)$/i.test(a.label)&&/private room|shared room|room only|room in/i.test(a.value)))throw new Error('Private rooms do not qualify; an entire home is required.');
+  if(!attributes.some(a=>/^(rental type|property type|unit type)$/i.test(a.label)&&/^(entire home|entire apartment|entire house|entire unit|whole home|apartment|studio apartment|house|single family home|single-family home|condo|condominium|townhouse|townhome|duplex)$/i.test(a.value)))throw new Error('Verify this is an entire home, not a private room.');
  }
  const evidence={};
- for(const key of ['price','beds','baths','neighborhood',...(profile.petsRequired?['pets']:[]),...(profile.city==='Austin'?['location']:[]),...(!furnishedFinder?[...(profile.allowUnknownFurnishings?[]:['furnished']),'rentalType']:[])]) {
+ for(const key of ['price','beds','baths',...(profile.city==='San Diego'?['neighborhood']:[]),...(profile.petsRequired?['pets']:[]),...(profile.city==='Austin'?['location']:[]),...(!furnishedFinder?[...(profile.allowUnknownFurnishings?[]:['furnished']),'rentalType']:[])]) {
   evidence[key]=text(input.evidence?.[key],700);
   if(!evidence[key])throw new Error('Live-page evidence required for '+key+'.');
  }
