@@ -118,6 +118,9 @@ function updateCityIndicator() {
   if(!indicator.hasAttribute('data-ready'))requestAnimationFrame(()=>indicator.setAttribute('data-ready',''));
 }
 function updateFilterLabels() {
+  const sort=$('#sort'),style=getComputedStyle(sort),measure=document.createElement('canvas').getContext('2d');
+  measure.font=style.font||`${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  sort.style.width=Math.ceil(measure.measureText(sort.selectedOptions[0].textContent).width+parseFloat(style.paddingLeft)+parseFloat(style.paddingRight)+4)+'px';
   const filters=[
     ['neighborhood','Neighborhoods','', 'All'],
     ['beds','Beds','', 'Any'],
@@ -171,7 +174,7 @@ function render() {
   const jobHTML=jobs.map(importCard).join('');
   $('#map-imports').innerHTML=state.view==='map'?jobHTML:'';$('#map-imports').hidden=state.view!=='map'||!jobs.length;
   if (!units.length&&!jobs.length) {
-    displayResults(`<div class="empty"><div class="empty-icon">${uiIcon('building')}</div><h2>${!state.connected?'Sign in':state.units.length ? 'No units match these filters' : 'No units saved'}</h2><p>${!state.connected?'Choose your name and enter your access code.':state.units.length ? 'Try a different city, neighborhood, or budget.' : 'Add a listing link or enter unit details manually.'}</p><button class="primary" id="empty-add">${!state.connected?'Sign in':state.units.length ? 'Clear filters' : uiIcon('plus') + 'Add unit'}</button></div>`);
+    displayResults(`<div class="empty"><div class="empty-icon">${cityIcons[state.city]?cityIcon(state.city):uiIcon('building')}</div><h2>${!state.connected?'Sign in':state.units.length ? 'No units match these filters' : 'No units saved'}</h2><p>${!state.connected?'Choose your name and enter your access code.':state.units.length ? 'Try a different city, neighborhood, or budget.' : 'Add a listing link or enter unit details manually.'}</p><button class="primary" id="empty-add">${!state.connected?'Sign in':state.units.length ? 'Clear filters' : uiIcon('plus') + 'Add unit'}</button></div>`);
     $('#empty-add').onclick = () => { if(!state.connected)return settings(); if (!state.units.length) return openEditor(); state.budget={min:0,max:null}; for (const id of ['neighborhood','beds','status','liked-filter','search']) $('#'+id).value=''; render(); };
   } else {
     displayResults(`<div class="cards">${jobHTML}${units.map(unit=>card(unit)).join('')}</div>`);
@@ -321,7 +324,7 @@ document.addEventListener('click',event=>{const gallery=event.target.closest('[d
 document.addEventListener('error', event => {
   if (event.target.matches?.('.unit-photo > img')) { event.target.hidden = true; event.target.nextElementSibling.hidden = false; }
 }, true);
-const likeTransitions=new Map();
+const likeTransitions=new Map(), unlikeTransitions=new Map();
 function floatLikeHearts(button) {
   if(!button.isConnected||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const rect=button.getBoundingClientRect();
@@ -346,7 +349,14 @@ document.addEventListener('click',event=>{
  const id=button.dataset.like,unit=state.units.find(u=>u.id===id),user=state.user;if(!unit)return;
  if(unit._pending){notice('This new listing is still saving.');return;}
  const liked=!unit.likedBy?.[user];
- if(liked){likeTransitions.set(id+':'+user,Date.now());floatLikeHearts(button);}else likeTransitions.delete(id+':'+user);
+ if(liked){unlikeTransitions.delete(id+':'+user);likeTransitions.set(id+':'+user,Date.now());floatLikeHearts(button);}
+ else {
+  likeTransitions.delete(id+':'+user);unlikeTransitions.set(id+':'+user,Date.now());
+  setTimeout(()=>{
+   const current=state.units.find(u=>u.id===id);if(state.user!==user||!current||current.likedBy?.[user])return;
+   document.querySelectorAll('.photo-like-button[data-like]').forEach(b=>{if(b.dataset.like===id)b.innerHTML=photoLikeContent(current);});
+  },520);
+ }
  void optimistic.set({key:'like:'+id+':'+user,value:liked,read:()=>!!unit.likedBy?.[user],
   write:value=>{const current=state.units.find(u=>u.id===id);if(!current)return;current.likedBy={...current.likedBy,[user]:value};
    document.querySelectorAll('[data-like]').forEach(b=>{if(b.dataset.like!==id)return;b.setAttribute('aria-pressed',String(value));if(b.classList.contains('photo-like-button'))b.innerHTML=photoLikeContent(current);else b.querySelector('.ui-icon use')?.setAttribute('href','/units/icons/ui.svg?v=10#'+(value?'heart.fill':'heart'));});
@@ -412,7 +422,12 @@ function otherPhotoLikes(unit) {
   return ['Greg','Annie','John','Mia'].filter(name=>name!==state.user&&unit.likedBy?.[name]).map(photoLikeAvatar).join('');
 }
 function photoLikeContent(unit) {
-  if(!unit.likedBy?.[state.user])return uiIcon('heart');
+  if(!unit.likedBy?.[state.user]){
+    const elapsed=Date.now()-(unlikeTransitions.get(unit.id+':'+state.user)||0);
+    if(elapsed<500&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      return photoLikeAvatar(state.user).replace('class="photo-liked-avatar"',`class="photo-liked-avatar like-hide" style="--unlike-delay:${-elapsed}ms"`);
+    return uiIcon('heart');
+  }
   const elapsed=Date.now()-(likeTransitions.get(unit.id+':'+state.user)||0);
   const avatar=photoLikeAvatar(state.user);
   if(elapsed>=2500||matchMedia('(prefers-reduced-motion: reduce)').matches)return avatar;
@@ -763,7 +778,7 @@ $('#login-form').onsubmit=async event=>{
   finally{loginBusy=false;button.disabled=false;button.textContent='Sign In';document.querySelectorAll('[data-login-user]').forEach(profile=>profile.disabled=false);}
 };
 $('#settings-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const proposed=new URL($('#api-url').value);if(proposed.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(proposed.hostname))throw new Error('Use HTTPS for your server.');api=proposed.origin;const data=await request('/login',{method:'POST',body:JSON.stringify({user:$('#signin-user').value,code:$('#password').value})});token=data.token;state.user=data.user;localStorage.setItem('units-user',data.user);sessionStorage.setItem('units-token',token);localStorage.setItem('units-api',api);$('#password').value='';$('#settings').close();await load();}catch(error){$('#settings-message').textContent=error.message;}finally{button.disabled=false;}};
-$('#logout').onclick=async()=>{void request('/logout',{method:'POST'}).catch(()=>{});token='';clearTimeout(importPoll);importJobs=[];sessionStorage.removeItem('units-token');state.units=[];state.guests='auto';state.connected=false;state.user='';$('#menu').hidden=true;$('#menu-button').setAttribute('aria-expanded','false');$('#settings').close();await load();};
+$('#logout').onclick=async()=>{void request('/logout',{method:'POST'}).catch(()=>{});token='';clearTimeout(importPoll);importJobs=[];sessionStorage.removeItem('units-token');state.units=[];state.guests='auto';state.connected=false;state.user='';setMenuOpen(false);$('#settings').close();await load();};
 document.querySelectorAll('[data-switch-user]').forEach(button=>button.onclick=async()=>{
   if(button.dataset.switchUser===state.user)return;
   await $('#logout').onclick();
@@ -903,10 +918,27 @@ function applyTheme(preference) {
   if(window.mapkit){const scheme=document.documentElement.dataset.theme==='dark'?mapkit.ColorScheme.Dark:mapkit.ColorScheme.Light;if(map)map.colorScheme=scheme;for(const preview of miniMaps)preview.colorScheme=scheme;}
   document.querySelectorAll('[data-theme]').forEach(b=>{if(b.tagName==='BUTTON'){b.classList.toggle('active', b.dataset.theme===preference);b.setAttribute('aria-pressed',String(b.dataset.theme===preference));}});
 }
-$('#menu-button').onclick=()=>{const menu=$('#menu');menu.hidden=!menu.hidden;$('#menu-button').setAttribute('aria-expanded',String(!menu.hidden));if(!menu.hidden)void syncNotifications();};
+let menuMotion=null,menuIsOpen=false;
+function setMenuOpen(open){
+ const menu=$('#menu');menuIsOpen=open;
+ if(!open&&menu.hidden){$('#menu-button').setAttribute('aria-expanded','false');return;}
+ $('#menu-button').setAttribute('aria-expanded',String(open));
+ const current=menu.hidden?null:getComputedStyle(menu);
+ const from=current?{transform:current.transform,opacity:current.opacity,filter:current.filter}:null;
+ menuMotion?.cancel();
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches){menu.hidden=!open;return;}
+ menu.hidden=false;
+ const shown={transform:'scale(1)',opacity:1,filter:'blur(0px)'};
+ const opening={transform:'scale(1.06)',opacity:0,filter:'blur(8px)'};
+ const closing={transform:'scale(.94)',opacity:0,filter:'blur(8px)'};
+ const motion=menu.animate([from||opening,open?shown:closing],{duration:200,easing:'cubic-bezier(.2,.8,.25,1)',fill:'both'});
+ menuMotion=motion;
+ motion.finished.then(()=>{if(menuMotion!==motion)return;menu.hidden=!menuIsOpen;motion.cancel();menuMotion=null;}).catch(()=>{});
+}
+$('#menu-button').onclick=()=>{setMenuOpen(!menuIsOpen);if(menuIsOpen)void syncNotifications();};
 document.querySelectorAll('button[data-theme]').forEach(b=>b.onclick=()=>applyTheme(b.dataset.theme));
-document.addEventListener('click',e=>{if(!e.target.closest('.menu-wrap')){$('#menu').hidden=true;$('#menu-button').setAttribute('aria-expanded','false');}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#menu').hidden=true;$('#menu-button').setAttribute('aria-expanded','false');}});
+document.addEventListener('click',e=>{if(!e.target.closest('.menu-wrap')&&menuIsOpen)setMenuOpen(false);});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menuIsOpen)setMenuOpen(false);});
 themeMedia.addEventListener('change',()=>applyTheme(localStorage.getItem('units-theme')||'system'));
 applyTheme(localStorage.getItem('units-theme')||'system');
 
@@ -952,3 +984,5 @@ const navLayoutObserver=new ResizeObserver(layoutNav);
 for(const element of [responsiveNav,$('#cities'),responsiveNav.querySelector('.nav-actions')])navLayoutObserver.observe(element);
 window.addEventListener('resize',layoutNav);
 document.fonts.ready.then(layoutNav);
+
+document.fonts.ready.then(()=>updateFilterLabels());
