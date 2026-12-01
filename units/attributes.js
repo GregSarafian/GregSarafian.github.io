@@ -1,5 +1,12 @@
 // Stable display vocabulary; absence is never treated as a negative fact.
 const definitions = [
+ ['hotTub','Hot tub','hot-tub',/^(?:private |shared )?(?:hot tub|jacuzzi|spa tub)$/i],
+ ['pool','Pool','pool',/^(?:private |shared |swimming )?pool$/i],
+ ['sauna','Sauna','sauna',/^(?:private |shared )?sauna$/i],
+ ['view','Scenic view','view',/^(?:ocean|sea|lake|mountain|water|city|scenic) views?$/i],
+ ['rooftop','Rooftop','rooftop',/^rooftop(?: deck| terrace| lounge)?$/i],
+ ['beach','Beach access','beach',/^(?:beach access|beachfront|oceanfront)$/i],
+
  ['laundry','Washer / dryer','laundry',/^(laundry|washer(?:\s*(?:and|\/)\s*dryer)?)$/i,true],
  ['ac','Air conditioning','ac',/^(air conditioning|a\/?c)$/i,true],
  ['heating','Heating','heating',/^heating$/i,true],
@@ -48,7 +55,7 @@ const definitions = [
  ['yard','Yard','yard',/^(fenced yard|yard)$/i],
  ['grill','Grill','grill',/^(outdoor grill|grill)$/i],
  ['fireplace','Fireplace','fireplace',/^fireplace$/i],
- ['gym','Exercise equipment','gym',/^exercise equipment$/i],
+ ['gym','Gym / fitness','gym',/^(exercise equipment|gym|fitness center|fitness centre)$/i],
  ['quiet','Quiet environment','quiet',/^quiet environment$/i],
  ['transit','Public transport','transit',/^(close to public transportation|public transportation|public transport)$/i],
  ['stairs','Stairs','stairs',/^stairs(?: at entrance and\/or inside)?$/i],
@@ -173,7 +180,7 @@ export function standardizedAttributes(unit) {
    if(previous.value===value||generic.includes(value))continue;
    if(generic.includes(previous.value)){previous.value=value;continue;}
    if(!previous.value.split(' · ').includes(value))previous.value+=' · '+value;
-  }else rows.set(def[0],{key:def[0],label:def[1],icon:def[2],value,specified:true});
+  }else rows.set(def[0],{key:def[0],label:def[1],icon:def[2],value,specified:true,kind:item.kind});
  }
  // Furnished Finder is furnished by default; keep any explicit source detail.
  try {
@@ -183,4 +190,14 @@ export function standardizedAttributes(unit) {
  }catch{}
  const rank=key=>{const index=priorityAttributes.indexOf(key);return index<0?priorityAttributes.length:index;};
  return [...rows.values()].filter(item=>!hiddenAttributes.has(item.key)).sort((a,b)=>rank(a.key)-rank(b.key));
+}
+
+export function notableAttribute(item,unit,units=[]) {
+ if(!item.specified||/^(not |no\b|none\b|unavailable|unknown)/i.test(item.value))return false;
+ const standout=new Set(['hotTub','pool','sauna','view','rooftop','beach','ev','yard','fireplace','gym']);
+ if(standout.has(item.key))return true;
+ if(!item.key.startsWith('other:')||!['amenity','feature'].includes(item.kind))return false;
+ const peers=units.filter(other=>other.city===unit.city);
+ const count=peers.filter(other=>(other.attributes||[]).some(a=>'other:'+a.label.toLowerCase()===item.key)).length;
+ return peers.length>1&&count<=Math.max(1,Math.floor(peers.length*.2));
 }

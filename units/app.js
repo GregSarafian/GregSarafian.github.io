@@ -1,3 +1,4 @@
+import './gallery-polish.js';
 import {setupPhotoSwipe} from './photo-swipe.js';
 import './segmented-motion.js';
 import './text-fades.js';
@@ -7,14 +8,14 @@ import {createOptimisticUpdates} from './optimistic.js?v=1';
 import {setupNotifications} from './notifications.js?v=3';
 import {beginLoading,endLoading,finishLoading,mapLoading,setupMediaLoading,showWorkspace,listingSample} from './loading.js?v=3';
 import { titleCase } from './listing-title.js';
-import {setupReview} from './review.js?v=19';
+import {setupReview} from './review.js?v=20';
 import { isAvailableNow } from './listing-status.js';
 import { syncListingHighlights, resetListingHighlights } from './listing-highlights.js?v=4';
-import { standardizedAttributes } from './attributes.js?v=3';
+import { standardizedAttributes, notableAttribute } from './attributes.js?v=4';
 import { resolveMapLocations, groupMapLocations, neighborhoodLocation, neighborhoodRadius } from './map-locations.js?v=2';
 import { appleMaps, appleGeocode, appleMapOptions, neighborhoodOverlay } from './apple-maps.js?v=3';
 import { budgetBounds, withinBudget, budgetHistogram } from './budget.js';
-const uiIcon = name => `<svg class="ui-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="/units/icons/ui.svg?v=10#${name}"></use></svg>`;
+const uiIcon = name => `<svg class="ui-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="/units/icons/ui.svg?v=11#${name}"></use></svg>`;
 const $ = s => document.querySelector(s);
 const cities = ['San Diego', 'New York', 'San Francisco', 'Hawaii', 'Austin'];
 const cityShortNames = { 'San Diego': 'SD', 'New York': 'NYC', 'San Francisco': 'SF', 'Mexico City': 'CDMX', 'Hawaii': 'HI', 'Austin': 'ATX' };
@@ -356,7 +357,7 @@ document.addEventListener('click',event=>{
  }
  void optimistic.set({key:'like:'+id+':'+user,value:liked,read:()=>!!unit.likedBy?.[user],
   write:value=>{const current=state.units.find(u=>u.id===id);if(!current)return;current.likedBy={...current.likedBy,[user]:value};
-   document.querySelectorAll('[data-like]').forEach(b=>{if(b.dataset.like!==id)return;b.setAttribute('aria-pressed',String(value));if(b.classList.contains('photo-like-button'))b.innerHTML=photoLikeContent(current);else b.querySelector('.ui-icon use')?.setAttribute('href','/units/icons/ui.svg?v=10#'+(value?'heart.fill':'heart'));});
+   document.querySelectorAll('[data-like]').forEach(b=>{if(b.dataset.like!==id)return;b.setAttribute('aria-pressed',String(value));if(b.classList.contains('photo-like-button'))b.innerHTML=photoLikeContent(current);else b.querySelector('.ui-icon use')?.setAttribute('href','/units/icons/ui.svg?v=11#'+(value?'heart.fill':'heart'));});
    document.querySelectorAll('[data-liked-by]').forEach(node=>{if(node.dataset.likedBy===id)node.innerHTML=likedProfiles(current);});
    if($('#liked-filter').value)render();
   },save:async value=>{const result=await request('/units/'+id+'/like',{method:'PUT',body:JSON.stringify({liked:value})});return !!result.likedBy?.[user];}
@@ -439,10 +440,11 @@ function likedProfiles(unit) {
 function extraAttributes(unit,expanded) {
   const attributes=standardizedAttributes(unit);
   return attributes.filter(item=>expanded||item.key==='laundry').map(item=>{
+    const notable=expanded&&notableAttribute(item,unit,state.units);
     const unavailable=item.specified&&/^(not available|not allowed|no)$/i.test(item.value);
     const value=unavailable?'Not Available':/^(available|yes|allowed)$/i.test(item.value)?'':item.value;
     const badge=unavailable?'<svg class="attribute-unavailable-badge" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="m6 6 4 4m0-4-4 4"/></svg>':'';
-    return `<span class="unit-attribute${item.specified?'':' attribute-unspecified'}${unavailable?' attribute-unavailable':''}"><span class="attribute-icon">${uiIcon(item.icon)}${badge}</span><span><span class="attribute-label">${escape(item.label)}</span>${value?`<span class="attribute-value">${escape(value)}</span>`:''}</span></span>`;
+    return `<span class="unit-attribute${notable?' attribute-notable':''}${item.specified?'':' attribute-unspecified'}${unavailable?' attribute-unavailable':''}"><span class="attribute-icon">${uiIcon(item.icon)}${badge}</span><span><span class="attribute-label">${escape(item.label)}</span>${value?`<span class="attribute-value">${escape(value)}</span>`:''}</span></span>`;
   }).join('');
 }
 let readingNote=null,readerClosing=null,noteTitleMorph=null;
@@ -1036,11 +1038,33 @@ applyTheme(localStorage.getItem('units-theme')||'system');
 
 // Search stays available in the nav while filtering the current view live.
 const searchPanel=$('#nav-search-panel'),searchButton=$('#search-button');
-function closeNavSearch(){searchPanel.hidden=true;searchButton.setAttribute('aria-expanded','false');}
-function positionNavSearch(){if(!searchPanel.hidden)searchPanel.style.top=`${searchButton.getBoundingClientRect().bottom+8}px`;}
-searchButton.onclick=()=>{searchPanel.hidden=!searchPanel.hidden;searchButton.setAttribute('aria-expanded',String(!searchPanel.hidden));if(!searchPanel.hidden){positionNavSearch();$('#search').focus();}};
-document.addEventListener('click',event=>{if(!event.target.closest('.nav-search'))closeNavSearch();});
-$('#search').addEventListener('keydown',event=>{if(event.key==='Escape'||event.key==='Enter'){event.preventDefault();closeNavSearch();searchButton.focus();}});
+const searchNav=$('.top-nav'),searchCities=$('.city-nav'),searchActions=$('.nav-actions');
+searchNav.append(searchPanel);
+const searchClose=document.createElement('button');
+searchClose.id='nav-search-close';searchClose.type='button';searchClose.setAttribute('aria-label','Close search');searchClose.innerHTML=uiIcon('close');searchPanel.append(searchClose);
+let searchOpen=false,searchMotion=0;
+function positionNavSearch(){
+ const brand=searchNav.querySelector('.brand').getBoundingClientRect(),nav=searchNav.getBoundingClientRect();
+ searchPanel.style.left=(brand.right-nav.left+24)+'px';
+}
+function setNavSearch(open){
+ const version=++searchMotion;searchOpen=open;searchButton.setAttribute('aria-expanded',String(open));
+ searchPanel.getAnimations().forEach(a=>a.cancel());
+ for(const node of [searchCities,searchActions])node.getAnimations().forEach(a=>a.cancel());
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ searchPanel.hidden=false;positionNavSearch();
+ searchPanel.inert=!open;searchCities.inert=open;searchActions.inert=open;
+ searchNav.classList.toggle('nav-search-active',open);
+ for(const node of [searchCities,searchActions])node.animate([{opacity:open?1:0},{opacity:open?0:1}],{duration:reduced?0:200,fill:'forwards',easing:'ease'});
+ const motion=searchPanel.animate([{opacity:open?0:1,transform:open?'translateY(-4px)':'translateY(0)'},{opacity:open?1:0,transform:open?'translateY(0)':'translateY(-4px)'}],{duration:reduced?0:220,fill:'forwards',easing:'ease'});
+ if(open){$('#search').focus({preventScroll:true});$('#search').select();}
+ motion.finished.then(()=>{if(version===searchMotion&&!searchOpen)searchPanel.hidden=true;}).catch(()=>{});
+}
+function closeNavSearch(){if(searchOpen)setNavSearch(false);}
+searchButton.onclick=()=>{setMenuOpen(false);setNavSearch(true);};
+searchClose.onclick=()=>{closeNavSearch();searchButton.focus({preventScroll:true});};
+document.addEventListener('click',event=>{if(searchOpen&&!event.target.closest('#nav-search-panel,#search-button'))closeNavSearch();});
+$('#search').addEventListener('keydown',event=>{if(event.key==='Escape'||event.key==='Enter'){event.preventDefault();closeNavSearch();searchButton.focus({preventScroll:true});}});
 $('#search').addEventListener('input',()=>{searchButton.classList.toggle('has-query',!!$('#search').value);searchButton.setAttribute('aria-label',$('#search').value?'Search units, filter active':'Search units');});
 window.addEventListener('resize',positionNavSearch);
 

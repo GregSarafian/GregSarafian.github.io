@@ -1777,3 +1777,37 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
  #results .unit-photo.swipe-dots-visible .photo-pages { opacity:1; }
 }
 @media(prefers-reduced-motion:reduce) { #results .unit-photo .photo-pages { transition:none; } }
+
+/* Notable, confirmed features get a restrained callout within the amenities grid. */
+.detail-amenities .attribute-notable { padding:12px; border-radius:12px; background:color-mix(in srgb,var(--accent) 9%,transparent); }
+.detail-amenities .attribute-notable .attribute-icon { color:var(--accent); }
+.detail-location .photo-map { border:0; box-shadow:none; }
+.detail-location .photo-map::after { display:none; }
+.detail-notes-section .card-note-text { display:block; max-height:none; -webkit-line-clamp:unset; mask:none; -webkit-mask:none; }
+.photo-thumbnails { scrollbar-width:none; -ms-overflow-style:none; mask-image:linear-gradient(to right,var(--strip-left,#000),#000 24px,#000 calc(100% - 24px),var(--strip-right,#000)); -webkit-mask-image:linear-gradient(to right,var(--strip-left,#000),#000 24px,#000 calc(100% - 24px),var(--strip-right,#000)); }
+.photo-thumbnails::-webkit-scrollbar { display:none; }
+.detail-gallery .unit-photo::before,#photo-viewer .unit-photo::before {
+ content:""; position:absolute; inset:-28px; background-image:var(--photo-backdrop); background-size:cover; background-position:center; filter:blur(24px) brightness(.5); pointer-events:none;
+}
+.detail-gallery .unit-photo > img,#photo-viewer .unit-photo > img { position:relative; }
+.detail-gallery .unit-photo > .swipe-neighbor,#photo-viewer .unit-photo > .swipe-neighbor { position:absolute; }
+#review-dialog .scan-heading > .close { width:36px; min-width:36px; max-width:36px; height:36px; min-height:36px; max-height:36px; padding:8px; aspect-ratio:1; border-radius:50%; display:grid; place-items:center; }
+.scan-color-icon { display:block; width:48px; height:48px; }
+#review-dialog .scan-actions { margin:4px 0 0; }
+#review-empty { margin:4px 0 0; text-align:center; }
+.scan-report { text-align:center; }
+.scan-report summary { display:inline-flex; align-items:center; justify-content:center; gap:10px; list-style:none; cursor:pointer; }
+.scan-report summary::-webkit-details-marker { display:none; }
+.scan-report summary::after { content:""; width:7px; height:7px; border-right:1.8px solid currentColor; border-bottom:1.8px solid currentColor; transform:rotate(45deg); transition:transform 180ms ease; }
+.scan-report[open] summary::after { transform:rotate(225deg); }
+.scan-report > p { text-align:left; }
+#nav-search-panel {
+ position:absolute; top:50%; right:24px; width:auto; max-width:680px; margin:auto;
+ padding:0; border:0; border-radius:0; background:transparent; box-shadow:none;
+ display:flex; align-items:center; gap:10px; translate:0 -50%; z-index:4;
+}
+#nav-search-panel .search-pill { flex:1; min-width:0; height:44px; padding:0 16px; border-radius:999px; background:var(--control); box-shadow:var(--control-shadow); }
+#nav-search-panel input { border:0; padding:0; height:42px; background:transparent; box-shadow:none; }
+#nav-search-close { display:grid; place-items:center; width:40px; min-width:40px; height:40px; padding:10px; border:0; border-radius:50%; background:var(--control); color:var(--text); box-shadow:var(--control-shadow); }
+.nav-search-active :is(.city-nav,.nav-actions) { pointer-events:none; }
+@media(max-width:600px) { #nav-search-panel { right:12px; gap:8px; } }
