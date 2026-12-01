@@ -1,0 +1,2 @@
+heart and heart.fill: exported from Apple SF Symbols, font version 22.2d2e1.
+Regular weight, Small scale. Original paths preserved, centered in a square SVG viewBox.
