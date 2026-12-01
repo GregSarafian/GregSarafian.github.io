@@ -198,7 +198,7 @@ function photoPages(count) {
   return `<span class="photo-pages" style="--page-slots:${Math.min(count,7)}"><span class="photo-page-track" aria-hidden="true">${Array.from({length:count},(_,index)=>`<span class="photo-dot${index===0?' active':''}" style="--dot-scale:${count>7&&index===6?.45:count>7&&index===5?.7:1}"></span>`).join('')}</span><span class="sr photo-page-status" aria-live="polite">Photo 1 of ${count}</span></span>`;
 }
 function updatePhotoPages(gallery,index,count) {
-  const pages=gallery.querySelector('.photo-pages');
+  const pages=gallery.querySelector('.photo-pages');if(!pages)return;
   const start=Math.max(0,Math.min(index-3,count-7)),end=Math.min(count-1,start+6);
   pages.querySelector('.photo-page-track').style.transform=`translateX(${-start*10}px)`;
   pages.querySelectorAll('.photo-dot').forEach((dot,i)=>{
@@ -216,12 +216,17 @@ function photo(u, withMap=false, withListingLink=false) {
 }
 function selectPhoto(gallery, next) {
   const unit=state.units.find(u=>u.id===gallery.dataset.gallery);
-  const images=(unit?.images||[]).map(safeLink).filter(Boolean);if(images.length<2)return;
+  const images=(unit?.images?.length?unit.images:[unit?.imageUrl]).map(safeLink).filter(Boolean);if(!images.length)return;
   const index=(next+images.length)%images.length;
   gallery.dataset.photoIndex=index;
   const img=gallery.querySelector(':scope > img');img.hidden=false;img.src=images[index];img.alt=`${titleCase(unit.title)} — photo ${index+1}`;
   gallery.querySelector('.photo-placeholder').hidden=true;
   updatePhotoPages(gallery,index,images.length);
+  if(gallery.closest('#photo-viewer')){
+    $('#photo-viewer-count').textContent=`Photo ${index+1} of ${images.length}`;
+    const original=$('#detail-content [data-gallery]');
+    if(original?.dataset.gallery===gallery.dataset.gallery)selectPhoto(original,index);
+  }
   const strip=gallery.nextElementSibling;
   if(strip?.matches('.photo-thumbnails')){
     strip.querySelectorAll('[data-photo-index]').forEach(button=>button.setAttribute('aria-pressed',String(Number(button.dataset.photoIndex)===index)));
@@ -233,6 +238,37 @@ document.addEventListener('click',event=>{
   const button=event.target.closest('[data-photo-step],.photo-thumbnails button');if(!button)return;
   const gallery=button.closest('[data-gallery]')||button.closest('.photo-thumbnails').previousElementSibling;
   selectPhoto(gallery,button.hasAttribute('data-photo-step')?Number(gallery.dataset.photoIndex)+Number(button.dataset.photoStep):Number(button.dataset.photoIndex));
+});
+function openPhotoViewer(gallery) {
+  const unit=state.units.find(u=>u.id===gallery.dataset.gallery);if(!unit)return;
+  const images=(unit.images?.length?unit.images:[unit.imageUrl]).map(safeLink).filter(Boolean);if(!images.length)return;
+  const viewer=$('#photo-viewer');
+  $('#photo-viewer-body').innerHTML=photo(unit)+`<div class="photo-thumbnails" role="group" aria-label="Listing photos">${images.map((src,index)=>`<button type="button" data-photo-index="${index}" aria-label="Show photo ${index+1} of ${images.length}" aria-pressed="false"><img src="${escape(src)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join('')}</div>`;
+  viewer.showModal();
+  selectPhoto($('#photo-viewer [data-gallery]'),Number(gallery.dataset.photoIndex)||0);
+  $('#photo-viewer-close').focus({preventScroll:true});
+}
+$('#detail-content').addEventListener('click',event=>{
+  const gallery=event.target.closest('.detail-gallery [data-gallery]');
+  if(gallery&&!event.target.closest('button,a')&&gallery.querySelector(':scope > img'))openPhotoViewer(gallery);
+});
+$('#detail-content').addEventListener('keydown',event=>{
+  if((event.key==='Enter'||event.key===' ')&&event.target.matches('.detail-gallery [data-gallery]')){
+    event.preventDefault();openPhotoViewer(event.target);
+  }
+});
+document.addEventListener('keydown',event=>{
+  if(!['ArrowLeft','ArrowRight'].includes(event.key)||event.altKey||event.ctrlKey||event.metaKey||event.target.closest('input,textarea,select,[contenteditable="true"]'))return;
+  const active=[...document.querySelectorAll('dialog:modal')].at(-1);
+  const viewer=$('#photo-viewer');
+  const gallery=viewer.open?viewer.querySelector('[data-gallery]'):active?.id==='unit-detail'?$('#detail-content [data-gallery]'):null;
+  if(!gallery)return;
+  event.preventDefault();
+  selectPhoto(gallery,Number(gallery.dataset.photoIndex)+(event.key==='ArrowRight'?1:-1));
+});
+$('#photo-viewer-close').onclick=()=>$('#photo-viewer').close();
+$('#photo-viewer').addEventListener('click',event=>{
+  if(event.target.matches('#photo-viewer,#photo-viewer-body'))$('#photo-viewer').close();
 });
 let photoGesture=null;
 const swipedPhotos=new WeakMap();
@@ -502,6 +538,8 @@ function populateDetailContent(content,unit) {
     </div><aside class="detail-summary"><div class="detail-summary-box">${existing.querySelector('.listing-rent').outerHTML}<div class="detail-summary-row">${uiIcon('calendar')}<span>${escape(availabilityLabel(unit.available))}</span></div><div class="detail-summary-row">${uiIcon('people')}<span>${state.guests==='auto'?`Auto · ${unit.beds===0?'studio':`${rentDivisor(unit,'auto')} ${unit.beds===1?'bedroom':'bedrooms'}`}`:`Divided between ${state.guests} ${state.guests===1?'person':'people'}`}</span></div>${link?`<a class="view-listing" href="${escape(link)}" target="_blank" rel="noopener noreferrer">Original Listing ${uiIcon('arrow-up-right')}</a>`:'<p>Added manually</p>'}</div>
       <section class="detail-section detail-notes-section"><div class="detail-section-heading"><h2>Notes</h2>${!unit.notesBy?.[state.user]?`<button type="button" data-note="${escape(unit.id)}">${uiIcon('note-plus')} Add Note</button>`:''}</div>${cardNotes(unit)}${unit.notes?`<p class="detail-notes">${escape(unit.notes)}</p>`:''}</section>
     </aside></div>`;
+  const gallery=content.querySelector('.detail-gallery [data-gallery]');
+  if(images.length){gallery.tabIndex=0;gallery.setAttribute('role','button');gallery.setAttribute('aria-label','View photos full screen');}
 }
 
 function openDetails(id) {

@@ -1526,3 +1526,24 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
  .detail-columns > .detail-summary { order:1; }
  .detail-columns > .detail-body { order:2; }
 }
+
+/* Full-screen gallery keeps the photograph contained and the filmstrip in view. */
+.detail-gallery [data-gallery] { cursor:zoom-in; }
+#photo-viewer { position:fixed; inset:0; margin:0; width:100%; max-width:none; height:100dvh; max-height:none; padding:0; border:0; border-radius:0; background:rgb(12 12 12 / 96%); color:white; overflow:hidden; }
+#photo-viewer::backdrop { background:#000c; backdrop-filter:blur(12px); }
+.photo-viewer-toolbar { height:64px; padding:12px 24px; display:flex; align-items:center; justify-content:space-between; box-sizing:border-box; }
+#photo-viewer-close { width:40px; height:40px; padding:10px; border:0; border-radius:50%; background:#ffffff20; color:white; display:grid; place-items:center; }
+#photo-viewer-body { height:calc(100% - 64px); display:flex; flex-direction:column; gap:20px; padding:0 24px max(20px,env(safe-area-inset-bottom)); box-sizing:border-box; }
+#photo-viewer .unit-photo { flex:1; min-height:0; height:auto; width:100%; aspect-ratio:auto; background:transparent; border-radius:0; touch-action:pan-y; }
+#photo-viewer .unit-photo > img { width:100%; height:100%; object-fit:contain; }
+#photo-viewer .photo-thumbnails { flex:0 0 76px; display:flex; width:max-content; max-width:100%; align-self:center; margin:0; padding:4px; overflow-x:auto; }
+#photo-viewer .photo-thumbnails button { flex:0 0 88px; height:68px; border:0; opacity:.5; }
+#photo-viewer .photo-thumbnails button[aria-pressed="true"] { opacity:1; box-shadow:inset 0 0 0 2px white; }
+#photo-viewer .photo-arrow { opacity:1; pointer-events:auto; }
+#photo-viewer .photo-pages { display:none; }
+@media(max-width:600px) {
+ .photo-viewer-toolbar { padding:12px 16px; }
+ #photo-viewer-body { padding-left:8px; padding-right:8px; gap:12px; }
+ #photo-viewer .photo-thumbnails { flex-basis:64px; }
+ #photo-viewer .photo-thumbnails button { flex-basis:72px; height:56px; }
+}
