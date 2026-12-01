@@ -459,15 +459,18 @@ function extraAttributes(unit,expanded) {
 }
 let readingNote=null,readerClosing=null,noteTitleMorph=null;
 const noteActionMorphs=new Map();
+const returningNoteSources=new WeakSet();
 function hideReaderSource(){
  document.querySelectorAll('[data-open-note]').forEach(node=>{
-  node.classList.toggle('note-in-flight',node.dataset.openNote===readingNote?.id&&node.dataset.noteAuthor===readingNote?.author);
+  const active=node.dataset.openNote===readingNote?.id&&node.dataset.noteAuthor===readingNote?.author;
+  if(active&&returningNoteSources.has(node)){for(const child of node.children)child.getAnimations().forEach(a=>a.cancel());returningNoteSources.delete(node);}
+  node.classList.toggle('note-in-flight',active);
  });
 }
 function restoreReaderSource(reveal=false){
  document.querySelectorAll('.note-in-flight').forEach(node=>{
   node.classList.remove('note-in-flight');
-  if(reveal&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  if(reveal&&!returningNoteSources.has(node)&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
    for(const child of node.children)child.animate([{opacity:0,filter:'blur(1.5px)'},{opacity:1,filter:'blur(0px)'}],{duration:480,easing:'cubic-bezier(.25,.1,.25,1)'});
   }
  });
@@ -565,7 +568,17 @@ function closeNoteReader(){
  const photo=$('#note-reader-photo'),photoStyle=getComputedStyle(photo),photoStart={opacity:photoStyle.opacity,transform:photoStyle.transform};
  photo.getAnimations().forEach(a=>a.cancel());
  if(!photo.hidden)photo.animate([photoStart,{opacity:0,transform:'translate(60px,100px) rotate(5deg) skew(-8deg) scale(.8)'}],{duration:260,easing:'ease-in',fill:'forwards'});
- readerClosing=stack.animate([start,{opacity:visible?1:0,transform:end}],{duration:360,easing:'cubic-bezier(.4,0,.2,1)',fill:'both'}).finished.catch(()=>{}).then(finish);
+ if(visible){
+  returningNoteSources.add(source);
+  const reveals=[...source.children].map(child=>child.animate([
+   {visibility:'visible',opacity:0,filter:'blur(1.5px)'},
+   {visibility:'visible',opacity:1,filter:'blur(0px)'}
+  ],{delay:220,duration:480,easing:'cubic-bezier(.25,.1,.25,1)',fill:'both'}));
+  Promise.all(reveals.map(a=>a.finished.catch(()=>{}))).then(()=>{reveals.forEach(a=>a.cancel());returningNoteSources.delete(source);});
+ }
+ // Reveal the destination text during the final 140ms of travel, without restarting at landing.
+ stack.animate([{opacity:start.opacity},{opacity:0}],{delay:visible?220:0,duration:visible?140:360,easing:'ease-in-out',fill:'forwards'});
+ readerClosing=stack.animate([{transform:start.transform},{transform:end}],{duration:360,easing:'cubic-bezier(.4,0,.2,1)',fill:'both'}).finished.catch(()=>{}).then(finish);
  return readerClosing;
 }
 document.addEventListener('click',event=>{
