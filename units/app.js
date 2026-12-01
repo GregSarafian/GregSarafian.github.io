@@ -434,8 +434,7 @@ function cardNotes(unit) {
   const authors=['Greg','Annie','John','Mia'].filter(name=>unit.notesBy?.[name]);
   if(!authors.length)return '';
   return `<div class="card-notes">${authors.map(name=>{
-    const own=name===state.user;
-    return `<div class="card-note" data-open-note="${escape(unit.id)}" data-note-author="${escape(name)}"><div class="card-note-header"><span class="card-note-author"><span class="like-profile" aria-hidden="true">${name==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':name==='Annie'?'<img src="/units/images/annie-avatar.png" alt="">':name[0]}</span>${escape(name)}</span>${own?`<button type="button" class="card-note-edit" data-note="${escape(unit.id)}" aria-label="Edit your note">Edit</button>`:''}</div><button type="button" class="card-note-open" aria-label="Open ${escape(name)}’s note"><span class="card-note-text">${escape(unit.notesBy[name])}</span></button></div>`;
+    return `<div class="card-note" data-open-note="${escape(unit.id)}" data-note-author="${escape(name)}"><div class="card-note-header"><span class="card-note-author"><span class="like-profile" aria-hidden="true">${name==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':name==='Annie'?'<img src="/units/images/annie-avatar.png" alt="">':name[0]}</span>${escape(name)}</span></div><button type="button" class="card-note-open" aria-label="Open ${escape(name)}’s note"><span class="card-note-text">${escape(unit.notesBy[name])}</span></button></div>`;
   }).join('')}</div>`;
 }
 function statusLockup(unit) {
