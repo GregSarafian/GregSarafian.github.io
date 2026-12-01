@@ -1096,16 +1096,16 @@ dialog { overscroll-behavior: contain; }
 .photo-other-likes:empty { display: none; }
 
 #results .card-notes { display: grid; gap: 8px; width: 100%; flex: 1 1 100%; }
-#results .card-note {
+:is(#results, .detail-notes-section) .card-note {
   display: block; width: 100%; min-width: 0; padding: 12px 14px;
   border: 0; border-radius: 4px 4px 7px 4px;
 }
-#results .card-note, #note-dialog {
+:is(#results, .detail-notes-section) .card-note, #note-dialog {
   background: linear-gradient(145deg, rgb(255 235 143 / 82%), rgb(255 218 88 / 76%));
   color: #503510; text-align: left; white-space: normal;
   box-shadow: inset 0 0 0 1px rgb(80 53 16 / 24%), 0 2px 3px rgb(0 0 0 / 18%), 0 7px 14px rgb(0 0 0 / 14%);
 }
-:root[data-theme="light"] #results .card-note {
+:root[data-theme="light"] :is(#results, .detail-notes-section) .card-note {
   background: linear-gradient(145deg, rgb(255 238 156 / 82%), rgb(255 223 106 / 66%));
   box-shadow: inset 0 0 0 1px rgb(80 53 16 / 16%), 0 2px 3px rgb(75 56 0 / 8%), 0 7px 14px rgb(75 56 0 / 7%);
 }
@@ -1202,10 +1202,7 @@ body.signed-out > .top-nav, body.signed-out > .workspace { display: none; }
 .detail-section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
 .detail-section-heading h2 { margin: 0; }
 .detail-section-heading button { display: flex; align-items: center; gap: 6px; font-size: 13px; }
-.detail-notes-section .card-notes { display: grid; gap: 12px; }
-.detail-notes-section .card-note { padding: 16px; border-radius: 10px; background: rgb(255 223 94 / 24%); }
-.detail-notes-section .card-note-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; line-height: 1.65; }
-.detail-notes-section .card-note-author { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.detail-notes-section .card-notes { display: grid; gap: 8px; }
 .detail-notes-section .card-note-edit { border: 0; background: transparent; box-shadow: none; font-size: 12px; padding: 4px; }
 .detail-location > p { color: var(--muted); font-size: 14px; line-height: 1.5; }
 .detail-view-content .detail-location .photo-map { position: relative; inset: auto; width: 100%; height: 260px; border-radius: 12px; margin-top: 20px; }
@@ -1384,7 +1381,7 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 .listing-location-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .listing-status-lockup { display: inline-flex; align-items: center; flex-shrink: 0; padding: 2px 7px; border-radius: 999px; background: var(--selected); color: var(--secondary); font-size: 11px; font-weight: 500; line-height: 1.4; white-space: nowrap; }
 
-#results .card-note-author, #results .card-note-edit { color: #705023; }
+:is(#results, .detail-notes-section) .card-note-author, #results .card-note-edit { color: #705023; }
 #results .card-note-edit:hover { color: #402909; }
 
 #unit-detail.detail-closing .detail-panel { pointer-events: none; }
@@ -1494,15 +1491,13 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 @media(prefers-reduced-motion:reduce) { .note-reader-paper::before { transition:none; } }
 
 /* Annie's notes use pink paper and rose ink in every note view. */
-#results .card-note[data-note-author="Annie"],
-:root[data-theme="light"] #results .card-note[data-note-author="Annie"],
-.detail-notes-section .card-note[data-note-author="Annie"] {
+:is(#results, .detail-notes-section) .card-note[data-note-author="Annie"],
+:root[data-theme="light"] :is(#results, .detail-notes-section) .card-note[data-note-author="Annie"] {
  background:linear-gradient(145deg,rgb(255 214 231 / 88%),rgb(255 185 212 / 82%));
  color:#64223f;
  box-shadow:inset 0 0 0 1px rgb(100 34 63 / 18%),0 2px 3px rgb(75 20 44 / 10%),0 7px 14px rgb(75 20 44 / 9%);
 }
-#results .card-note[data-note-author="Annie"] .card-note-author,
-.detail-notes-section .card-note[data-note-author="Annie"] .card-note-author { color:#84415f; }
+:is(#results, .detail-notes-section) .card-note[data-note-author="Annie"] .card-note-author { color:#84415f; }
 #note-reader[data-note-author="Annie"] .note-reader-paper { background:linear-gradient(145deg,#ffd6e7,#ffb9d4); color:#64223f; box-shadow:inset 0 0 0 1px rgb(100 34 63 / 20%),0 14px 40px #0002; }
 #note-reader[data-note-author="Annie"] :is(#note-reader-title,#note-reader-text) { color:#64223f; caret-color:#64223f; }
 #note-reader[data-note-author="Annie"] #note-reader-listing { color:#84415f; }
