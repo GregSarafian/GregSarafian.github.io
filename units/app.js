@@ -1,3 +1,4 @@
+import './segmented-motion.js';
 import './text-fades.js';
 import {rentDivisor} from './rent-split.js';
 import {TextMorph} from './vendor/torph/index.mjs';
@@ -467,7 +468,7 @@ function restoreReaderSource(reveal=false){
  document.querySelectorAll('.note-in-flight').forEach(node=>{
   node.classList.remove('note-in-flight');
   if(reveal&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-   for(const child of node.children)child.animate([{opacity:0,filter:'blur(5px)'},{opacity:1,filter:'blur(0px)'}],{duration:160,easing:'ease-out'});
+   for(const child of node.children)child.animate([{opacity:0,filter:'blur(1.5px)'},{opacity:1,filter:'blur(0px)'}],{duration:480,easing:'cubic-bezier(.25,.1,.25,1)'});
   }
  });
 }

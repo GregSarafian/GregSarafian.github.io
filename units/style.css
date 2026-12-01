@@ -1738,3 +1738,23 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 .photo-like-controls .like-profile {
  box-shadow:0 1px 3px rgb(0 0 0 / 16%),0 3px 8px rgb(0 0 0 / 10%);
 }
+
+:is(#results,.detail-notes-section) .card-note[data-note-color] .card-note-author { color:var(--note-secondary); }
+:is(#results,.detail-notes-section) .card-note.note-in-flight,
+:root[data-theme="light"] :is(#results,.detail-notes-section) .card-note.note-in-flight {
+ background:color-mix(in srgb,var(--note-paper-end) 14%,transparent);
+}
+.views.segment-motion { position:relative; isolation:isolate; }
+.views.segment-motion > button { position:relative; z-index:1; }
+.views.segment-motion > button.active { background:transparent !important; }
+.views.segment-motion > .segment-selection {
+ position:absolute; left:0; top:0; z-index:0; pointer-events:none;
+ width:var(--segment-width,0px); height:var(--segment-height,0px);
+ transform:translate(var(--segment-x,0px),var(--segment-y,0px));
+ border-radius:999px; background:var(--selected);
+}
+:root:not([data-theme="light"]) .views.segment-motion > .segment-selection { background:var(--segmented-selected,var(--selected)); }
+.views.segment-motion-ready > .segment-selection {
+ transition:transform 300ms cubic-bezier(.22,.85,.25,1),width 300ms cubic-bezier(.22,.85,.25,1),height 300ms cubic-bezier(.22,.85,.25,1);
+}
+@media(prefers-reduced-motion:reduce) { .views.segment-motion-ready > .segment-selection { transition:none; } }
