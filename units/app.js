@@ -66,7 +66,7 @@ async function load() {
     const revision=optimistic.revision;
     const data = await request('/workspace');
     if(state.connected&&(optimistic.pending||revision!==optimistic.revision))return;
-    state.user=data.user;state.allowedCities=data.allowedCities||['San Diego'];if(!state.allowedCities.includes(state.city))state.city='San Diego'; state.units = data.units; state.guests = data.rentSplit==='auto'?'auto':data.guests ?? ((data.roommates ?? 0) + 1); state.connected = true;
+    state.noteColors=data.noteColors||{};state.user=data.user;state.allowedCities=data.allowedCities||['San Diego'];if(!state.allowedCities.includes(state.city))state.city='San Diego'; state.units = data.units; state.guests = data.rentSplit==='auto'?'auto':data.guests ?? ((data.roommates ?? 0) + 1); state.connected = true;
     $('#connection').textContent = state.user; notice('');
   } catch (error) {
     if(state.connected&&error.status!==401){notice(error.message);return;}
@@ -147,7 +147,14 @@ function updateFilterLabels() {
     control.classList.toggle('is-disabled',select.disabled);
   }
 }
+function noteColor(author){return state.noteColors?.[author]||(author==='Annie'?'pink':'yellow');}
+function syncNoteColors(){
+ document.documentElement.dataset.noteColor=noteColor(state.user);
+ document.querySelectorAll('[data-note-author]').forEach(node=>node.dataset.noteColor=noteColor(node.dataset.noteAuthor));
+ document.querySelectorAll('[data-choose-note-color]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.chooseNoteColor===noteColor(state.user))));
+}
 function render() {
+ syncNoteColors();
   showWorkspace(state.connected);
   const resultsLoading=state.connected&&$('#results').getAttribute('aria-busy')==='true';
   if(!resultsLoading)endLoading($('#results'));
@@ -425,7 +432,7 @@ function photoLikeContent(unit) {
   if(!unit.likedBy?.[state.user]){
     const elapsed=Date.now()-(unlikeTransitions.get(unit.id+':'+state.user)||0);
     if(elapsed<500&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
-      return photoLikeAvatar(state.user).replace('class="photo-liked-avatar"',`class="photo-liked-avatar like-hide" style="--unlike-delay:${-elapsed}ms"`);
+      return photoLikeAvatar(state.user).replace(uiIcon('heart.fill'),uiIcon('heart')).replace('class="photo-liked-avatar"',`class="photo-liked-avatar like-hide" style="--unlike-delay:${-elapsed}ms"`);
     return uiIcon('heart');
   }
   const elapsed=Date.now()-(likeTransitions.get(unit.id+':'+state.user)||0);
@@ -456,11 +463,13 @@ function updateNoteTitle(text,reset=false){
  noteTitleMorph.update(text);
 }
 $('#note-reader').addEventListener('close',()=>{noteTitleMorph?.destroy();noteTitleMorph=null;});
-function openNoteReader(unit,author,edit=false,draft){
+async function openNoteReader(unit,author,edit=false,draft,source){
+ const origin=source?.getBoundingClientRect();
+ await document.fonts.load('22px Kalam').catch(()=>{});
  if(!edit&&!unit.notesBy?.[author])return;
  readingNote={id:unit.id,author,editing:false};
  const dialog=$('#note-reader'),photoURL=(unit.images?.length?unit.images:[unit.imageUrl]).map(safeLink).find(Boolean);
- dialog.dataset.noteAuthor=author;
+ dialog.dataset.noteAuthor=author;dialog.dataset.noteColor=noteColor(author);
  $('#note-reader-listing').textContent=titleCase(unit.title);
  $('#note-reader-author').innerHTML=`<span class="like-profile" aria-hidden="true">${author==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':author==='Annie'?'<img src="/units/images/annie-avatar.png" alt="">':escape(author[0])}</span>`;
  $('#note-reader-text').value=draft??unit.notesBy?.[author]??'';
@@ -469,22 +478,32 @@ function openNoteReader(unit,author,edit=false,draft){
  photoButton.setAttribute('aria-label','Open listing: '+titleCase(unit.title));
  const image=photoButton.querySelector('img');if(photoURL)image.src=photoURL;else image.removeAttribute('src');
  image.onerror=()=>{photoButton.hidden=true;};
+ const stack=$('#note-reader-stack');stack.getAnimations().forEach(a=>a.cancel());stack.style.visibility='hidden';
  if(!dialog.open)dialog.showModal();setNoteReaderEditing(edit,true);sizeNoteReader();
+ dialog.scrollTop=0;
  if(edit)$('#note-reader-text').focus({preventScroll:true});else $('#note-reader-close').focus({preventScroll:true});
- if(!matchMedia('(prefers-reduced-motion: reduce)').matches)$('#note-reader-stack').animate([{opacity:0,transform:'scale(.94) translateY(12px)'},{opacity:1,transform:'scale(1) translateY(0)'}],{duration:240,easing:'cubic-bezier(.2,.8,.25,1)'});
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  if(!dialog.open){stack.style.visibility='';return;}
+  sizeNoteReader();dialog.scrollTop=0;
+  const target=stack.getBoundingClientRect();
+  const start=origin?`translate(${origin.left-target.left}px,${origin.top-target.top}px) scale(${origin.width/target.width},${origin.height/target.height})`:'translateY(18px) scale(.96)';
+  stack.style.visibility='';
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)stack.animate([{opacity:.35,transform:start},{opacity:1,transform:'translate(0,0) scale(1)'}],{duration:380,easing:'cubic-bezier(.22,.85,.25,1)'});
+ }));
 }
 function closeNoteReader(){
  if(readerClosing)return readerClosing;
  const dialog=$('#note-reader'),stack=$('#note-reader-stack');if(!dialog.open)return Promise.resolve();
  const finish=()=>{dialog.close();readerClosing=null;};
  if(matchMedia('(prefers-reduced-motion: reduce)').matches){finish();return Promise.resolve();}
+ const current=getComputedStyle(stack),start={opacity:current.opacity,transform:current.transform};
  stack.getAnimations().forEach(animation=>animation.cancel());
- readerClosing=stack.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(.94)'}],{duration:180,easing:'ease-in',fill:'both'}).finished.catch(()=>{}).then(()=>{stack.getAnimations().forEach(animation=>animation.cancel());finish();});
+ readerClosing=stack.animate([start,{opacity:0,transform:'scale(.94)'}],{duration:180,easing:'ease-in',fill:'both'}).finished.catch(()=>{}).then(()=>{stack.getAnimations().forEach(animation=>animation.cancel());finish();});
  return readerClosing;
 }
 document.addEventListener('click',event=>{
  const note=event.target.closest('[data-open-note]');if(!note||event.target.closest('[data-note]'))return;
- const unit=state.units.find(u=>u.id===note.dataset.openNote);if(unit)openNoteReader(unit,note.dataset.noteAuthor);
+ const unit=state.units.find(u=>u.id===note.dataset.openNote);if(unit)openNoteReader(unit,note.dataset.noteAuthor,false,undefined,note);
 });
 $('#note-reader-close').onclick=()=>{if(readingNote?.editing)cancelNoteReaderEdit();else void closeNoteReader();};
 $('#note-reader').addEventListener('cancel',event=>{event.preventDefault();if(readingNote?.editing)cancelNoteReaderEdit();else void closeNoteReader();});
@@ -501,6 +520,8 @@ function setNoteReaderEditing(edit,resetTitle=false){
  $('#note-reader-text').readOnly=!editing;
  $('#note-reader-edit').hidden=editing||readingNote.author!==state.user;
  $('#note-reader-close').setAttribute('aria-label',editing?'Cancel editing':'Close note');
+ $('#note-reader-close').innerHTML=editing?'Cancel':uiIcon('close');
+ $('#note-reader-save').textContent='Save';
  $('#note-reader-save').hidden=!editing;$('#note-reader-error').textContent='';
 }
 function cancelNoteReaderEdit(){
@@ -526,7 +547,7 @@ function cardNotes(unit) {
   const authors=['Greg','Annie','John','Mia'].filter(name=>unit.notesBy?.[name]);
   if(!authors.length)return '';
   return `<div class="card-notes">${authors.map(name=>{
-    return `<div class="card-note" data-open-note="${escape(unit.id)}" data-note-author="${escape(name)}"><div class="card-note-header"><span class="card-note-author"><span class="like-profile" aria-hidden="true">${name==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':name==='Annie'?'<img src="/units/images/annie-avatar.png" alt="">':name[0]}</span>${escape(name)}</span></div><button type="button" class="card-note-open" aria-label="Open ${escape(name)}’s note"><span class="card-note-text">${escape(unit.notesBy[name])}</span></button></div>`;
+    return `<div class="card-note" data-open-note="${escape(unit.id)}" data-note-author="${escape(name)}" data-note-color="${noteColor(name)}"><div class="card-note-header"><span class="card-note-author"><span class="like-profile" aria-hidden="true">${name==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':name==='Annie'?'<img src="/units/images/annie-avatar.png" alt="">':name[0]}</span>${escape(name)}</span></div><button type="button" class="card-note-open" aria-label="Open ${escape(name)}’s note"><span class="card-note-text">${escape(unit.notesBy[name])}</span></button></div>`;
   }).join('')}</div>`;
 }
 function statusLockup(unit) {
@@ -929,8 +950,8 @@ function setMenuOpen(open){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches){menu.hidden=!open;return;}
  menu.hidden=false;
  const shown={transform:'scale(1)',opacity:1,filter:'blur(0px)'};
- const opening={transform:'scale(1.06)',opacity:0,filter:'blur(8px)'};
- const closing={transform:'scale(.94)',opacity:0,filter:'blur(8px)'};
+ const opening={transform:'translateY(-8px) scale(.94)',opacity:0,filter:'blur(8px)'};
+ const closing={transform:'translateY(-8px) scale(.94)',opacity:0,filter:'blur(8px)'};
  const motion=menu.animate([from||opening,open?shown:closing],{duration:200,easing:'cubic-bezier(.2,.8,.25,1)',fill:'both'});
  menuMotion=motion;
  motion.finished.then(()=>{if(menuMotion!==motion)return;menu.hidden=!menuIsOpen;motion.cancel();menuMotion=null;}).catch(()=>{});
@@ -986,3 +1007,10 @@ window.addEventListener('resize',layoutNav);
 document.fonts.ready.then(layoutNav);
 
 document.fonts.ready.then(()=>updateFilterLabels());
+
+document.querySelectorAll('[data-choose-note-color]').forEach(button=>button.onclick=()=>{
+ const user=state.user;if(!user)return;
+ void optimistic.set({key:'note-color:'+user,value:button.dataset.chooseNoteColor,read:()=>noteColor(user),
+ write:value=>{state.noteColors={...state.noteColors,[user]:value};syncNoteColors();},
+ save:async value=>{await request('/settings',{method:'PUT',body:JSON.stringify({noteColor:value})});}});
+});

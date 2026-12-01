@@ -9,6 +9,7 @@ function fixture(){
  sqlite.exec(readFileSync(new URL('./migrations/0003_daily_review.sql',import.meta.url),'utf8'));
  sqlite.exec(readFileSync(new URL('./migrations/0009_import_jobs.sql',import.meta.url),'utf8'));
  sqlite.exec(readFileSync(new URL('./migrations/0010_auto_rent_split.sql',import.meta.url),'utf8'));
+ sqlite.exec(readFileSync(new URL('./migrations/0011_note_colors.sql',import.meta.url),'utf8'));
  function prepare(sql,values=[]){return {bind(...v){return prepare(sql,v);},async first(){return sqlite.prepare(sql).get(...values);},async all(){return {results:sqlite.prepare(sql).all(...values)};},async run(){return sqlite.prepare(sql).run(...values);}};}
  const env={DB:{prepare,batch:async stmts=>Promise.all(stmts.map(s=>s.run()))},ACCESS_CODES:JSON.stringify({Greg:'greg-test-code',Annie:'annie-test-code',John:'john-test-code'}),ALLOWED_ORIGIN:'https://sarafian.me'};
  const pending=[];
@@ -389,5 +390,15 @@ test('rent split defaults to Auto and persists switching to a manual split and b
  assert.equal((await snapshot()).rentSplit,'auto');
  await call('/settings','PUT',{guests:3},token);assert.equal((await snapshot()).rentSplit,'manual');assert.equal((await snapshot()).guests,3);
  assert.equal((await call('/settings','PUT',{guests:'auto'},token)).status,200);assert.equal((await snapshot()).rentSplit,'auto');
+ sqlite.close();
+});
+
+test('note colors are validated and saved only for the signed-in user',async()=>{
+ const {call,sqlite}=fixture();
+ const {token}=await (await call('/login','POST',{user:'Greg',code:'greg-test-code'})).json();
+ assert.equal((await call('/settings','PUT',{noteColor:'orange',user:'Annie'},token)).status,200);
+ const workspace=await (await call('/workspace','GET',undefined,token)).json();
+ assert.deepEqual(workspace.noteColors,{Greg:'orange'});
+ assert.equal((await call('/settings','PUT',{noteColor:'blue'},token)).status,400);
  sqlite.close();
 });

@@ -115,7 +115,9 @@ export default { async fetch(request,env,ctx) {
       const {results}=await env.DB.prepare('SELECT id,data,created_at FROM units ORDER BY created_at DESC').all();
       const settings=await env.DB.prepare('SELECT roommates,rent_split FROM settings WHERE id=1').first();
       const guests=Math.min(4,Math.max(1,(settings?.roommates ?? 0)+1));
-      return json({user:session.user_name,allowedCities:cityAccess,units:results.filter(row=>canAccess(JSON.parse(row.data).city)).map(row=>({...JSON.parse(row.data),id:row.id,createdAt:row.created_at})),guests,roommates:guests-1,rentSplit:settings?.rent_split||'auto'});
+      const colors=await env.DB.prepare('SELECT user_name,color FROM note_colors').all();
+      const noteColors=Object.fromEntries(colors.results.map(row=>[row.user_name,row.color]));
+      return json({user:session.user_name,noteColors,allowedCities:cityAccess,units:results.filter(row=>canAccess(JSON.parse(row.data).city)).map(row=>({...JSON.parse(row.data),id:row.id,createdAt:row.created_at})),guests,roommates:guests-1,rentSplit:settings?.rent_split||'auto'});
     }
     if(path==='/api/review'&&request.method==='GET'){
       const scanCity=new URL(request.url).searchParams.get('city')||'San Diego';assertCity(scanCity);const profile=profileFor(scanCity);
@@ -171,6 +173,11 @@ export default { async fetch(request,env,ctx) {
     }
     if(path==='/api/settings'&&request.method==='PUT'){
       const input=await body(request);
+      if(input.noteColor!==undefined){
+        if(!['yellow','pink','orange','green'].includes(input.noteColor))throw error('Choose a valid note color.');
+        await env.DB.prepare('INSERT INTO note_colors(user_name,color) VALUES (?,?) ON CONFLICT(user_name) DO UPDATE SET color=excluded.color').bind(session.user_name,input.noteColor).run();
+        return json({noteColor:input.noteColor});
+      }
       // Keep the existing storage and legacy API compatible with already-open tabs.
       if(input.guests==='auto'){await env.DB.prepare("UPDATE settings SET rent_split='auto' WHERE id=1").run();return json({rentSplit:'auto'});}
       const guests=input.guests ?? (typeof input.roommates==='number' ? input.roommates+1 : undefined);
