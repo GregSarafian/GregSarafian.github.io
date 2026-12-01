@@ -4,7 +4,7 @@ import {beginLoading,endLoading,finishLoading,mapLoading,setupMediaLoading,showW
 import { titleCase } from './listing-title.js';
 import {setupReview} from './review.js?v=19';
 import { isAvailableNow } from './listing-status.js';
-import { syncListingHighlights, resetListingHighlights } from './listing-highlights.js?v=3';
+import { syncListingHighlights, resetListingHighlights } from './listing-highlights.js?v=4';
 import { standardizedAttributes } from './attributes.js?v=3';
 import { resolveMapLocations, groupMapLocations, neighborhoodLocation, neighborhoodRadius } from './map-locations.js?v=2';
 import { appleMaps, appleGeocode, appleMapOptions, neighborhoodOverlay } from './apple-maps.js?v=3';
@@ -365,12 +365,49 @@ function extraAttributes(unit,expanded) {
     return `<span class="unit-attribute${item.specified?'':' attribute-unspecified'}${unavailable?' attribute-unavailable':''}"><span class="attribute-icon">${uiIcon(item.icon)}${badge}</span><span><span class="attribute-label">${escape(item.label)}</span>${value?`<span class="attribute-value">${escape(value)}</span>`:''}</span></span>`;
   }).join('');
 }
+let readingNote=null,readerClosing=null;
+function openNoteReader(unit,author){
+ if(!unit.notesBy?.[author])return;
+ readingNote={id:unit.id,author};
+ const dialog=$('#note-reader'),photoURL=(unit.images?.length?unit.images:[unit.imageUrl]).map(safeLink).find(Boolean);
+ $('#note-reader-title').textContent=author+"’s note";
+ $('#note-reader-listing').textContent=titleCase(unit.title);
+ $('#note-reader-author').innerHTML=`<span class="like-profile" aria-hidden="true">${author==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':author==='Annie'?'<img src="/units/images/annie-avatar.png" alt="">':escape(author[0])}</span>${escape(author)}`;
+ $('#note-reader-text').textContent=unit.notesBy[author];
+ $('#note-reader-edit').hidden=author!==state.user;
+ const photoButton=$('#note-reader-photo');photoButton.hidden=!photoURL;
+ photoButton.setAttribute('aria-label','Open listing: '+titleCase(unit.title));
+ const image=photoButton.querySelector('img');if(photoURL)image.src=photoURL;else image.removeAttribute('src');
+ image.onerror=()=>{photoButton.hidden=true;};
+ dialog.showModal();$('#note-reader-close').focus({preventScroll:true});
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)$('#note-reader-stack').animate([{opacity:0,transform:'scale(.94) translateY(12px)'},{opacity:1,transform:'scale(1) translateY(0)'}],{duration:240,easing:'cubic-bezier(.2,.8,.25,1)'});
+}
+function closeNoteReader(){
+ if(readerClosing)return readerClosing;
+ const dialog=$('#note-reader'),stack=$('#note-reader-stack');if(!dialog.open)return Promise.resolve();
+ const finish=()=>{dialog.close();readerClosing=null;};
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches){finish();return Promise.resolve();}
+ stack.getAnimations().forEach(animation=>animation.cancel());
+ readerClosing=stack.animate([{opacity:1,transform:'scale(1)'},{opacity:0,transform:'scale(.94)'}],{duration:180,easing:'ease-in',fill:'both'}).finished.catch(()=>{}).then(()=>{stack.getAnimations().forEach(animation=>animation.cancel());finish();});
+ return readerClosing;
+}
+document.addEventListener('click',event=>{
+ const note=event.target.closest('[data-open-note]');if(!note||event.target.closest('[data-note]'))return;
+ const unit=state.units.find(u=>u.id===note.dataset.openNote);if(unit)openNoteReader(unit,note.dataset.noteAuthor);
+});
+$('#note-reader-close').onclick=()=>void closeNoteReader();
+$('#note-reader').addEventListener('cancel',event=>{event.preventDefault();void closeNoteReader();});
+let noteBackdropPress=false;
+$('#note-reader').addEventListener('pointerdown',event=>{noteBackdropPress=event.target===event.currentTarget;});
+$('#note-reader').addEventListener('click',event=>{if(noteBackdropPress&&event.target===event.currentTarget)void closeNoteReader();noteBackdropPress=false;});
+$('#note-reader-photo').onclick=async()=>{const id=readingNote?.id;await closeNoteReader();if(id)openDetails(id);};
+$('#note-reader-edit').onclick=async()=>{const id=readingNote?.id;await closeNoteReader();const unit=state.units.find(u=>u.id===id);if(unit)openNote(unit);};
 function cardNotes(unit) {
   const authors=['Greg','Annie','John','Mia'].filter(name=>unit.notesBy?.[name]);
   if(!authors.length)return '';
   return `<div class="card-notes">${authors.map(name=>{
     const own=name===state.user;
-    return `<div class="card-note"><div class="card-note-header"><span class="card-note-author"><span class="like-profile" aria-hidden="true">${name==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':name==='Annie'?'<img src="/units/images/annie-avatar.png" alt="">':name[0]}</span>${escape(name)}</span>${own?`<button type="button" class="card-note-edit" data-note="${escape(unit.id)}" aria-label="Edit your note">Edit</button>`:''}</div><span class="card-note-text">${escape(unit.notesBy[name])}</span></div>`;
+    return `<div class="card-note" data-open-note="${escape(unit.id)}" data-note-author="${escape(name)}"><div class="card-note-header"><span class="card-note-author"><span class="like-profile" aria-hidden="true">${name==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':name==='Annie'?'<img src="/units/images/annie-avatar.png" alt="">':name[0]}</span>${escape(name)}</span>${own?`<button type="button" class="card-note-edit" data-note="${escape(unit.id)}" aria-label="Edit your note">Edit</button>`:''}</div><button type="button" class="card-note-open" aria-label="Open ${escape(name)}’s note"><span class="card-note-text">${escape(unit.notesBy[name])}</span></button></div>`;
   }).join('')}</div>`;
 }
 function statusLockup(unit) {
@@ -536,7 +573,7 @@ function openEditor(id) {
   $('#import').disabled=false;$('#import-evidence').replaceChildren();
   $('#editor-title').textContent=id?'Edit unit':'Add a unit'; $('#delete').hidden=!id; $('#form-error').textContent=''; $('#import-message').textContent='Paste a listing to import details, or enter everything below.'; $('#editor').showModal();
 }
-document.addEventListener('click', async e=>{ const city=e.target.closest('[data-city]'), edit=e.target.closest('[data-edit]'), view=e.target.closest('[data-view]'); if(city){state.city=city.dataset.city;$('#neighborhood').value='';render();void refreshReview();} if(edit){if($('#unit-detail').open)await closeDetails();openEditor(edit.dataset.edit);} const listing=e.target.closest('[data-open]'); if(listing&&!e.target.closest('a,button,input,select,.photo-map'))openDetails(listing.dataset.open,listing); if(view){state.view=view.dataset.view;render();} if(e.target.closest('.close')){const dialog=e.target.closest('dialog');if(dialog.id==='unit-detail')void closeDetails();else if(dialog.id==='note-dialog')void closeNoteDialog();else dialog.close();} });
+document.addEventListener('click', async e=>{ const city=e.target.closest('[data-city]'), edit=e.target.closest('[data-edit]'), view=e.target.closest('[data-view]'); if(city){state.city=city.dataset.city;$('#neighborhood').value='';render();void refreshReview();} if(edit){if($('#unit-detail').open)await closeDetails();openEditor(edit.dataset.edit);} const listing=e.target.closest('[data-open]'); if(listing&&!e.target.closest('a,button,input,select,.photo-map,.card-note'))openDetails(listing.dataset.open,listing); if(view){state.view=view.dataset.view;render();} if(e.target.closest('.close')){const dialog=e.target.closest('dialog');if(dialog.id==='unit-detail')void closeDetails();else if(dialog.id==='note-dialog')void closeNoteDialog();else dialog.close();} });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-open]')){e.preventDefault();openDetails(e.target.dataset.open,e.target);}});
 for(const id of ['neighborhood','beds','status','liked-filter','search','sort']) $('#'+id).addEventListener('input',render);
 let budgetCeiling=10000;
