@@ -252,6 +252,8 @@ let noting=null;
 document.addEventListener('click',event=>{
   const button=event.target.closest('[data-note]');if(!button)return;
   const unit=state.units.find(u=>u.id===button.dataset.note);if(!unit)return;
+  const author=state.user;
+  $('#note-author').innerHTML=`<span class="like-profile" aria-hidden="true">${author==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':author==='Annie'?'<img src="/units/images/annie-avatar.png" alt="">':escape(author?.[0]||'')}</span>${escape(author)}`;
   noting=unit.id;$('#note-listing').textContent=titleCase(unit.title);$('#note-title').textContent=unit.notesBy?.[state.user]?'Edit your note':'Add your note';$('#note-text').value=unit.notesBy?.[state.user]||'';$('#note-error').textContent='';$('#note-dialog').showModal();$('#note-text').focus();
 });
 $('#note-form').onsubmit=async event=>{
