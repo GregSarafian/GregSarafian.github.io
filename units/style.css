@@ -1696,3 +1696,23 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 @media(pointer:coarse) {
  .unit-photo .photo-listing-link,.unit-photo .photo-listing-link:hover,.unit-photo .photo-listing-link:focus-visible { height:44px; min-height:44px; max-height:44px; }
 }
+
+/* Button slots keep both right edges anchored while their fills resize. */
+#note-reader #note-reader-edit {
+ justify-self:end; width:58px; min-width:0; max-width:none;
+ transition:width 320ms cubic-bezier(.2,.8,.25,1);
+}
+#note-reader.is-editing #note-reader-edit { width:76px; }
+#note-reader #note-reader-close { position:relative; }
+#note-reader #note-reader-close .note-action-label { font-size:13px; opacity:0; transition:opacity 140ms ease; }
+#note-reader.is-editing #note-reader-close .note-action-label { opacity:1; }
+.note-close-icon { position:absolute; left:50%; top:50%; width:18px; height:18px; transform:translate(-50%,-50%); pointer-events:none; transition:opacity 140ms ease; }
+#note-reader.is-editing .note-close-icon { opacity:0; }
+#note-reader::backdrop { animation:note-backdrop-in 380ms ease both; }
+#note-reader.note-closing::backdrop { animation:note-backdrop-out 360ms ease both; }
+@keyframes note-backdrop-in { from { background-color:rgb(0 0 0 / 0%); } to { background-color:rgb(0 0 0 / 40%); } }
+@keyframes note-backdrop-out { from { background-color:var(--note-backdrop-from,rgb(0 0 0 / 40%)); } to { background-color:rgb(0 0 0 / 0%); } }
+@media(prefers-reduced-motion:reduce) {
+ #note-reader #note-reader-edit,#note-reader #note-reader-close .note-action-label,.note-close-icon { transition:none; }
+ #note-reader::backdrop,#note-reader.note-closing::backdrop { animation:none; }
+}

@@ -474,7 +474,8 @@ function updateNoteActions(editing,reset=false){
   const button=$('#'+id);
   if(reset){noteActionMorphs.get(id)?.destroy();noteActionMorphs.delete(id);button.replaceChildren();}
   if(!noteActionMorphs.has(id)){
-   const label=document.createElement('span');button.append(label);
+   const label=document.createElement('span');label.className='note-action-label';button.append(label);
+   if(id==='note-reader-close')button.insertAdjacentHTML('beforeend','<svg class="note-close-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>');
    noteActionMorphs.set(id,new TextMorph({element:label,duration:320,ease:'cubic-bezier(.2,.8,.25,1)',respectReducedMotion:true}));
   }
   noteActionMorphs.get(id).update(text);
@@ -496,7 +497,7 @@ async function openNoteReader(unit,author,edit=false,draft,source){
  const image=photoButton.querySelector('img');if(photoURL)image.src=photoURL;else image.removeAttribute('src');
  image.onerror=()=>{photoButton.hidden=true;};
  const stack=$('#note-reader-stack');stack.getAnimations().forEach(a=>a.cancel());stack.style.visibility='hidden';
- if(!dialog.open)dialog.showModal();setNoteReaderEditing(edit,true);sizeNoteReader();
+ if(!dialog.open){dialog.classList.remove('note-closing');dialog.style.removeProperty('--note-backdrop-from');dialog.showModal();}setNoteReaderEditing(edit,true);sizeNoteReader();
  dialog.scrollTop=0;
  if(edit)$('#note-reader-text').focus({preventScroll:true});else $('#note-reader-close').focus({preventScroll:true});
  requestAnimationFrame(()=>requestAnimationFrame(()=>{
@@ -517,8 +518,9 @@ async function openNoteReader(unit,author,edit=false,draft,source){
 function closeNoteReader(){
  if(readerClosing)return readerClosing;
  const dialog=$('#note-reader'),stack=$('#note-reader-stack');if(!dialog.open)return Promise.resolve();
- const finish=()=>{dialog.close();readerClosing=null;};
+ const finish=()=>{dialog.close();dialog.classList.remove('note-closing');readerClosing=null;};
  if(matchMedia('(prefers-reduced-motion: reduce)').matches){finish();return Promise.resolve();}
+ dialog.style.setProperty('--note-backdrop-from',getComputedStyle(dialog,'::backdrop').backgroundColor);dialog.classList.add('note-closing');
  const current=getComputedStyle(stack),start={opacity:current.opacity,transform:current.transform};
  stack.getAnimations().forEach(animation=>animation.cancel());
  const candidates=[...document.querySelectorAll(readingNote.sourceRoot+' [data-open-note]')];
