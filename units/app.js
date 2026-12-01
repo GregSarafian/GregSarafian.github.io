@@ -117,6 +117,33 @@ function updateCityIndicator() {
   indicator.style.transform=`translateX(${tabRect.left-navRect.left+nav.scrollLeft+10}px)`;
   if(!indicator.hasAttribute('data-ready'))requestAnimationFrame(()=>indicator.setAttribute('data-ready',''));
 }
+function updateFilterLabels() {
+  const filters=[
+    ['neighborhood','Neighborhoods','', 'All'],
+    ['beds','Beds','', 'Any'],
+    ['status','Status','', 'Any'],
+    ['liked-filter','Liked by','', 'All'],
+    ['guests-select','Divide Rent','auto', 'Auto']
+  ];
+  for(const [id,label,defaultValue,defaultText] of filters){
+    const select=$('#'+id);
+    let control=select.closest('.filter-control');
+    if(!control){
+      control=document.createElement('span');control.className='filter-control';
+      select.before(control);control.append(select);
+      const caption=document.createElement('span');caption.className='filter-caption';caption.setAttribute('aria-hidden','true');control.append(caption);
+      control.closest('label').classList.add('filter-label');
+    }
+    const selected=select.value!==defaultValue;
+    let value=select.selectedOptions[0]?.textContent||defaultText;
+    if(id==='beds')value=select.value==='0'?'Studio':select.value==='4'?'4+':select.value;
+    if(id==='liked-filter')value=select.value==='any'?'Anyone':select.value;
+    if(id==='guests-select')value=select.value;
+    control.querySelector('.filter-caption').innerHTML=selected?`<span class="filter-prefix">${label}:</span> ${escape(value)}`:label;
+    select.setAttribute('aria-label',`${label}: ${selected?value:defaultText}`);
+    control.classList.toggle('is-disabled',select.disabled);
+  }
+}
 function render() {
   showWorkspace(state.connected);
   const resultsLoading=state.connected&&$('#results').getAttribute('aria-busy')==='true';
@@ -126,7 +153,7 @@ function render() {
   if(!state.connected)document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
   clearMiniMaps();
   const {min,max}=state.budget;
-  $('#budget-button').innerHTML = `${max!==null ? (min ? money(min)+' – '+money(max) : 'Up to '+money(max)) : min ? money(min)+'+' : 'Budget'}`;
+  $('#budget-button').innerHTML = min>0||max!==null ? `<span class="filter-prefix">Budget:</span> ${max!==null ? (min ? money(min)+' – '+money(max) : 'Up to '+money(max)) : money(min)+'+'}` : 'Budget';
   $('#budget-button').classList.toggle('is-filtered', min>0 || max!==null);
   $('#cities').innerHTML = cities.filter(city=>state.allowedCities.includes(city)).map(city => `<button class="nav ${state.city === city ? 'active' : ''}" data-city="${city}" aria-label="${city}" title="${city}"><span class="city-label"><span class="city-icon-wrap">${cityIcon(city)}<span class="review-badge city-review-badge" hidden aria-hidden="true"></span></span><span class="city-name-full">${city}</span><span class="city-name-short" aria-hidden="true">${cityShortNames[city]}</span></span><span class="city-count">${state.units.filter(u=>u.city===city).length}</span></button>`).join('');
   updateCityIndicator();updateCityBadges();
@@ -136,6 +163,7 @@ function render() {
   const units = filtered();
   $('#guests-select').value = String(state.guests);
   $('#guests-select').disabled = !state.connected;
+  updateFilterLabels();
   $('#results').className = state.view === 'list' ? 'list' : '';
   $('#results').hidden = state.view === 'map'; $('#map').hidden = state.view !== 'map'; $('#map-note').hidden = state.view !== 'map';
   document.querySelectorAll('[data-view]').forEach(b=>{b.classList.toggle('active',b.dataset.view===state.view);b.setAttribute('aria-pressed',String(b.dataset.view===state.view));});

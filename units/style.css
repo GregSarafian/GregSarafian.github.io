@@ -1547,3 +1547,16 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
  #photo-viewer .photo-thumbnails { flex-basis:64px; }
  #photo-viewer .photo-thumbnails button { flex-basis:72px; height:56px; }
 }
+
+/* Native menus retain keyboard/mobile behavior; captions support two text tones. */
+.filter-control { position:relative; display:inline-flex; align-items:center; height:40px; border:1px solid var(--control-outline); border-radius:999px; background:var(--control) var(--filter-chevron) no-repeat right 12px center / 16px 20px; box-shadow:0 2px 3px rgb(0 0 0 / 3%); transition:scale 160ms ease; }
+.filter-caption { display:block; padding:0 36px 0 16px; white-space:nowrap; font-size:14px; font-weight:500; line-height:20px; color:var(--text); pointer-events:none; }
+.filter-prefix { color:var(--secondary); }
+.filters .filter-control select { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+.filter-control.is-disabled { opacity:.5; }
+:root:not([data-theme="light"]) .filter-control { border:0; box-shadow:var(--control-shadow); }
+#mobile-filter-controls .filter-label > .sr { display:none; }
+#mobile-filter-controls .filter-control { width:100%; height:44px; min-height:44px; }
+#mobile-filter-controls .filter-caption { font-size:16px; }
+@media(hover:hover) { .filter-control:not(.is-disabled):hover { scale:1.04; } .toolbar .filters .filter-control select:hover { scale:1; } }
+@media(prefers-reduced-motion:reduce) { .filter-control { transition:none; } }
