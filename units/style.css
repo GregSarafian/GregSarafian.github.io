@@ -1764,3 +1764,5 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 .card-note .card-note-open:focus-visible { background:transparent; }
 
 .card-note.note-returning { scale:1; pointer-events:none; }
+
+.empty .empty-icon { display:grid; place-items:center; }
