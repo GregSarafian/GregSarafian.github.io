@@ -5,7 +5,8 @@ const money=value=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD
 export function setupReview(request,onSaved,getCity=()=> 'San Diego',isSignedIn=()=>true,onActivity=()=>{}) {
  const dialog=document.querySelector('#review-dialog'),body=document.querySelector('#review-body'),status=document.querySelector('#review-status'),button=document.querySelector('#review-button');
  const badge=button.querySelector('.review-badge'),scanButton=document.querySelector('#scan-now');
- let poll,starting=false,running=false,count=0,revision=0,activity={};
+ let poll,starting=false,running=false,count=0,revision=0,activity={},candidates=[];
+ const pending=new Set();
  function paintBadge(){
   const busy=running||starting;
   badge.classList.toggle('is-scanning',busy);badge.textContent=busy?'':String(count);badge.hidden=!busy&&count===0;
@@ -17,7 +18,7 @@ export function setupReview(request,onSaved,getCity=()=> 'San Diego',isSignedIn=
 
  scanButton.onclick=async()=>{
   if(starting||scanButton.disabled)return;
-  starting=true;paintBadge();scanButton.disabled=true;scanButton.textContent='Starting…';
+  starting=true;paintBadge();scanButton.disabled=true;scanButton.textContent='Scanning…';status.textContent='Scanning for new units… You can close this window; the scan continues in the cloud.';
   try{await request('/review/scan',{method:'POST',body:JSON.stringify({city:getCity()})});running=true;paintBadge();scanButton.textContent='Scanning…';status.textContent='Scanning for new units… You can close this window; the scan continues in the cloud.';schedulePoll();}
   catch(error){status.textContent=error.message;scanButton.disabled=false;scanButton.textContent='Scan Now';}
   finally{starting=false;paintBadge();schedulePoll();}
@@ -25,9 +26,11 @@ export function setupReview(request,onSaved,getCity=()=> 'San Diego',isSignedIn=
 
  async function refresh(open=false){
   if(!isSignedIn()){clearTimeout(poll);running=false;count=0;activity={};paintBadge();return;}
+  if(pending.size){schedulePoll();return;}
   const city=getCity(),current=++revision;
   const data=await request('/review?city='+encodeURIComponent(city));
-  if(current!==revision||city!==getCity()||!isSignedIn())return;
+  if(current!==revision||city!==getCity()||!isSignedIn()||pending.size)return;
+  candidates=data.candidates;
   activity=data.cityActivity||{};count=data.candidates.length;running=data.cloudRun?.state==='running';paintBadge();schedulePoll();
   if(!open||!dialog.open)return;
   const profile=data.profile;
@@ -44,8 +47,15 @@ export function setupReview(request,onSaved,getCity=()=> 'San Diego',isSignedIn=
  button.onclick=async()=>{dialog.showModal();beginLoading(body,'<article class="review-card"><h3>Listing to review</h3><p>Neighborhood · Bedrooms · Bathrooms</p><div class="review-photo skullet-block" style="height:220px"></div><p>Availability and listing details</p></article>','Loading listings to review');status.textContent='Loading…';try{await refresh(true);}catch(error){endLoading(body);status.textContent=error.message;}};
  body.addEventListener('click',async event=>{
   const target=event.target.closest('[data-review-action]');if(!target)return;
-  const controls=[...body.querySelectorAll('button')];controls.forEach(b=>b.disabled=true);
-  try{await request(`/review/${target.dataset.reviewId}/${target.dataset.reviewAction}`,{method:'POST'});if(target.dataset.reviewAction==='accept')await onSaved();await refresh(true);}catch(error){status.textContent=error.message;}finally{controls.forEach(b=>b.disabled=false);}
+  const id=target.dataset.reviewId,action=target.dataset.reviewAction,candidate=candidates.find(c=>c.id===id);if(!candidate||pending.has(id))return;
+  let failed=false;
+  const city=getCity(),card=target.closest('.review-card'),placeholder=document.createComment('pending review');
+  pending.add(id);revision++;card.replaceWith(placeholder);count=Math.max(0,count-1);paintBadge();
+  const save=()=>request(`/review/${id}/${action}`,{method:'POST'});
+  try{if(action==='accept')await onSaved(candidate,save);else await save();candidates=candidates.filter(c=>c.id!==id);placeholder.remove();}
+  catch(error){failed=true;if(city===getCity()&&placeholder.isConnected){placeholder.replaceWith(card);count++;paintBadge();}status.textContent='Could not '+(action==='accept'?'save':'dismiss')+' listing. '+error.message;}
+  finally{pending.delete(id);if(!pending.size&&!failed)void refresh(dialog.open).catch(error=>{status.textContent=error.message;});}
+
  });
  dialog.addEventListener('close',()=>{endLoading(body);schedulePoll();});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&isSignedIn())void refresh(dialog.open).catch(schedulePoll);});

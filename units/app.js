@@ -1,7 +1,8 @@
-import {setupNotifications} from './notifications.js?v=2';
+import {createOptimisticUpdates} from './optimistic.js?v=1';
+import {setupNotifications} from './notifications.js?v=3';
 import {beginLoading,endLoading,finishLoading,mapLoading,setupMediaLoading,showWorkspace,listingSample} from './loading.js?v=2';
 import { titleCase } from './listing-title.js';
-import {setupReview} from './review.js?v=17';
+import {setupReview} from './review.js?v=18';
 import { isAvailableNow } from './listing-status.js';
 import { syncListingHighlights, resetListingHighlights } from './listing-highlights.js?v=3';
 import { standardizedAttributes } from './attributes.js?v=3';
@@ -33,7 +34,7 @@ async function request(path, options = {}, retried = false) {
   if (!res.ok) {const error=new Error(data.error || 'The server could not complete this request.');error.status=res.status;throw error;}
   return data;
 }
-const refreshReview=setupReview(request,load,()=>state.city==='Austin'?'Austin':'San Diego',()=>state.connected,activity=>{state.reviewActivity=activity;updateCityBadges();});
+const refreshReview=setupReview(request,acceptReview,()=>state.city==='Austin'?'Austin':'San Diego',()=>state.connected,activity=>{state.reviewActivity=activity;updateCityBadges();});
 const syncNotifications=setupNotifications(request,()=>state.connected);
 function openNotificationReview(){
  if(!state.connected)return;
@@ -45,16 +46,27 @@ function openNotificationReview(){
  }
 }
 window.addEventListener('hashchange',openNotificationReview);
-function notice(text) { $('#notice').textContent = text; }
+function notice(text,action) { $('#notice').textContent = text;if(action){const button=document.createElement('button');button.textContent='Restore draft';button.onclick=action;$('#notice').append(' ',button);} }
+const updates=createOptimisticUpdates(error=>{if(!error.silent)notice('Could not save your change. '+error.message,error.recover);});
+const optimistic={
+ get revision(){return updates.revision;},get pending(){return updates.pending;},
+ set(change){const session=token;return updates.set({...change,
+  write:value=>{if(token===session)change.write(value);},
+  save:async value=>{try{if(token!==session)throw new Error('Session changed.');return await change.save(value);}catch(error){if(token!==session)error.silent=true;throw error;}}
+ });}
+};
 function settings() { $('#api-url').value = api; $('#signin-user').value=state.user||localStorage.getItem('units-user')||'Greg'; $('#signin-title').textContent=state.connected?'Signed in as '+state.user:'Sign in'; $('#logout').hidden=!state.connected; $('#settings-message').textContent = ''; $('#settings').showModal(); }
 async function load() {
   try {
     if (!token) {state.connected=false;state.units=[];state.user='';render();return;}
     if(!state.connected){$('#results').hidden=false;$('#map').hidden=true;showWorkspace(true);beginLoading($('#results'),listingSample,'Loading saved units');}
+    const revision=optimistic.revision;
     const data = await request('/workspace');
+    if(state.connected&&(optimistic.pending||revision!==optimistic.revision))return;
     state.user=data.user;state.allowedCities=data.allowedCities||['San Diego'];if(!state.allowedCities.includes(state.city))state.city='San Diego'; state.units = data.units; state.guests = data.guests ?? ((data.roommates ?? 0) + 1); state.connected = true;
     $('#connection').textContent = state.user; notice('');
   } catch (error) {
+    if(state.connected&&error.status!==401){notice(error.message);return;}
     state.connected = false; state.units=[]; state.user=''; $('#connection').textContent = 'Not connected';
     if(error.status===401){token='';sessionStorage.removeItem('units-token');}
     $('#login-message').textContent=error.message==='Failed to fetch'?'Unable to connect. Please try signing in again.':error.message;
@@ -66,6 +78,7 @@ async function load() {
 }
 async function fillMissingListingFields() {
   const snapshot = state.units;
+  if(optimistic.pending)return;
   for (const unit of snapshot) {
     if (state.units !== snapshot || !state.connected) return;
     if ((unit.images?.length && unit.address) || !unit.url) continue;
@@ -259,17 +272,19 @@ function floatLikeHearts(button) {
   });
   Promise.all(flights).finally(()=>layer.remove());
 }
-const pendingLikes=new Set();
-document.addEventListener('click',async event=>{
-  const button=event.target.closest('[data-like]');if(!button)return;
-  const id=button.dataset.like,unit=state.units.find(u=>u.id===id);if(!unit||pendingLikes.has(id))return;
-  pendingLikes.add(id);
-  const liked=!unit.likedBy?.[state.user];
-  const paint=(value,busy)=>document.querySelectorAll('[data-like]').forEach(b=>{if(b.dataset.like===id){b.setAttribute('aria-pressed',String(value));b.disabled=busy;if(b.classList.contains('photo-like-button'))b.innerHTML=photoLikeContent({...unit,likedBy:{...unit.likedBy,[state.user]:value}});else b.querySelector('.ui-icon use')?.setAttribute('href','/units/icons/ui.svg?v=10#'+(value?'heart.fill':'heart'));}});
-  paint(liked,true);
-  try{const result=await request('/units/'+id+'/like',{method:'PUT',body:JSON.stringify({liked})});unit.likedBy=result.likedBy;if(liked&&unit.likedBy?.[state.user])floatLikeHearts(button);document.querySelectorAll('[data-photo-liked-by]').forEach(node=>{if(node.dataset.photoLikedBy===id)node.innerHTML=otherPhotoLikes(unit);});document.querySelectorAll('[data-liked-by]').forEach(node=>{if(node.dataset.likedBy===id)node.innerHTML=likedProfiles(unit);});notice('');}
-  catch(error){notice(error.message);}
-  finally{pendingLikes.delete(id);paint(!!unit.likedBy?.[state.user],false);if($('#liked-filter').value)render();}
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-like]');if(!button)return;
+ const id=button.dataset.like,unit=state.units.find(u=>u.id===id),user=state.user;if(!unit)return;
+ if(unit._pending){notice('This new listing is still saving.');return;}
+ const liked=!unit.likedBy?.[user];
+ if(liked)floatLikeHearts(button);
+ void optimistic.set({key:'like:'+id+':'+user,value:liked,read:()=>!!unit.likedBy?.[user],
+  write:value=>{const current=state.units.find(u=>u.id===id);if(!current)return;current.likedBy={...current.likedBy,[user]:value};
+   document.querySelectorAll('[data-like]').forEach(b=>{if(b.dataset.like!==id)return;b.setAttribute('aria-pressed',String(value));if(b.classList.contains('photo-like-button'))b.innerHTML=photoLikeContent(current);else b.querySelector('.ui-icon use')?.setAttribute('href','/units/icons/ui.svg?v=10#'+(value?'heart.fill':'heart'));});
+   document.querySelectorAll('[data-liked-by]').forEach(node=>{if(node.dataset.likedBy===id)node.innerHTML=likedProfiles(current);});
+   if($('#liked-filter').value)render();
+  },save:async value=>{const result=await request('/units/'+id+'/like',{method:'PUT',body:JSON.stringify({liked:value})});return !!result.likedBy?.[user];}
+ });
 });
 let noting=null, noteAnimation=null, noteClosePromise=null;
 function openNoteDialog() {
@@ -296,20 +311,25 @@ function closeNoteDialog() {
 }
 $('#note-dialog').addEventListener('cancel',event=>{event.preventDefault();void closeNoteDialog();});
 $('#note-dialog').addEventListener('close',()=>{noteAnimation?.cancel();noteAnimation=null;$('#note-dialog').classList.remove('note-entering','note-leaving');});
-document.addEventListener('click',event=>{
-  const button=event.target.closest('[data-note]');if(!button)return;
-  const unit=state.units.find(u=>u.id===button.dataset.note);if(!unit)return;
+function openNote(unit,draft) {
   const author=state.user;
   $('#note-author').innerHTML=`<span class="like-profile" aria-hidden="true">${author==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':author==='Annie'?'<img src="/units/images/annie-avatar.png" alt="">':escape(author?.[0]||'')}</span>${escape(author)}`;
-  noting=unit.id;$('#note-listing').textContent=titleCase(unit.title);$('#note-title').textContent=unit.notesBy?.[state.user]?'Edit your note':'Add your note';$('#note-text').value=unit.notesBy?.[state.user]||'';$('#note-error').textContent='';openNoteDialog();
+  noting=unit.id;$('#note-listing').textContent=titleCase(unit.title);$('#note-title').textContent=unit.notesBy?.[state.user]?'Edit your note':'Add your note';$('#note-text').value=draft??unit.notesBy?.[state.user]??'';$('#note-error').textContent='';openNoteDialog();
+}
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-note]');if(!button)return;
+ const unit=state.units.find(u=>u.id===button.dataset.note);if(!unit)return;
+ if(unit._pending){notice('This new listing is still saving.');return;}
+ openNote(unit);
 });
-$('#note-form').onsubmit=async event=>{
-  event.preventDefault();const button=event.submitter,id=noting;button.disabled=true;
-  try{
-    const data=await request('/units/'+id+'/notes',{method:'POST',body:JSON.stringify({note:$('#note-text').value})});
-    const unit=state.units.find(u=>u.id===id);if(unit)unit.notesBy=data.notesBy;
-    await closeNoteDialog();render();
-  }catch(error){$('#note-error').textContent=error.message;}finally{button.disabled=false;}
+$('#note-form').onsubmit=event=>{
+ event.preventDefault();if(noteClosePromise)return;
+ const id=noting,user=state.user,unit=state.units.find(u=>u.id===id),note=$('#note-text').value;if(!unit)return;
+ void closeNoteDialog();
+ void optimistic.set({key:'note:'+id+':'+user,value:note,read:()=>unit.notesBy?.[user]||'',
+  write:value=>{const current=state.units.find(u=>u.id===id);if(current){current.notesBy={...current.notesBy,[user]:value};render();}},
+  save:async value=>{try{const result=await request('/units/'+id+'/notes',{method:'POST',body:JSON.stringify({note:value})});return result.notesBy?.[user]||'';}catch(error){error.recover=()=>{const current=state.units.find(u=>u.id===id);if(current)openNote(current,value);};throw error;}}
+ });
 };
 function availabilityLabel(value) {
   if(!value)return 'Availability TBD';
@@ -499,6 +519,7 @@ function syncCountOptions() {
 document.addEventListener('click',event=>{const button=event.target.closest('[data-count]');if(!button)return;const input=$('#unit-form').elements[button.dataset.count];input.value=button.dataset.count==='baths'&&input.value===button.dataset.value?'':button.dataset.value;syncCountOptions();});
 let importVersion=0,editorAttributes=[];
 function openEditor(id) {
+  if(state.units.find(u=>u.id===id)?._pending){notice('This new listing is still saving.');return;}
   importVersion++;editorAttributes=id?(state.units.find(u=>u.id===id)?.attributes||[]):[];
   if (!state.connected) { settings(); return; }
   editing = id || null; const form = $('#unit-form');form.elements.city.innerHTML=state.allowedCities.map(city=>`<option>${escape(city)}</option>`).join(''); form.reset();
@@ -552,12 +573,11 @@ for(const id of ['budget-min','budget-max'])$('#'+id).addEventListener('input',p
 $('#budget-reset').onclick=()=>{$('#budget-min').value='';$('#budget-max').value='';$('#budget-error').textContent='';paintBudget();};
 $('#budget-form').onsubmit=e=>{e.preventDefault();const min=Number($('#budget-min').value)||0,max=$('#budget-max').value===''?null:Number($('#budget-max').value);if(max!==null&&min>max){$('#budget-error').textContent='Minimum price must be no greater than maximum price.';return;}state.budget={min,max};$('#budget-dialog').close();render();};
 $('#add').onclick=()=>openEditor(); $('#settings-button').onclick=()=>$('#logout').onclick();
-$('#guests-select').onchange=async()=>{
-  const select=$('#guests-select'), next=Number(select.value);
-  select.disabled=true;
-  try { await request('/settings',{method:'PUT',body:JSON.stringify({guests:next})}); state.guests=next; notice(''); }
-  catch(error) { notice(error.message); }
-  render();
+$('#guests-select').onchange=()=>{
+ const user=state.user;
+ void optimistic.set({key:'guests:'+user,value:Number($('#guests-select').value),read:()=>state.guests,
+  write:value=>{if(state.user===user){state.guests=value;render();}},save:async value=>{await request('/settings',{method:'PUT',body:JSON.stringify({guests:value})});}
+ });
 };
 setupMediaLoading();
 let loginBusy=false;
@@ -583,15 +603,53 @@ $('#login-form').onsubmit=async event=>{
   finally{loginBusy=false;button.disabled=false;button.textContent='Sign In';document.querySelectorAll('[data-login-user]').forEach(profile=>profile.disabled=false);}
 };
 $('#settings-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const proposed=new URL($('#api-url').value);if(proposed.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(proposed.hostname))throw new Error('Use HTTPS for your server.');api=proposed.origin;const data=await request('/login',{method:'POST',body:JSON.stringify({user:$('#signin-user').value,code:$('#password').value})});token=data.token;state.user=data.user;localStorage.setItem('units-user',data.user);sessionStorage.setItem('units-token',token);localStorage.setItem('units-api',api);$('#password').value='';$('#settings').close();await load();}catch(error){$('#settings-message').textContent=error.message;}finally{button.disabled=false;}};
-$('#logout').onclick=async()=>{try{await request('/logout',{method:'POST'});}catch{}token='';sessionStorage.removeItem('units-token');state.units=[];state.guests=1;state.connected=false;state.user='';$('#menu').hidden=true;$('#menu-button').setAttribute('aria-expanded','false');$('#settings').close();await load();};
+$('#logout').onclick=async()=>{void request('/logout',{method:'POST'}).catch(()=>{});token='';sessionStorage.removeItem('units-token');state.units=[];state.guests=1;state.connected=false;state.user='';$('#menu').hidden=true;$('#menu-button').setAttribute('aria-expanded','false');$('#settings').close();await load();};
 document.querySelectorAll('[data-switch-user]').forEach(button=>button.onclick=async()=>{
   if(button.dataset.switchUser===state.user)return;
   await $('#logout').onclick();
   document.querySelector(`[data-login-user="${button.dataset.switchUser}"]`).click();
 });
 
-$('#unit-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const unit=Object.fromEntries(new FormData(e.target));unit.title=titleCase(unit.title);unit.attributes=editorAttributes;unit.images=unit.images.split(/\n/).map(s=>s.trim()).filter(Boolean);unit.imageUrl=unit.images[0]||'';if(unit.beds==='')throw new Error('Select the number of bedrooms.');for(const key of ['price','beds','baths','sqft','lat','lng'])unit[key]=unit[key]===''?null:Number(unit[key]);await request(editing?'/units/'+editing:'/units',{method:editing?'PUT':'POST',body:JSON.stringify(unit)});$('#editor').close();await load();}catch(error){$('#form-error').textContent=error.message;}finally{button.disabled=false;}};
-$('#delete').onclick=async()=>{if(!confirm('Delete this unit? This cannot be undone.'))return;try{await request('/units/'+editing,{method:'DELETE'});$('#editor').close();await load();}catch(e){$('#form-error').textContent=e.message;}};
+async function acceptReview(candidate,save) {
+ const existing=state.units.find(u=>u.url===candidate.unit.url),id=existing?.id||'pending-'+crypto.randomUUID();let failure;
+ const value=existing||{...candidate.unit,id,createdAt:new Date().toISOString(),_pending:true};
+ await optimistic.set({key:'unit:'+id,value,read:()=>existing||null,write:next=>writeUnit(id,next),
+  save:async()=>{try{const result=await save();return {...value,id:result.id,_pending:false};}catch(error){failure=error;throw error;}}
+ });
+ if(failure)throw failure;
+}
+function restoreUnitDraft(id,unit) {
+ openEditor(state.units.some(u=>u.id===id)?id:undefined);
+ const form=$('#unit-form');editorAttributes=unit.attributes||[];
+ for(const [key,value] of Object.entries(unit)){const field=form.elements.namedItem(key);if(field)field.value=key==='images'?(value||[]).join('\n'):value??'';}
+ syncCountOptions();
+}
+function writeUnit(id,value) {
+ const index=state.units.findIndex(u=>u.id===id);
+ if(value===null){if(index>=0)state.units.splice(index,1);if(viewing===id)void closeDetails();}
+ else if(index<0)state.units.unshift(value);
+ else {const current=state.units[index];state.units[index]={...value,notesBy:current.notesBy,likedBy:current.likedBy};}
+ if(viewing===id&&value?.id&&value.id!==id)viewing=value.id;
+ render();
+}
+$('#unit-form').onsubmit=e=>{
+ e.preventDefault();let unit;
+ try{unit=Object.fromEntries(new FormData(e.target));unit.title=titleCase(unit.title);unit.attributes=editorAttributes;unit.images=unit.images.split(/\n/).map(s=>s.trim()).filter(Boolean);unit.imageUrl=unit.images[0]||'';if(unit.beds==='')throw new Error('Select the number of bedrooms.');for(const key of ['price','beds','baths','sqft','lat','lng'])unit[key]=unit[key]===''?null:Number(unit[key]);}
+ catch(error){$('#form-error').textContent=error.message;return;}
+ const existing=editing,id=existing||'pending-'+crypto.randomUUID(),previous=state.units.find(u=>u.id===id)||null;
+ const value={...previous,...unit,id,createdAt:previous?.createdAt||new Date().toISOString(),_pending:!existing};
+ $('#editor').close();
+ void optimistic.set({key:'unit:'+id,value,read:()=>previous,write:next=>writeUnit(id,next),
+  save:async()=>{try{const result=await request(existing?'/units/'+id:'/units',{method:existing?'PUT':'POST',body:JSON.stringify(unit)});return existing?{...value,_pending:false}:result;}
+   catch(error){error.recover=()=>restoreUnitDraft(existing,unit);throw error;}}
+ });
+};
+$('#delete').onclick=()=>{
+ if(!confirm('Delete this unit? This cannot be undone.'))return;
+ const id=editing,previous=state.units.find(u=>u.id===id);$('#editor').close();
+ if(viewing===id)void closeDetails();
+ void optimistic.set({key:'unit:'+id,value:null,read:()=>previous,write:value=>writeUnit(id,value),save:async()=>{await request('/units/'+id,{method:'DELETE'});return null;}});
+};
 $('#editor').addEventListener('close',()=>{importVersion++;});
 $('#import').onclick=async()=>{
   const version=++importVersion,form=$('#unit-form'),b=$('#import'),url=form.elements.url.value,text=$('#import-text').value.trim();

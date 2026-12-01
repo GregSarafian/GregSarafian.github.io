@@ -19,7 +19,7 @@ export function setupNotifications(request,isSignedIn){
   const enable=toggle.getAttribute('aria-checked')!=='true';
   // Request permission directly inside the click gesture (required by Safari).
   const permission=enable?Notification.requestPermission():Promise.resolve(Notification.permission);
-  busy=true;toggle.disabled=true;message.textContent=enable?'Enabling notifications…':'Turning notifications off…';
+  busy=true;paint(enable);message.textContent=enable?'Enabling notifications…':'Turning notifications off…';
   let created=null;
   try{
    if(enable&&(await permission)!=='granted')throw new Error('Allow notifications in browser site settings to enable them.');
@@ -36,7 +36,7 @@ export function setupNotifications(request,isSignedIn){
     await subscription.unsubscribe();
    }
    paint(enable);message.textContent=enable?'Listings, notes & likes · This browser':'Notifications off';
-  }catch(error){if(created)await created.unsubscribe().catch(()=>{});message.textContent=error.message;}
+  }catch(error){paint(!enable);if(created)await created.unsubscribe().catch(()=>{});message.textContent=error.message;}
   finally{busy=false;toggle.disabled=false;}
  };
  return sync;
