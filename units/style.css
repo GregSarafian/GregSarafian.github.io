@@ -1512,3 +1512,11 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 
 #results .card-notes:has(> .card-note:nth-child(2)) { grid-template-columns:repeat(2,minmax(0,1fr)); }
 #results .card-notes:has(> .card-note:nth-child(2)) .card-note-text { -webkit-line-clamp:2; }
+
+/* Notes follow attributes; only the remaining action sits at the row's bottom. */
+#results:not(.list) .card > .card-bottom:has(.card-notes) {
+ margin-top:0; padding-top:14px; flex:1; flex-direction:column;
+ align-items:stretch; justify-content:flex-start;
+}
+#results .card-bottom:has(.card-notes) > .card-notes { flex:0 0 auto; }
+#results .card-bottom:has(.card-notes) > .listing-actions { flex:0 0 auto; margin-top:auto; }
