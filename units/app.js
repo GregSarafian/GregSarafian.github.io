@@ -1,10 +1,11 @@
+import {setupPhotoSwipe} from './photo-swipe.js';
 import './segmented-motion.js';
 import './text-fades.js';
 import {rentDivisor} from './rent-split.js';
 import {TextMorph} from './vendor/torph/index.mjs';
 import {createOptimisticUpdates} from './optimistic.js?v=1';
 import {setupNotifications} from './notifications.js?v=3';
-import {beginLoading,endLoading,finishLoading,mapLoading,setupMediaLoading,showWorkspace,listingSample} from './loading.js?v=2';
+import {beginLoading,endLoading,finishLoading,mapLoading,setupMediaLoading,showWorkspace,listingSample} from './loading.js?v=3';
 import { titleCase } from './listing-title.js';
 import {setupReview} from './review.js?v=19';
 import { isAvailableNow } from './listing-status.js';
@@ -310,28 +311,15 @@ $('#photo-viewer-close').onclick=()=>$('#photo-viewer').close();
 $('#photo-viewer').addEventListener('click',event=>{
   if(event.target.matches('#photo-viewer,#photo-viewer-body'))$('#photo-viewer').close();
 });
-let photoGesture=null;
 const swipedPhotos=new WeakMap();
-document.addEventListener('pointerdown',event=>{
-  if(!event.isPrimary){photoGesture=null;return;}
-  if(event.pointerType==='mouse'||event.target.closest('button,a,.photo-map'))return;
-  const gallery=event.target.closest('[data-gallery]');
-  if(!gallery?.querySelector('[data-photo-step]'))return;
-  photoGesture={gallery,id:event.pointerId,x:event.clientX,y:event.clientY};
-  gallery.setPointerCapture(event.pointerId);
-});
-document.addEventListener('pointerup',event=>{
-  const gesture=photoGesture;photoGesture=null;if(!gesture||event.pointerId!==gesture.id)return;
-  const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y;
-  if(Math.abs(dx)<40||Math.abs(dx)<Math.abs(dy)*1.4)return;
-  selectPhoto(gesture.gallery,Number(gesture.gallery.dataset.photoIndex)+(dx<0?1:-1));
-  swipedPhotos.set(gesture.gallery,Date.now()+500);
-});
-document.addEventListener('pointercancel',()=>{photoGesture=null;});
+setupPhotoSwipe({selectPhoto,swipedPhotos,getImages:gallery=>{
+ const unit=state.units.find(u=>u.id===gallery.dataset.gallery);
+ return (unit?.images?.length?unit.images:[unit?.imageUrl]).map(safeLink).filter(Boolean);
+}});
 // A swipe must not also trigger the card's click-to-expand action.
 document.addEventListener('click',event=>{const gallery=event.target.closest('[data-gallery]');if(gallery&&Date.now()<(swipedPhotos.get(gallery)||0)){event.preventDefault();event.stopImmediatePropagation();}},true);
 document.addEventListener('error', event => {
-  if (event.target.matches?.('.unit-photo > img')) { event.target.hidden = true; event.target.nextElementSibling.hidden = false; }
+  if (event.target.matches?.('.unit-photo > img:not(.swipe-neighbor)')) { event.target.hidden = true; event.target.nextElementSibling.hidden = false; }
 }, true);
 const likeTransitions=new Map(), unlikeTransitions=new Map();
 function floatLikeHearts(button) {

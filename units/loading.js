@@ -52,7 +52,7 @@ function prepareImage(img) {
   timer=setTimeout(finish,15000);
 }
 export function setupMediaLoading() {
-  const selector='.unit-photo > img, .photo-thumbnails img, .detail-gallery-tiles img';
+  const selector='.unit-photo > img:not(.swipe-neighbor), .photo-thumbnails img, .detail-gallery-tiles img';
   const scan=node=>{if(!(node instanceof Element))return;if(node.matches(selector))prepareImage(node);node.querySelectorAll(selector).forEach(prepareImage);};
   scan(document.body);
   new MutationObserver(records=>{for(const record of records){if(record.type==='attributes')scan(record.target);else for(const node of record.addedNodes)scan(node);}}).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['src']});

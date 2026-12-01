@@ -1766,3 +1766,14 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 .card-note.note-returning { scale:1; pointer-events:none; }
 
 .empty .empty-icon { display:grid; place-items:center; }
+
+.unit-photo > .swipe-neighbor { position:absolute; inset:0; pointer-events:none; z-index:0; }
+.unit-photo.photo-dragging > img { will-change:transform; }
+@media(hover:none),(pointer:coarse) {
+ #results .unit-photo .photo-arrow { display:none; }
+ #results .unit-photo .photo-pages,
+ #results .unit-photo:hover .photo-pages,
+ #results .unit-photo:focus-within .photo-pages { opacity:0; transition:opacity 180ms ease; }
+ #results .unit-photo.swipe-dots-visible .photo-pages { opacity:1; }
+}
+@media(prefers-reduced-motion:reduce) { #results .unit-photo .photo-pages { transition:none; } }
