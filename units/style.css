@@ -1384,3 +1384,7 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 
 #results .card-note-author, #results .card-note-edit { color: #705023; }
 #results .card-note-edit:hover { color: #402909; }
+
+#unit-detail.detail-closing .detail-panel { pointer-events: none; }
+#unit-detail.detail-closing::backdrop { animation: detail-backdrop-out 280ms ease both; }
+@keyframes detail-backdrop-out { from { opacity: 1; } to { opacity: 0; } }

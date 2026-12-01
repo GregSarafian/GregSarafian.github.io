@@ -339,7 +339,7 @@ async function renderMap(units) {
 function clearDetailMaps() {
   for(let i=miniMaps.length-1;i>=0;i--)if($('#detail-content').contains(miniMaps[i].element)){miniMaps[i].destroy();miniMaps.splice(i,1);}
 }
-let detailTransition=0, detailRefreshPending=false;
+let detailTransition=0, detailRefreshPending=false, detailClosePromise=null;
 function populateDetailContent(content,unit) {
   const existing=document.createElement('div');existing.innerHTML=card(unit,true);
   const images=(unit.images?.length?unit.images:[unit.imageUrl]).map(safeLink).filter(Boolean);
@@ -361,6 +361,7 @@ function populateDetailContent(content,unit) {
 function openDetails(id) {
   const unit=state.units.find(u=>u.id===id);if(!unit)return;
   const dialog=$('#unit-detail'),content=$('#detail-content');
+  if(dialog.classList.contains('detail-closing'))return;
   // Background updates must not replace the moving panel's DOM.
   if(dialog.classList.contains('detail-opening')){detailRefreshPending=true;return;}
   viewing=id;
@@ -403,16 +404,39 @@ function openDetails(id) {
   observeMiniMaps([unit],content);
   syncListingHighlights();
 }
+function closeDetails() {
+  const dialog=$('#unit-detail'),panel=$('.detail-panel');
+  if(!dialog.open)return Promise.resolve();
+  if(detailClosePromise)return detailClosePromise;
+  const version=++detailTransition;
+  detailRefreshPending=false;
+  // Capture an interrupted entrance before canceling it, so dismissal never jumps.
+  const current=getComputedStyle(panel),transform=current.transform,opacity=current.opacity;
+  panel.getAnimations().forEach(animation=>animation.cancel());
+  dialog.classList.remove('detail-opening');
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){dialog.close();return Promise.resolve();}
+  dialog.classList.add('detail-closing');
+  const animation=panel.animate([
+    {transform,opacity},
+    {transform:`translate3d(0, ${window.innerHeight}px, 0)`,opacity:0}
+  ],{duration:280,easing:'cubic-bezier(.4,0,.65,1)',fill:'both'});
+  detailClosePromise=animation.finished.catch(()=>{}).then(()=>{
+    if(version===detailTransition&&dialog.open)dialog.close();
+    detailClosePromise=null;
+  });
+  return detailClosePromise;
+}
+$('#unit-detail').addEventListener('cancel',event=>{event.preventDefault();void closeDetails();});
 // Dismiss only gestures that start and end on the empty modal stage.
 let detailBackdropPress=false;
 $('#unit-detail').addEventListener('pointerdown',event=>{detailBackdropPress=event.target===event.currentTarget;});
 $('#unit-detail').addEventListener('pointercancel',()=>{detailBackdropPress=false;});
 $('#unit-detail').addEventListener('click',event=>{
-  if(detailBackdropPress&&event.target===event.currentTarget)event.currentTarget.close();
+  if(detailBackdropPress&&event.target===event.currentTarget)void closeDetails();
   detailBackdropPress=false;
 });
-$('#unit-detail').addEventListener('close',()=>{detailTransition++;detailRefreshPending=false;$('#unit-detail').classList.remove('detail-opening');$('.detail-panel').getAnimations().forEach(animation=>animation.cancel());clearDetailMaps();$('#detail-content').replaceChildren();viewing=null;syncListingHighlights();});
-$('#detail-edit').onclick=()=>{const id=viewing;$('#unit-detail').close();openEditor(id);};
+$('#unit-detail').addEventListener('close',()=>{detailTransition++;detailRefreshPending=false;$('#unit-detail').classList.remove('detail-opening','detail-closing');$('.detail-panel').getAnimations().forEach(animation=>animation.cancel());clearDetailMaps();$('#detail-content').replaceChildren();viewing=null;syncListingHighlights();});
+$('#detail-edit').onclick=async()=>{const id=viewing;await closeDetails();openEditor(id);};
 function syncCountOptions() {
   for(const name of ['beds','baths']) {
     const group=document.querySelector(`[data-count-group="${name}"]`),value=$('#unit-form').elements[name].value;
@@ -436,7 +460,7 @@ function openEditor(id) {
   $('#import').disabled=false;$('#import-evidence').replaceChildren();
   $('#editor-title').textContent=id?'Edit unit':'Add a unit'; $('#delete').hidden=!id; $('#form-error').textContent=''; $('#import-message').textContent='Paste a listing to import details, or enter everything below.'; $('#editor').showModal();
 }
-document.addEventListener('click', e=>{ const city=e.target.closest('[data-city]'), edit=e.target.closest('[data-edit]'), view=e.target.closest('[data-view]'); if(city){state.city=city.dataset.city;$('#neighborhood').value='';render();void refreshReview();} if(edit){if($('#unit-detail').open)$('#unit-detail').close();openEditor(edit.dataset.edit);} const listing=e.target.closest('[data-open]'); if(listing&&!e.target.closest('a,button,input,select,.photo-map'))openDetails(listing.dataset.open,listing); if(view){state.view=view.dataset.view;render();} if(e.target.closest('.close')) e.target.closest('dialog').close(); });
+document.addEventListener('click', async e=>{ const city=e.target.closest('[data-city]'), edit=e.target.closest('[data-edit]'), view=e.target.closest('[data-view]'); if(city){state.city=city.dataset.city;$('#neighborhood').value='';render();void refreshReview();} if(edit){if($('#unit-detail').open)await closeDetails();openEditor(edit.dataset.edit);} const listing=e.target.closest('[data-open]'); if(listing&&!e.target.closest('a,button,input,select,.photo-map'))openDetails(listing.dataset.open,listing); if(view){state.view=view.dataset.view;render();} if(e.target.closest('.close')){const dialog=e.target.closest('dialog');if(dialog.id==='unit-detail')void closeDetails();else dialog.close();} });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-open]')){e.preventDefault();openDetails(e.target.dataset.open,e.target);}});
 for(const id of ['neighborhood','beds','status','liked-filter','search','sort']) $('#'+id).addEventListener('input',render);
 let budgetCeiling=10000;
