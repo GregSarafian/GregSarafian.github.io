@@ -7,13 +7,18 @@ import {ingestRun} from './daily-search.mjs';
 import {canonicalListing} from './research-import.mjs';
 const paidStep={retries:{limit:0,delay:'10 seconds',backoff:'constant'},timeout:'4 minutes'};
 const safeError=error=>String(error?.message||'Search failed').slice(0,500);
-// Each property gets its own invocation/request budget, independently of discovery.
+// Bounded batches have independent budgets; completion events avoid status polling.
 export class ListingCheck extends WorkflowEntrypoint {
  async run(event,step){
-  return step.do('verify listing',paidStep,async()=>{
-   try{return {candidate:await verifyListing(this.env,event.payload.url,profileFor(event.payload.city))};}
+  const results=await step.do('verify listing batch',paidStep,()=>Promise.all(event.payload.urls.map(async url=>{
+   try{return {candidate:await verifyListing(this.env,url,profileFor(event.payload.city))};}
    catch(error){return {error:safeError(error)};}
+  })));
+  await step.do('return results',async()=>{
+   const parent=await this.env.RENTAL_SEARCH.get(event.payload.parentId);
+   await parent.sendEvent({type:event.payload.eventType,payload:results});
   });
+  return results;
  }
 }
 const infrastructureError=message=>/too many subrequests|OpenAI.*(?:failed|unavailable|quota|credits|limit|rejected)|workflow.*(?:failed|timed out)/i.test(message||'');
@@ -46,24 +51,13 @@ export class RentalSearch extends WorkflowEntrypoint {
    const urls=targets?targets.filter(url=>!seen.includes(url)):fairLeads(groups,32);
    for(let offset=0;offset<urls.length;offset+=3){
     const batch=urls.slice(offset,offset+3);
-    const ids=await step.do('start checks '+offset,async()=>{
-     const ids=batch.map((_,index)=>event.instanceId+'-check-'+(offset+index));
-     for(const [index,id] of ids.entries()){
-      // Stable IDs make a replay safe if creation succeeded before the step persisted.
-      try{await this.env.LISTING_CHECK.create({id,params:{url:batch[index],city:profile.city}});}
-      catch(error){if(!/already exists/i.test(String(error)))throw error;}
-     }
-     return ids;
+    const eventType='checked-'+offset;
+    await step.do('start checks '+offset,async()=>{
+     const id=event.instanceId+'-batch-'+offset;
+     try{await this.env.LISTING_CHECK.create({id,params:{urls:batch,city:profile.city,parentId:event.instanceId,eventType}});}
+     catch(error){if(!/already exists/i.test(String(error)))throw error;}
     });
-    let results;
-    for(let poll=0;poll<61;poll++){
-     const statuses=await step.do('check results '+offset+' '+poll,()=>Promise.all(ids.map(async id=>(await this.env.LISTING_CHECK.get(id)).status())));
-     if(statuses.every(s=>['complete','errored','terminated'].includes(s.status))){
-      results=statuses.map(s=>s.status==='complete'?s.output:{error:'Verification workflow failed: '+(s.error?.message||s.status)});break;
-     }
-     if(poll===60)throw new Error('Verification workflow timed out.');
-     await step.sleep('wait for checks '+offset+' '+poll,'10 seconds');
-    }
+    const {payload:results}=await step.waitForEvent('receive checks '+offset,{type:eventType,timeout:'10 minutes'});
     for(const [index,result]of results.entries()){
      sources.push(batch[index]);verified++;
      if(result.candidate&&candidates.length<15)candidates.push(result.candidate);

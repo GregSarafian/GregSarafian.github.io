@@ -48,18 +48,21 @@ export function candidate(input,now=new Date()) {
  if(!profile.furnished&&furnishedFinder)throw new Error('Austin requires unfurnished units.');
  if(!furnishedFinder) {
   const attributes=unit.attributes||[];
-  if(!attributes.some(a=>/^(furnished|furnishings)$/i.test(a.label)&&(profile.furnished?/^(yes|fully furnished|furnished)$/i:/^(no|unfurnished|not furnished)$/i).test(a.value)))throw new Error('Explicit '+(profile.furnished?'furnished':'unfurnished')+' evidence is required.');
+  if(!profile.allowUnknownFurnishings&&!attributes.some(a=>/^(furnished|furnishings)$/i.test(a.label)&&(profile.furnished?/^(yes|fully furnished|furnished)$/i:/^(no|unfurnished|not furnished)$/i).test(a.value)))throw new Error('Explicit '+(profile.furnished?'furnished':'unfurnished')+' evidence is required.');
   if(!attributes.some(a=>/^(rental type|property type|unit type)$/i.test(a.label)&&/^(entire home|entire apartment|entire house|entire unit|whole home)$/i.test(a.value)))throw new Error('Verify this is an entire home, not a private room.');
  }
  const evidence={};
- for(const key of ['price','beds','baths','neighborhood',...(profile.petsRequired?['pets']:[]),...(profile.city==='Austin'?['location']:[]),...(!furnishedFinder?['furnished','rentalType']:[])]) {
+ for(const key of ['price','beds','baths','neighborhood',...(profile.petsRequired?['pets']:[]),...(profile.city==='Austin'?['location']:[]),...(!furnishedFinder?[...(profile.allowUnknownFurnishings?[]:['furnished']),'rentalType']:[])]) {
   evidence[key]=text(input.evidence?.[key],700);
   if(!evidence[key])throw new Error('Live-page evidence required for '+key+'.');
  }
+ if(input.evidence?.furnished)evidence.furnished=text(input.evidence.furnished,700);
  const timestamp=Date.parse(text(input.verifiedAt,40));
  if(!Number.isFinite(timestamp)||timestamp>now.getTime()+300000||now.getTime()-timestamp>36*3600000)throw new Error('Listing must have been verified within the last 36 hours.');
  const verifiedAt=new Date(timestamp).toISOString();
  const caveats=Array.isArray(input.caveats)?input.caveats.slice(0,10).map(x=>text(x,400)).filter(Boolean):[];
+ const furnishingConfirmed=profile.furnished||Boolean(evidence.furnished&&(unit.attributes||[]).some(a=>/^(furnished|furnishings)$/i.test(a.label)&&/^(no|unfurnished|not furnished)$/i.test(a.value)));
+ if(profile.allowUnknownFurnishings&&!furnishingConfirmed)caveats.push('Furnishing not specified—confirm the unit is unfurnished.');
  if(gallery.total===null)caveats.push('Photo gallery completeness could not be verified; '+unit.images.length+' photos imported.');
  else if(unit.images.length<gallery.total)caveats.push('Partial photo gallery: '+unit.images.length+' of '+gallery.total+' source photos imported. View the original listing for the rest.');
  else if(unit.images.length>gallery.total)caveats.push('Source photo count differs from imported gallery; confirm photos on the original listing.');
@@ -71,9 +74,11 @@ export function candidate(input,now=new Date()) {
  const minStay=(unit.attributes||[]).find(a=>/^(minimum stay|lease length)$/i.test(a.label));
  if(minStay&&/^(\d+)\s*(months?|days?)/i.test(minStay.value)) {
   const [,count,period]=minStay.value.match(/^(\d+)\s*(months?|days?)/i);
-  if(Number(count)>(/^month/i.test(period)?3:92))throw new Error('Minimum stay is longer than three months.');
+  const months=profile.maxLeaseMonths||3;
+  if(Number(count)>(/^month/i.test(period)?months:months===3?92:366))throw new Error('Minimum stay exceeds the search limit of '+months+' months.');
+  if(Number(count)>(/^month/i.test(period)?3:92))caveats.push('Longer lease required: '+minStay.value+'. Confirm you can commit beyond the planned three-month stay.');
  }
- return {unit,gallery:{total:gallery.total},evidence,verifiedAt,stayEvidence,caveats:[...new Set(caveats)],furnishedBasis:furnishedFinder?'Furnished Finder listing':evidence.furnished};
+ return {unit,gallery:{total:gallery.total},evidence,verifiedAt,stayEvidence,furnishingStatus:profile.furnished?'furnished':furnishingConfirmed?'unfurnished':'unspecified',caveats:[...new Set(caveats)],furnishedBasis:furnishedFinder?'Furnished Finder listing':evidence.furnished};
 }
 export async function ingestRun(db,input,now=new Date()) {
  if(!input||!/^\d{4}-\d{2}-\d{2}$/.test(input.date)||!Array.isArray(input.candidates)||input.candidates.length>15)throw new Error('Provide a run date and up to 15 candidates.');

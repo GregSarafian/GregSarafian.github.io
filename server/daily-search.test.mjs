@@ -105,3 +105,13 @@ test('Austin queue survives pet cleanup and acceptance; scan reports remain sepa
  const {id}=sql.prepare("SELECT id FROM review_candidates WHERE json_extract(data,'$.unit.city')='Austin'").get();
  await decideCandidate(db,id,'accept');assert.equal(JSON.parse(sql.prepare('SELECT data FROM units WHERE id=?').get(id).data).city,'Austin');sql.close();
 });
+test('Austin allows unknown furnishings and longer leases only with explicit review warnings',()=>{
+ const input=austinSample();input.unit.attributes=input.unit.attributes.filter(a=>a.label!=='Furnished');delete input.evidence.furnished;
+ assert.ok(candidate(input,now).caveats.some(c=>c.includes('Furnishing not specified')));
+ for(const months of [6,12]){
+  const next=austinSample();next.unit.attributes.push({kind:'policy',label:'Minimum stay',value:months+' months'});
+  assert.ok(candidate(next,now).caveats.some(c=>c.includes('Longer lease required')));
+ }
+ const tooLong=austinSample();tooLong.unit.attributes.push({kind:'policy',label:'Minimum stay',value:'13 months'});assert.throws(()=>candidate(tooLong,now),/12 months/);
+ const sd=sample();sd.unit.attributes.push({kind:'policy',label:'Minimum stay',value:'6 months'});assert.throws(()=>candidate(sd,now),/3 months/);
+});

@@ -78,14 +78,14 @@ Targeted rechecks use a manual Workflow payload with `urls` (1–32 exact suppor
 ### Isolated verification jobs and scan health
 
 The parent `units-daily-search` Workflow performs bounded discovery, then launches
-up to three `units-listing-check` child Workflows at a time. Each property has its
-own external-request allowance; never move all verification fetches back into the
-parent invocation. Child IDs derive from parent ID plus candidate index so replay
+a `units-listing-check` child Workflow for each batch of up to three properties.
+Each batch has its own external-request allowance; never move all verification fetches back into the
+parent invocation. Child IDs derive from parent ID plus batch offset so replay
 cannot duplicate paid research. Paid discovery/research steps have no automatic
-retries. Each child probes at most 24 photo URLs, preserving remaining photos as
+retries. Each listing probes at most 8 photo URLs, preserving remaining photos as
 unverified instead of dropping them or rejecting the listing. This leaves room for
 source redirects, OpenAI, and address geocoding within the free-plan request limit.
-Infrastructure failures mark the scan failed/incomplete, even if other candidates
+Children send completion events to the parent; never poll Workflow status in a loop, since those requests also exhaust the parent allowance. Infrastructure failures mark the scan failed/incomplete, even if other candidates
 were successfully added. A completed zero-match report must not hide quota errors.
 
 Austin checks only its own profile: no pet restriction, unfurnished (including an
@@ -94,7 +94,6 @@ rule. A concrete self-contained floorplan in an apartment community can qualify;
 never combine a community's starting price with a different floorplan's bedrooms.
 Missing dates or lease terms require confirmation, not automatic rejection;
 confirmed incompatible dates or minimum stays still fail. Available-now listings
-can qualify with a date-confirmation caveat. Missing furnishing evidence remains
-unverified. If source coordinates are absent, a source-verified numbered Austin
+can qualify with a date-confirmation caveat. Austin listings with unspecified furnishings enter review with a confirmation warning; explicitly furnished-only units are excluded. Austin allows up to twelve-month minimum leases with a longer-lease warning. If source coordinates are absent, a source-verified numbered Austin
 street address can be resolved via the US Census geocoder; only a unique Austin,
 Texas address match is used. Neighborhood centroids never pass as exact locations.
