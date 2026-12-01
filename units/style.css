@@ -1583,3 +1583,40 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 @media(pointer:coarse) { .unit-photo .photo-like-button[aria-pressed="true"] .like-profile { width:44px; height:44px; } }
 @media(max-width:600px) { .detail-toolbar { gap:10px; } #detail-nav-title { font-size:13px; } #detail-nav-meta { font-size:11px; } }
 @media(prefers-reduced-motion:reduce) { .detail-toolbar > #detail-nav-summary { transition:none; } }
+
+/* Card interactions keep their anchor points and reveal labels in place. */
+.toolbar .views, :root:not([data-theme="light"]) .toolbar .views { background-color:var(--control); }
+#results .card { transition:scale 200ms cubic-bezier(.2,.8,.25,1); }
+#results .card .photo-map { transform-origin:bottom left; transition:scale 180ms ease; }
+.unit-photo .photo-listing-link { width:auto; min-width:36px; padding:0 9px; gap:0; box-sizing:border-box; transition:padding 200ms ease,scale 160ms ease; }
+.photo-listing-link .ui-icon { flex:0 0 18px; width:18px; height:18px; }
+.original-listing-label { max-width:0; opacity:0; overflow:hidden; white-space:nowrap; font-size:12px; font-weight:500; transition:max-width 220ms ease,opacity 160ms ease,margin-right 220ms ease; }
+@media(hover:hover) {
+ #results .card:hover { scale:1.008; }
+ #results .card .photo-map:hover { scale:1.06; }
+ .unit-photo .photo-listing-link:hover { padding-left:14px; }
+ .photo-listing-link:hover .original-listing-label { max-width:110px; margin-right:6px; opacity:1; }
+}
+.photo-listing-link:focus-visible .original-listing-label { max-width:110px; margin-right:6px; opacity:1; }
+:is(#results,.detail-notes-section) .card-note, #note-dialog, .note-reader-paper { border-radius:8px 8px 14px 8px; }
+
+/* The filled heart waits two seconds, then shrinks into the avatar badge. */
+.photo-like-button .like-reveal { --badge-scale:.388889; }
+.detail-heading .photo-like-button .like-reveal { --badge-scale:.35; }
+.photo-like-button .like-reveal .avatar-heart {
+ width:100%; height:100%; right:0; bottom:0; background:#fff; color:#e23445;
+ transform-origin:bottom right;
+ animation:like-avatar-reveal 500ms cubic-bezier(.22,.85,.25,1) var(--like-delay) both;
+}
+.photo-like-button .like-reveal .avatar-heart .ui-icon { width:72%; height:72%; fill:currentColor; }
+@keyframes like-avatar-reveal {
+ from { transform:translate(0,0) scale(1); }
+ to { transform:translate(3px,3px) scale(var(--badge-scale)); }
+}
+@media(pointer:coarse) {
+ .unit-photo .photo-listing-link { min-width:44px; padding-right:13px; padding-left:13px; }
+ .unit-photo .photo-like-button .like-reveal { --badge-scale:.318182; }
+}
+@media(prefers-reduced-motion:reduce) {
+ #results .card, #results .card .photo-map, .original-listing-label, .unit-photo .photo-listing-link { transition:none; }
+}

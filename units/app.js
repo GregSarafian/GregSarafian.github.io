@@ -240,7 +240,7 @@ function updatePhotoPages(gallery,index,count) {
 function photo(u, withMap=false, withListingLink=false) {
   const listingLink=withListingLink?safeLink(u.url):null;
   const images=(u.images?.length?u.images:[u.imageUrl]).map(safeLink).filter(Boolean),src=images[0];
-  return `<div class="unit-photo" data-gallery="${escape(u.id)}" data-photo-index="0">${src ? `<img src="${escape(src)}" alt="${escape(titleCase(u.title))}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}<span class="photo-placeholder" ${src ? 'hidden' : ''}>${uiIcon('building')}<span>Photo unavailable</span></span>${images.length>1?`<button type="button" class="photo-prev photo-arrow" data-photo-step="-1" aria-label="Previous photo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><button type="button" class="photo-next photo-arrow" data-photo-step="1" aria-label="Next photo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>${photoPages(images.length)}`:''}${withMap?mapPreview(u):''}${withListingLink?photoLikeButton(u):''}${listingLink?`<a class="photo-listing-link" href="${escape(listingLink)}" target="_blank" rel="noopener noreferrer" aria-label="Open original listing" title="Original Listing">${uiIcon('arrow-up-right')}</a>`:''}</div>`;
+  return `<div class="unit-photo" data-gallery="${escape(u.id)}" data-photo-index="0">${src ? `<img src="${escape(src)}" alt="${escape(titleCase(u.title))}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}<span class="photo-placeholder" ${src ? 'hidden' : ''}>${uiIcon('building')}<span>Photo unavailable</span></span>${images.length>1?`<button type="button" class="photo-prev photo-arrow" data-photo-step="-1" aria-label="Previous photo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><button type="button" class="photo-next photo-arrow" data-photo-step="1" aria-label="Next photo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>${photoPages(images.length)}`:''}${withMap?mapPreview(u):''}${withListingLink?photoLikeButton(u):''}${listingLink?`<a class="photo-listing-link" href="${escape(listingLink)}" target="_blank" rel="noopener noreferrer" aria-label="Open original listing" title="Original Listing"><span class="original-listing-label">Original Listing</span>${uiIcon('arrow-up-right')}</a>`:''}</div>`;
 }
 function selectPhoto(gallery, next) {
   const unit=state.units.find(u=>u.id===gallery.dataset.gallery);
@@ -289,7 +289,7 @@ document.addEventListener('keydown',event=>{
   if(!['ArrowLeft','ArrowRight'].includes(event.key)||event.altKey||event.ctrlKey||event.metaKey||event.target.closest('input,textarea,select,[contenteditable="true"]'))return;
   const active=[...document.querySelectorAll('dialog:modal')].at(-1);
   const viewer=$('#photo-viewer');
-  const gallery=viewer.open?viewer.querySelector('[data-gallery]'):active?.id==='unit-detail'?$('#detail-content [data-gallery]'):null;
+  const gallery=viewer.open?viewer.querySelector('[data-gallery]'):active?.id==='unit-detail'?$('#detail-content [data-gallery]'):!active?$('#results .card:hover [data-gallery]'):null;
   if(!gallery)return;
   event.preventDefault();
   selectPhoto(gallery,Number(gallery.dataset.photoIndex)+(event.key==='ArrowRight'?1:-1));
@@ -321,6 +321,7 @@ document.addEventListener('click',event=>{const gallery=event.target.closest('[d
 document.addEventListener('error', event => {
   if (event.target.matches?.('.unit-photo > img')) { event.target.hidden = true; event.target.nextElementSibling.hidden = false; }
 }, true);
+const likeTransitions=new Map();
 function floatLikeHearts(button) {
   if(!button.isConnected||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const rect=button.getBoundingClientRect();
@@ -345,7 +346,7 @@ document.addEventListener('click',event=>{
  const id=button.dataset.like,unit=state.units.find(u=>u.id===id),user=state.user;if(!unit)return;
  if(unit._pending){notice('This new listing is still saving.');return;}
  const liked=!unit.likedBy?.[user];
- if(liked)floatLikeHearts(button);
+ if(liked){likeTransitions.set(id+':'+user,Date.now());floatLikeHearts(button);}else likeTransitions.delete(id+':'+user);
  void optimistic.set({key:'like:'+id+':'+user,value:liked,read:()=>!!unit.likedBy?.[user],
   write:value=>{const current=state.units.find(u=>u.id===id);if(!current)return;current.likedBy={...current.likedBy,[user]:value};
    document.querySelectorAll('[data-like]').forEach(b=>{if(b.dataset.like!==id)return;b.setAttribute('aria-pressed',String(value));if(b.classList.contains('photo-like-button'))b.innerHTML=photoLikeContent(current);else b.querySelector('.ui-icon use')?.setAttribute('href','/units/icons/ui.svg?v=10#'+(value?'heart.fill':'heart'));});
@@ -411,7 +412,11 @@ function otherPhotoLikes(unit) {
   return ['Greg','Annie','John','Mia'].filter(name=>name!==state.user&&unit.likedBy?.[name]).map(photoLikeAvatar).join('');
 }
 function photoLikeContent(unit) {
-  return unit.likedBy?.[state.user]?photoLikeAvatar(state.user):uiIcon('heart');
+  if(!unit.likedBy?.[state.user])return uiIcon('heart');
+  const elapsed=Date.now()-(likeTransitions.get(unit.id+':'+state.user)||0);
+  const avatar=photoLikeAvatar(state.user);
+  if(elapsed>=2500||matchMedia('(prefers-reduced-motion: reduce)').matches)return avatar;
+  return avatar.replace('class="photo-liked-avatar"',`class="photo-liked-avatar like-reveal" style="--like-delay:${2000-elapsed}ms"`);
 }
 function photoLikeButton(unit) {
   return `<div class="photo-like-controls"><span class="photo-other-likes" data-photo-liked-by="${escape(unit.id)}">${otherPhotoLikes(unit)}</span><button type="button" class="photo-like-button" data-like="${escape(unit.id)}" aria-label="Like ${escape(titleCase(unit.title))}" aria-pressed="${!!unit.likedBy?.[state.user]}">${photoLikeContent(unit)}</button></div>`;
