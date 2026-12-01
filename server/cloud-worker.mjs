@@ -10,7 +10,14 @@ const safeError=error=>String(error?.message||'Search failed').slice(0,500);
 // Bounded batches have independent budgets; completion events avoid status polling.
 export class ListingCheck extends WorkflowEntrypoint {
  async run(event,step){
-  const results=await step.do('verify listing batch',paidStep,()=>Promise.all(event.payload.urls.map(async url=>{
+  let results;
+  if(event.payload.tracks){
+   results=[];
+   for(const [index,track] of event.payload.tracks.entries())results.push(await step.do('discover '+index,paidStep,async()=>{
+    try{return await discover(this.env,track,event.payload.seen);}
+    catch(error){return {urls:[],error:safeError(error)};}
+   }));
+  }else results=await step.do('verify listing batch',paidStep,()=>Promise.all(event.payload.urls.map(async url=>{
    try{return {candidate:await verifyListing(this.env,url,profileFor(event.payload.city))};}
    catch(error){return {error:safeError(error)};}
   })));
@@ -40,12 +47,20 @@ export class RentalSearch extends WorkflowEntrypoint {
     return [...new Set([...saved.results.flatMap(r=>{try{return [canonicalListing(JSON.parse(r.data).url)];}catch{return [];}}),...review.results.map(r=>r.source_url)])];
    });
    const found=new Set(),groups=[],gaps=[],sources=[],candidates=[];let discoveries=0,verified=0,infrastructureFailures=0;
-   for(const [index,track] of (targets?[]:tracks).entries()){
-    const result=await step.do('discover track '+index,paidStep,async()=>{try{return await discover(this.env,track,seen);}catch(error){return {urls:[],error:safeError(error)};}});
-    if(result.error)gaps.push(track.domain+' / '+track.area+' / '+track.beds+': '+result.error);else discoveries++;
-    if(result.notes)gaps.push(track.domain+' / '+track.area+' / '+track.beds+': '+result.notes);
-    groups.push((result.urls||[]).filter(url=>!seen.includes(url)));
-    for(const url of result.urls||[])if(!seen.includes(url))found.add(url);
+   for(let offset=0;!targets&&offset<tracks.length;offset+=4){
+    const batch=tracks.slice(offset,offset+4),eventType='discovered-'+offset;
+    await step.do('start discovery '+offset,async()=>{
+     try{await this.env.LISTING_CHECK.create({id:event.instanceId+'-discovery-'+offset,params:{tracks:batch,seen,parentId:event.instanceId,eventType}});}
+     catch(error){if(!/already exists/i.test(String(error)))throw error;}
+    });
+    const {payload:results}=await step.waitForEvent('receive discovery '+offset,{type:eventType,timeout:'20 minutes'});
+    for(const [index,result] of results.entries()){
+     const track=batch[index];
+     if(result.error)gaps.push(track.domain+' / '+track.area+' / '+track.beds+': '+result.error);else discoveries++;
+     if(result.notes)gaps.push(track.domain+' / '+track.area+' / '+track.beds+': '+result.notes);
+     groups.push((result.urls||[]).filter(url=>!seen.includes(url)));
+     for(const url of result.urls||[])if(!seen.includes(url))found.add(url);
+    }
    }
    // At most 16 discovery calls and 32 verification calls; no automatic retries of paid calls.
    const urls=targets?targets.filter(url=>!seen.includes(url)):fairLeads(groups,32);

@@ -77,7 +77,7 @@ Targeted rechecks use a manual Workflow payload with `urls` (1–32 exact suppor
 
 ### Isolated verification jobs and scan health
 
-The parent `units-daily-search` Workflow performs bounded discovery, then launches
+The parent `units-daily-search` Workflow delegates discovery in batches of four tracks, then launches
 a `units-listing-check` child Workflow for each batch of up to three properties.
 Each batch has its own external-request allowance; never move all verification fetches back into the
 parent invocation. Child IDs derive from parent ID plus batch offset so replay
