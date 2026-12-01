@@ -267,20 +267,44 @@ document.addEventListener('click',async event=>{
   catch(error){notice(error.message);}
   finally{pendingLikes.delete(id);paint(!!unit.likedBy?.[state.user],false);if($('#liked-filter').value)render();}
 });
-let noting=null;
+let noting=null, noteAnimation=null, noteClosePromise=null;
+function openNoteDialog() {
+  const dialog=$('#note-dialog');
+  if(dialog.open)return;
+  dialog.showModal();$('#note-text').focus({preventScroll:true});
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  dialog.classList.add('note-entering');
+  const animation=dialog.animate([{transform:'scale(.94)',opacity:0},{transform:'scale(1)',opacity:1}],{duration:240,easing:'cubic-bezier(.2,.8,.25,1)',fill:'both'});
+  noteAnimation=animation;
+  animation.finished.then(()=>{if(noteAnimation===animation){dialog.classList.remove('note-entering');animation.cancel();noteAnimation=null;}}).catch(()=>{});
+}
+function closeNoteDialog() {
+  const dialog=$('#note-dialog');
+  if(!dialog.open)return Promise.resolve();
+  if(noteClosePromise)return noteClosePromise;
+  const current=getComputedStyle(dialog),transform=current.transform,opacity=current.opacity;
+  noteAnimation?.cancel();dialog.classList.remove('note-entering');
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){dialog.close();return Promise.resolve();}
+  dialog.classList.add('note-leaving');
+  noteAnimation=dialog.animate([{transform,opacity},{transform:'scale(.94)',opacity:0}],{duration:180,easing:'cubic-bezier(.4,0,.8,.4)',fill:'both'});
+  noteClosePromise=noteAnimation.finished.catch(()=>{}).then(()=>{if(dialog.open)dialog.close();noteClosePromise=null;});
+  return noteClosePromise;
+}
+$('#note-dialog').addEventListener('cancel',event=>{event.preventDefault();void closeNoteDialog();});
+$('#note-dialog').addEventListener('close',()=>{noteAnimation?.cancel();noteAnimation=null;$('#note-dialog').classList.remove('note-entering','note-leaving');});
 document.addEventListener('click',event=>{
   const button=event.target.closest('[data-note]');if(!button)return;
   const unit=state.units.find(u=>u.id===button.dataset.note);if(!unit)return;
   const author=state.user;
   $('#note-author').innerHTML=`<span class="like-profile" aria-hidden="true">${author==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':author==='Annie'?'<img src="/units/images/annie-avatar.png" alt="">':escape(author?.[0]||'')}</span>${escape(author)}`;
-  noting=unit.id;$('#note-listing').textContent=titleCase(unit.title);$('#note-title').textContent=unit.notesBy?.[state.user]?'Edit your note':'Add your note';$('#note-text').value=unit.notesBy?.[state.user]||'';$('#note-error').textContent='';$('#note-dialog').showModal();$('#note-text').focus();
+  noting=unit.id;$('#note-listing').textContent=titleCase(unit.title);$('#note-title').textContent=unit.notesBy?.[state.user]?'Edit your note':'Add your note';$('#note-text').value=unit.notesBy?.[state.user]||'';$('#note-error').textContent='';openNoteDialog();
 });
 $('#note-form').onsubmit=async event=>{
   event.preventDefault();const button=event.submitter,id=noting;button.disabled=true;
   try{
     const data=await request('/units/'+id+'/notes',{method:'POST',body:JSON.stringify({note:$('#note-text').value})});
     const unit=state.units.find(u=>u.id===id);if(unit)unit.notesBy=data.notesBy;
-    $('#note-dialog').close();render();
+    await closeNoteDialog();render();
   }catch(error){$('#note-error').textContent=error.message;}finally{button.disabled=false;}
 };
 function availabilityLabel(value) {
@@ -481,7 +505,7 @@ function openEditor(id) {
   $('#import').disabled=false;$('#import-evidence').replaceChildren();
   $('#editor-title').textContent=id?'Edit unit':'Add a unit'; $('#delete').hidden=!id; $('#form-error').textContent=''; $('#import-message').textContent='Paste a listing to import details, or enter everything below.'; $('#editor').showModal();
 }
-document.addEventListener('click', async e=>{ const city=e.target.closest('[data-city]'), edit=e.target.closest('[data-edit]'), view=e.target.closest('[data-view]'); if(city){state.city=city.dataset.city;$('#neighborhood').value='';render();void refreshReview();} if(edit){if($('#unit-detail').open)await closeDetails();openEditor(edit.dataset.edit);} const listing=e.target.closest('[data-open]'); if(listing&&!e.target.closest('a,button,input,select,.photo-map'))openDetails(listing.dataset.open,listing); if(view){state.view=view.dataset.view;render();} if(e.target.closest('.close')){const dialog=e.target.closest('dialog');if(dialog.id==='unit-detail')void closeDetails();else dialog.close();} });
+document.addEventListener('click', async e=>{ const city=e.target.closest('[data-city]'), edit=e.target.closest('[data-edit]'), view=e.target.closest('[data-view]'); if(city){state.city=city.dataset.city;$('#neighborhood').value='';render();void refreshReview();} if(edit){if($('#unit-detail').open)await closeDetails();openEditor(edit.dataset.edit);} const listing=e.target.closest('[data-open]'); if(listing&&!e.target.closest('a,button,input,select,.photo-map'))openDetails(listing.dataset.open,listing); if(view){state.view=view.dataset.view;render();} if(e.target.closest('.close')){const dialog=e.target.closest('dialog');if(dialog.id==='unit-detail')void closeDetails();else if(dialog.id==='note-dialog')void closeNoteDialog();else dialog.close();} });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-open]')){e.preventDefault();openDetails(e.target.dataset.open,e.target);}});
 for(const id of ['neighborhood','beds','status','liked-filter','search','sort']) $('#'+id).addEventListener('input',render);
 let budgetCeiling=10000;
