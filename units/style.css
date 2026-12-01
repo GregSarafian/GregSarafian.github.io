@@ -1275,7 +1275,7 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 @media(prefers-reduced-motion:reduce) { [skullet-box], [skullet-bar] { animation: none !important; } }
 
 /* Focus uses a surface change, without a highlight stroke. */
-:is(button, input, select, textarea, a, .card[data-open]):focus-visible { outline: none; background-color: var(--selected); }
+:is(button, input, select, textarea, a):focus-visible { outline: none; background-color: var(--selected); }
 .login-profile[aria-pressed="true"] > span:last-child { font-weight: 650; }
 
 /* Selected login profile: scale and opacity instead of a ring. */
@@ -1758,3 +1758,7 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
  transition:transform 300ms cubic-bezier(.22,.85,.25,1),width 300ms cubic-bezier(.22,.85,.25,1),height 300ms cubic-bezier(.22,.85,.25,1);
 }
 @media(prefers-reduced-motion:reduce) { .views.segment-motion-ready > .segment-selection { transition:none; } }
+
+/* Returning focus from an overlay must not tint the card or note content. */
+#results .card[data-open]:focus-visible { background-color:var(--surface); }
+.card-note .card-note-open:focus-visible { background:transparent; }
