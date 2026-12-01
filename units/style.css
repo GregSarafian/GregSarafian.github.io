@@ -1716,3 +1716,11 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
  #note-reader #note-reader-edit,#note-reader #note-reader-close .note-action-label,.note-close-icon { transition:none; }
  #note-reader::backdrop,#note-reader.note-closing::backdrop { animation:none; }
 }
+
+/* Keep a constant gap between the actual button edges as their widths morph. */
+#note-reader .note-reader-controls {
+ display:flex; justify-content:flex-end; align-items:center;
+ gap:4px; width:144px; flex:0 0 144px;
+}
+#note-reader .note-reader-controls > button { flex-shrink:0; }
+#note-reader .note-reader-controls:has(#note-reader-edit[hidden]) { width:34px; flex-basis:34px; }
