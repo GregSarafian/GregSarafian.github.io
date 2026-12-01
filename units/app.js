@@ -236,6 +236,25 @@ document.addEventListener('click',event=>{const gallery=event.target.closest('[d
 document.addEventListener('error', event => {
   if (event.target.matches?.('.unit-photo > img')) { event.target.hidden = true; event.target.nextElementSibling.hidden = false; }
 }, true);
+function floatLikeHearts(button) {
+  if(!button.isConnected||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const rect=button.getBoundingClientRect();
+  const layer=document.createElement('div');
+  layer.className='like-heart-burst';layer.setAttribute('aria-hidden','true');
+  // Use the dialog's top layer when expanded, outside the photo's clipping box.
+  (button.closest('dialog')||document.body).append(layer);
+  const flights=[[-22,62,-18],[-7,80,10],[12,70,-8],[25,55,18]].map(([x,y,rotation],index)=>{
+    const heart=document.createElement('span');heart.className='like-heart-particle';
+    heart.style.left=(rect.left+rect.width/2)+'px';heart.style.top=(rect.top+rect.height/2)+'px';
+    heart.style.color=index%2?'#ee8b95':'#e95769';heart.innerHTML=uiIcon('heart.fill');layer.append(heart);
+    return heart.animate([
+      {opacity:0,transform:'translate(-50%, -50%) scale(.35)'},
+      {opacity:.9,transform:`translate(calc(-50% + ${x*.25}px), calc(-50% - 14px)) rotate(${rotation*.3}deg) scale(1)`,offset:.2},
+      {opacity:0,transform:`translate(calc(-50% + ${x}px), calc(-50% - ${y}px)) rotate(${rotation}deg) scale(.7)`}
+    ],{duration:780,delay:index*35,easing:'cubic-bezier(.2,.65,.35,1)',fill:'both'}).finished.catch(()=>{});
+  });
+  Promise.all(flights).finally(()=>layer.remove());
+}
 const pendingLikes=new Set();
 document.addEventListener('click',async event=>{
   const button=event.target.closest('[data-like]');if(!button)return;
@@ -244,7 +263,7 @@ document.addEventListener('click',async event=>{
   const liked=!unit.likedBy?.[state.user];
   const paint=(value,busy)=>document.querySelectorAll('[data-like]').forEach(b=>{if(b.dataset.like===id){b.setAttribute('aria-pressed',String(value));b.disabled=busy;if(b.classList.contains('photo-like-button'))b.innerHTML=photoLikeContent({...unit,likedBy:{...unit.likedBy,[state.user]:value}});else b.querySelector('.ui-icon use')?.setAttribute('href','/units/icons/ui.svg?v=10#'+(value?'heart.fill':'heart'));}});
   paint(liked,true);
-  try{const result=await request('/units/'+id+'/like',{method:'PUT',body:JSON.stringify({liked})});unit.likedBy=result.likedBy;document.querySelectorAll('[data-photo-liked-by]').forEach(node=>{if(node.dataset.photoLikedBy===id)node.innerHTML=otherPhotoLikes(unit);});document.querySelectorAll('[data-liked-by]').forEach(node=>{if(node.dataset.likedBy===id)node.innerHTML=likedProfiles(unit);});notice('');}
+  try{const result=await request('/units/'+id+'/like',{method:'PUT',body:JSON.stringify({liked})});unit.likedBy=result.likedBy;if(liked&&unit.likedBy?.[state.user])floatLikeHearts(button);document.querySelectorAll('[data-photo-liked-by]').forEach(node=>{if(node.dataset.photoLikedBy===id)node.innerHTML=otherPhotoLikes(unit);});document.querySelectorAll('[data-liked-by]').forEach(node=>{if(node.dataset.likedBy===id)node.innerHTML=likedProfiles(unit);});notice('');}
   catch(error){notice(error.message);}
   finally{pendingLikes.delete(id);paint(!!unit.likedBy?.[state.user],false);if($('#liked-filter').value)render();}
 });
