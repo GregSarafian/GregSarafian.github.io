@@ -3,3 +3,6 @@ https://www.fontshare.com/fonts/kalam
 Webfont downloaded from the Fontshare CSS API (weight 400).
 https://api.fontshare.com/v2/css?f[]=kalam@400&display=swap
 License: SIL Open Font License 1.1; see Kalam-LICENSE.txt.
+
+Kalam Bold (700) downloaded from Fontshare:
+https://api.fontshare.com/v2/css?f[]=kalam@700&display=swap

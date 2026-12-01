@@ -1,8 +1,8 @@
 @font-face {
   font-family: "Kalam";
-  src: url("/units/fonts/Kalam-Regular.woff2") format("woff2");
+  src: url("/units/fonts/Kalam-Bold.woff2") format("woff2");
   font-style: normal;
-  font-weight: 400;
+  font-weight: 700;
   font-display: swap;
 }
 
@@ -1110,7 +1110,7 @@ dialog { overscroll-behavior: contain; }
 #results button.card-note:hover { background: rgb(255 232 138 / 30%); scale: 1; }
 .card-note-author { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 11px; font-weight: 600; color: var(--secondary); }
 .card-note-author .ui-icon { width: 16px; height: 16px; --note-fill: rgb(255 223 94 / 45%); }
-.card-note-text { font-family: "Kalam", cursive; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; font-weight: 400; line-height: 1.5; }
+.card-note-text { font-family: "Kalam", cursive; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; font-weight: 700; line-height: 1.5; }
 
 .card-note-author .like-profile { width: 22px; height: 22px; border: 0; font-size: 10px; }
 
