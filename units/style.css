@@ -798,7 +798,7 @@ header { justify-content: flex-end; }
 /* Default hover feedback preserves each control's normal fill and selected state. */
 button:not(.nav):not(.photo-arrow), .view-listing, .brand, .toolbar .filters select, .sort-label, .search-pill, .guest-control { transition: scale 160ms ease, box-shadow 160ms ease; }
 @media (hover: hover) and (pointer: fine) {
-  button:not(:disabled):not(.nav):not(.photo-arrow):hover,
+  button:not(:disabled):not(.nav):not(.photo-arrow):not(.card-note-open):hover,
   .view-listing:hover, .brand:hover, .toolbar .filters select:not(:disabled):hover,
   .sort-label:hover, .search-pill:hover, .guest-control:hover { scale: 1.04; }
 }
@@ -1436,7 +1436,10 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 @keyframes import-pulse { 50% { opacity:.45; } }
 @media(prefers-reduced-motion:reduce) { .is-processing :is(.import-skeleton-photo,.import-skeleton-line) { animation:none; } }
 
-.card-note[data-open-note] { cursor:pointer; }
+.card-note[data-open-note] { cursor:pointer; transition:scale 180ms ease; }
+@media(hover:hover) { .card-note[data-open-note]:hover { scale:1.025; } }
+.card-note[data-open-note]:focus-within { scale:1.025; }
+@media(prefers-reduced-motion:reduce) { .card-note[data-open-note] { transition:none; } }
 .card-note-open { display:block; width:100%; padding:0; border:0; border-radius:0; background:transparent; color:inherit; text-align:left; box-shadow:none; }
 .card-note-open:hover { background:transparent; transform:none; scale:1; }
 #note-reader { width:100vw; height:100dvh; max-width:none; max-height:none; margin:0; padding:110px 80px 36px; border:0; border-radius:0; background:transparent; box-shadow:none; overflow:auto; }
