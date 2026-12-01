@@ -8,6 +8,7 @@ function fixture(){
  sqlite.exec(readFileSync(new URL('./migrations/0002_named_sessions.sql',import.meta.url),'utf8'));
  sqlite.exec(readFileSync(new URL('./migrations/0003_daily_review.sql',import.meta.url),'utf8'));
  sqlite.exec(readFileSync(new URL('./migrations/0009_import_jobs.sql',import.meta.url),'utf8'));
+ sqlite.exec(readFileSync(new URL('./migrations/0010_auto_rent_split.sql',import.meta.url),'utf8'));
  function prepare(sql,values=[]){return {bind(...v){return prepare(sql,v);},async first(){return sqlite.prepare(sql).get(...values);},async all(){return {results:sqlite.prepare(sql).all(...values)};},async run(){return sqlite.prepare(sql).run(...values);}};}
  const env={DB:{prepare,batch:async stmts=>Promise.all(stmts.map(s=>s.run()))},ACCESS_CODES:JSON.stringify({Greg:'greg-test-code',Annie:'annie-test-code',John:'john-test-code'}),ALLOWED_ORIGIN:'https://sarafian.me'};
  const pending=[];
@@ -379,5 +380,14 @@ test('Mia can use a separate access code with SD-only access without changing ex
  assert.equal((await call('/login','POST',{user:'Mia',code:'wrong'})).status,401);
  assert.equal((await call('/login','POST',{user:'Greg',code:'greg-test-code'})).status,200);
  assert.equal((await call('/login','POST',{user:'John',code:'john-test-code'})).status,200);
+ sqlite.close();
+});
+
+test('rent split defaults to Auto and persists switching to a manual split and back',async()=>{
+ const {call,sqlite}=fixture();const {token}=await (await call('/login','POST',{user:'Greg',code:'greg-test-code'})).json();
+ const snapshot=async()=> (await call('/workspace','GET',undefined,token)).json();
+ assert.equal((await snapshot()).rentSplit,'auto');
+ await call('/settings','PUT',{guests:3},token);assert.equal((await snapshot()).rentSplit,'manual');assert.equal((await snapshot()).guests,3);
+ assert.equal((await call('/settings','PUT',{guests:'auto'},token)).status,200);assert.equal((await snapshot()).rentSplit,'auto');
  sqlite.close();
 });

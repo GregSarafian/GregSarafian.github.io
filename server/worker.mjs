@@ -113,9 +113,9 @@ export default { async fetch(request,env,ctx) {
     }
     if(path==='/api/workspace'&&request.method==='GET'){
       const {results}=await env.DB.prepare('SELECT id,data,created_at FROM units ORDER BY created_at DESC').all();
-      const settings=await env.DB.prepare('SELECT roommates FROM settings WHERE id=1').first();
+      const settings=await env.DB.prepare('SELECT roommates,rent_split FROM settings WHERE id=1').first();
       const guests=Math.min(4,Math.max(1,(settings?.roommates ?? 0)+1));
-      return json({user:session.user_name,allowedCities:cityAccess,units:results.filter(row=>canAccess(JSON.parse(row.data).city)).map(row=>({...JSON.parse(row.data),id:row.id,createdAt:row.created_at})),guests,roommates:guests-1});
+      return json({user:session.user_name,allowedCities:cityAccess,units:results.filter(row=>canAccess(JSON.parse(row.data).city)).map(row=>({...JSON.parse(row.data),id:row.id,createdAt:row.created_at})),guests,roommates:guests-1,rentSplit:settings?.rent_split||'auto'});
     }
     if(path==='/api/review'&&request.method==='GET'){
       const scanCity=new URL(request.url).searchParams.get('city')||'San Diego';assertCity(scanCity);const profile=profileFor(scanCity);
@@ -172,10 +172,11 @@ export default { async fetch(request,env,ctx) {
     if(path==='/api/settings'&&request.method==='PUT'){
       const input=await body(request);
       // Keep the existing storage and legacy API compatible with already-open tabs.
+      if(input.guests==='auto'){await env.DB.prepare("UPDATE settings SET rent_split='auto' WHERE id=1").run();return json({rentSplit:'auto'});}
       const guests=input.guests ?? (typeof input.roommates==='number' ? input.roommates+1 : undefined);
       if(!Number.isInteger(guests)||guests<1||guests>4)throw error('Guests must be a whole number from 1 to 4, including you.');
       const roommates=guests-1;
-      await env.DB.prepare('UPDATE settings SET roommates=? WHERE id=1').bind(roommates).run();return json({guests,roommates});
+      await env.DB.prepare("UPDATE settings SET roommates=?,rent_split='manual' WHERE id=1").bind(roommates).run();return json({guests,roommates,rentSplit:'manual'});
     }
     if(path==='/api/units'&&request.method==='POST'){
       const unit=validateUnit(await body(request)),id=crypto.randomUUID(),createdAt=new Date().toISOString();
