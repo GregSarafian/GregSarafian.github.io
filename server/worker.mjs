@@ -33,8 +33,10 @@ export default { async fetch(request,env,ctx) {
     const path=new URL(request.url).pathname;
     if(path==='/api/health')return json({ok:true});
     let accessCodes;try{accessCodes=JSON.parse(env.ACCESS_CODES||'{}');}catch{throw error('Sign-in is not configured.',503);}
-    const users=['Greg','Annie','John'];
-    if(users.some(name=>typeof accessCodes[name]!=='string'||accessCodes[name].length<(name==='Annie'?4:8)))throw error('Sign-in is not configured.',503);
+    // Keep the existing shared secret intact when adding a new profile.
+    if(env.MIA_ACCESS_CODE)accessCodes.Mia=env.MIA_ACCESS_CODE;
+    const users=['Greg','Annie','John',...(accessCodes.Mia?['Mia']:[])];
+    if(users.some(name=>typeof accessCodes[name]!=='string'||accessCodes[name].length<(['Annie','Mia'].includes(name)?4:8)))throw error('Sign-in is not configured.',503);
     if(path==='/api/login'&&request.method==='POST'){
       await rateLimit(env.DB,`login:${request.headers.get('CF-Connecting-IP')||'local'}`,10,900);
       const input=await body(request);

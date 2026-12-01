@@ -370,3 +370,14 @@ test('background imports persist, deduplicate, isolate users, and reconcile stop
  await call('/imports/'+id,'DELETE',undefined,greg);
  assert.equal((await (await call('/imports','GET',undefined,greg)).json()).jobs.length,0);sqlite.close();
 });
+
+test('Mia can use a separate access code with SD-only access without changing existing accounts',async()=>{
+ const {call,sqlite,env}=fixture();env.MIA_ACCESS_CODE='mia-test-code';
+ const response=await call('/login','POST',{user:'Mia',code:'mia-test-code'});assert.equal(response.status,200);
+ const {token}=await response.json();const workspace=await (await call('/workspace','GET',undefined,token)).json();
+ assert.equal(workspace.user,'Mia');assert.deepEqual(workspace.allowedCities,['San Diego']);
+ assert.equal((await call('/login','POST',{user:'Mia',code:'wrong'})).status,401);
+ assert.equal((await call('/login','POST',{user:'Greg',code:'greg-test-code'})).status,200);
+ assert.equal((await call('/login','POST',{user:'John',code:'john-test-code'})).status,200);
+ sqlite.close();
+});

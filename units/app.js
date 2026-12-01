@@ -93,7 +93,7 @@ async function fillMissingListingFields() {
 }
 function filtered() {
   const query = $('#search').value.toLowerCase(), bed = $('#beds').value, likedBy = $('#liked-filter').value;
-  const items = state.units.filter(u => (!state.city || u.city === state.city) && (!$('#neighborhood').value || u.neighborhood === $('#neighborhood').value) && (bed === '' || (bed === '4' ? u.beds >= 4 : u.beds === Number(bed))) && (!likedBy || (likedBy==='any' ? ['Greg','Annie','John'].some(name=>u.likedBy?.[name]) : !!u.likedBy?.[likedBy])) && withinBudget(u.price, state.budget) && (!$('#status').value || u.status === $('#status').value) && [u.title,u.address,u.neighborhood,u.city,u.notes].join(' ').toLowerCase().includes(query));
+  const items = state.units.filter(u => (!state.city || u.city === state.city) && (!$('#neighborhood').value || u.neighborhood === $('#neighborhood').value) && (bed === '' || (bed === '4' ? u.beds >= 4 : u.beds === Number(bed))) && (!likedBy || (likedBy==='any' ? ['Greg','Annie','John','Mia'].some(name=>u.likedBy?.[name]) : !!u.likedBy?.[likedBy])) && withinBudget(u.price, state.budget) && (!$('#status').value || u.status === $('#status').value) && [u.title,u.address,u.neighborhood,u.city,u.notes].join(' ').toLowerCase().includes(query));
   return items.sort((a,b) => ({ 'price-asc': a.price-b.price, 'price-desc': b.price-a.price, beds: b.beds-a.beds, size: (b.sqft||0)-(a.sqft||0), recent: b.createdAt.localeCompare(a.createdAt) }[$('#sort').value]));
 }
 function updateCityBadges(){
@@ -345,7 +345,7 @@ function photoLikeAvatar(name) {
   return `<span class="photo-liked-avatar" title="Liked by ${name}"><span class="like-profile" role="img" aria-label="Liked by ${name}">${name==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':name==='Annie'?'<img src="/units/images/annie-avatar.png" alt="">':name[0]}</span><span class="avatar-heart">${uiIcon('heart.fill')}</span></span>`;
 }
 function otherPhotoLikes(unit) {
-  return ['Greg','Annie','John'].filter(name=>name!==state.user&&unit.likedBy?.[name]).map(photoLikeAvatar).join('');
+  return ['Greg','Annie','John','Mia'].filter(name=>name!==state.user&&unit.likedBy?.[name]).map(photoLikeAvatar).join('');
 }
 function photoLikeContent(unit) {
   return unit.likedBy?.[state.user]?photoLikeAvatar(state.user):uiIcon('heart');
@@ -354,7 +354,7 @@ function photoLikeButton(unit) {
   return `<div class="photo-like-controls"><span class="photo-other-likes" data-photo-liked-by="${escape(unit.id)}">${otherPhotoLikes(unit)}</span><button type="button" class="photo-like-button" data-like="${escape(unit.id)}" aria-label="Like ${escape(titleCase(unit.title))}" aria-pressed="${!!unit.likedBy?.[state.user]}">${photoLikeContent(unit)}</button></div>`;
 }
 function likedProfiles(unit) {
-  return ['Greg','Annie','John'].filter(name=>unit.likedBy?.[name]).map(name=>`<span class="like-profile" role="img" aria-label="Liked by ${name}" title="Liked by ${name}">${name==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':name==='Annie'?'<img src="/units/images/annie-avatar.png" alt="">':name[0]}</span>`).join('');
+  return ['Greg','Annie','John','Mia'].filter(name=>unit.likedBy?.[name]).map(name=>`<span class="like-profile" role="img" aria-label="Liked by ${name}" title="Liked by ${name}">${name==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':name==='Annie'?'<img src="/units/images/annie-avatar.png" alt="">':name[0]}</span>`).join('');
 }
 function extraAttributes(unit,expanded) {
   const attributes=standardizedAttributes(unit);
@@ -366,7 +366,7 @@ function extraAttributes(unit,expanded) {
   }).join('');
 }
 function cardNotes(unit) {
-  const authors=['Greg','Annie','John'].filter(name=>unit.notesBy?.[name]);
+  const authors=['Greg','Annie','John','Mia'].filter(name=>unit.notesBy?.[name]);
   if(!authors.length)return '';
   return `<div class="card-notes">${authors.map(name=>{
     const own=name===state.user;
