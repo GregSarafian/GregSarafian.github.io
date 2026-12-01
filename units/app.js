@@ -316,10 +316,9 @@ function closeNoteDialog() {
 $('#note-dialog').addEventListener('cancel',event=>{event.preventDefault();void closeNoteDialog();});
 $('#note-dialog').addEventListener('close',()=>{noteAnimation?.cancel();noteAnimation=null;$('#note-dialog').classList.remove('note-entering','note-leaving');});
 function openNote(unit,draft) {
-  const author=state.user;
-  $('#note-author').innerHTML=`<span class="like-profile" aria-hidden="true">${author==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':author==='Annie'?'<img src="/units/images/annie-avatar.png" alt="">':escape(author?.[0]||'')}</span>${escape(author)}`;
-  noting=unit.id;$('#note-listing').textContent=titleCase(unit.title);$('#note-title').textContent=unit.notesBy?.[state.user]?'Edit your note':'Add your note';$('#note-text').value=draft??unit.notesBy?.[state.user]??'';$('#note-error').textContent='';openNoteDialog();
+ openNoteReader(unit,state.user,true,draft);
 }
+
 document.addEventListener('click',event=>{
  const button=event.target.closest('[data-note]');if(!button)return;
  const unit=state.units.find(u=>u.id===button.dataset.note);if(!unit)return;
@@ -366,20 +365,21 @@ function extraAttributes(unit,expanded) {
   }).join('');
 }
 let readingNote=null,readerClosing=null;
-function openNoteReader(unit,author){
- if(!unit.notesBy?.[author])return;
- readingNote={id:unit.id,author};
+function openNoteReader(unit,author,edit=false,draft){
+ if(!edit&&!unit.notesBy?.[author])return;
+ readingNote={id:unit.id,author,editing:false};
  const dialog=$('#note-reader'),photoURL=(unit.images?.length?unit.images:[unit.imageUrl]).map(safeLink).find(Boolean);
- $('#note-reader-title').textContent=author+"’s note";
+ $('#note-reader-title').textContent=author+"’s Note";
  $('#note-reader-listing').textContent=titleCase(unit.title);
- $('#note-reader-author').innerHTML=`<span class="like-profile" aria-hidden="true">${author==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':author==='Annie'?'<img src="/units/images/annie-avatar.png" alt="">':escape(author[0])}</span>${escape(author)}`;
- $('#note-reader-text').textContent=unit.notesBy[author];
+ $('#note-reader-author').innerHTML=`<span class="like-profile" aria-hidden="true">${author==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':author==='Annie'?'<img src="/units/images/annie-avatar.png" alt="">':escape(author[0])}</span>`;
+ $('#note-reader-text').value=draft??unit.notesBy?.[author]??'';
  $('#note-reader-edit').hidden=author!==state.user;
  const photoButton=$('#note-reader-photo');photoButton.hidden=!photoURL;
  photoButton.setAttribute('aria-label','Open listing: '+titleCase(unit.title));
  const image=photoButton.querySelector('img');if(photoURL)image.src=photoURL;else image.removeAttribute('src');
  image.onerror=()=>{photoButton.hidden=true;};
- dialog.showModal();$('#note-reader-close').focus({preventScroll:true});
+ if(!dialog.open)dialog.showModal();setNoteReaderEditing(edit);sizeNoteReader();
+ if(edit)$('#note-reader-text').focus({preventScroll:true});else $('#note-reader-close').focus({preventScroll:true});
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)$('#note-reader-stack').animate([{opacity:0,transform:'scale(.94) translateY(12px)'},{opacity:1,transform:'scale(1) translateY(0)'}],{duration:240,easing:'cubic-bezier(.2,.8,.25,1)'});
 }
 function closeNoteReader(){
@@ -395,13 +395,41 @@ document.addEventListener('click',event=>{
  const note=event.target.closest('[data-open-note]');if(!note||event.target.closest('[data-note]'))return;
  const unit=state.units.find(u=>u.id===note.dataset.openNote);if(unit)openNoteReader(unit,note.dataset.noteAuthor);
 });
-$('#note-reader-close').onclick=()=>void closeNoteReader();
-$('#note-reader').addEventListener('cancel',event=>{event.preventDefault();void closeNoteReader();});
+$('#note-reader-close').onclick=()=>{if(readingNote?.editing)cancelNoteReaderEdit();else void closeNoteReader();};
+$('#note-reader').addEventListener('cancel',event=>{event.preventDefault();if(readingNote?.editing)cancelNoteReaderEdit();else void closeNoteReader();});
 let noteBackdropPress=false;
 $('#note-reader').addEventListener('pointerdown',event=>{noteBackdropPress=event.target===event.currentTarget;});
 $('#note-reader').addEventListener('click',event=>{if(noteBackdropPress&&event.target===event.currentTarget)void closeNoteReader();noteBackdropPress=false;});
 $('#note-reader-photo').onclick=async()=>{const id=readingNote?.id;await closeNoteReader();if(id)openDetails(id);};
-$('#note-reader-edit').onclick=async()=>{const id=readingNote?.id;await closeNoteReader();const unit=state.units.find(u=>u.id===id);if(unit)openNote(unit);};
+function sizeNoteReader(){const text=$('#note-reader-text');text.style.height='auto';text.style.height=Math.max(180,text.scrollHeight)+'px';}
+function setNoteReaderEditing(edit){
+ if(!readingNote)return;readingNote.editing=edit&&readingNote.author===state.user;
+ const editing=readingNote.editing;
+ $('#note-reader-title').textContent=editing?'Editing Note':readingNote.author+"’s Note";
+ $('#note-reader-text').readOnly=!editing;
+ $('#note-reader-edit').hidden=editing||readingNote.author!==state.user;
+ $('#note-reader-close').setAttribute('aria-label',editing?'Cancel editing':'Close note');
+ $('#note-reader-save').hidden=!editing;$('#note-reader-error').textContent='';
+}
+function cancelNoteReaderEdit(){
+ const unit=state.units.find(u=>u.id===readingNote?.id);
+ if(!unit?.notesBy?.[readingNote.author]){void closeNoteReader();return;}
+ $('#note-reader-text').value=unit.notesBy[readingNote.author];setNoteReaderEditing(false);sizeNoteReader();$('#note-reader-edit').focus({preventScroll:true});
+}
+$('#note-reader-text').addEventListener('input',sizeNoteReader);
+$('#note-reader-edit').onclick=()=>{setNoteReaderEditing(true);$('#note-reader-text').focus({preventScroll:true});};
+$('#note-reader-save').onclick=()=>{
+ if(!readingNote?.editing||readingNote.author!==state.user)return;
+ const id=readingNote.id,user=state.user,unit=state.units.find(u=>u.id===id),draft=$('#note-reader-text').value;if(!unit)return;
+ setNoteReaderEditing(false);
+ void optimistic.set({key:'note:'+id+':'+user,value:draft,read:()=>unit.notesBy?.[user]||'',
+  write:value=>{const current=state.units.find(u=>u.id===id);if(current){current.notesBy={...current.notesBy,[user]:value};render();}
+   if($('#note-reader').open&&readingNote?.id===id&&readingNote.author===user&&!readingNote.editing){$('#note-reader-text').value=value;sizeNoteReader();}
+  },
+  save:async value=>{try{const result=await request('/units/'+id+'/notes',{method:'POST',body:JSON.stringify({note:value})});return result.notesBy?.[user]||'';}
+   catch(error){if($('#note-reader').open&&readingNote?.id===id&&readingNote.author===user&&!readingNote.editing){setNoteReaderEditing(true);$('#note-reader-text').value=draft;sizeNoteReader();$('#note-reader-error').textContent='Could not save. '+error.message;}throw error;}}
+ });
+};
 function cardNotes(unit) {
   const authors=['Greg','Annie','John','Mia'].filter(name=>unit.notesBy?.[name]);
   if(!authors.length)return '';
