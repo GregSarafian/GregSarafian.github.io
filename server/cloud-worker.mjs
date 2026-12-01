@@ -7,6 +7,16 @@ import {ingestRun} from './daily-search.mjs';
 import {canonicalListing} from './research-import.mjs';
 const paidStep={retries:{limit:0,delay:'10 seconds',backoff:'constant'},timeout:'4 minutes'};
 const safeError=error=>String(error?.message||'Search failed').slice(0,500);
+// Each property gets its own invocation/request budget, independently of discovery.
+export class ListingCheck extends WorkflowEntrypoint {
+ async run(event,step){
+  return step.do('verify listing',paidStep,async()=>{
+   try{return {candidate:await verifyListing(this.env,event.payload.url,profileFor(event.payload.city))};}
+   catch(error){return {error:safeError(error)};}
+  });
+ }
+}
+const infrastructureError=message=>/too many subrequests|OpenAI.*(?:failed|unavailable|quota|credits|limit|rejected)|workflow.*(?:failed|timed out)/i.test(message||'');
 export class RentalSearch extends WorkflowEntrypoint {
  async run(event,step){
   const profile=profileFor(event.payload?.city||'San Diego'),tracks=tracksFor(profile);
@@ -24,7 +34,7 @@ export class RentalSearch extends WorkflowEntrypoint {
     const saved=await this.env.DB.prepare('SELECT data FROM units').all(),review=await this.env.DB.prepare('SELECT source_url FROM review_candidates').all();
     return [...new Set([...saved.results.flatMap(r=>{try{return [canonicalListing(JSON.parse(r.data).url)];}catch{return [];}}),...review.results.map(r=>r.source_url)])];
    });
-   const found=new Set(),groups=[],gaps=[],sources=[],candidates=[];let discoveries=0,verified=0;
+   const found=new Set(),groups=[],gaps=[],sources=[],candidates=[];let discoveries=0,verified=0,infrastructureFailures=0;
    for(const [index,track] of (targets?[]:tracks).entries()){
     const result=await step.do('discover track '+index,paidStep,async()=>{try{return await discover(this.env,track,seen);}catch(error){return {urls:[],error:safeError(error)};}});
     if(result.error)gaps.push(track.domain+' / '+track.area+' / '+track.beds+': '+result.error);else discoveries++;
@@ -36,16 +46,33 @@ export class RentalSearch extends WorkflowEntrypoint {
    const urls=targets?targets.filter(url=>!seen.includes(url)):fairLeads(groups,32);
    for(let offset=0;offset<urls.length;offset+=3){
     const batch=urls.slice(offset,offset+3);
-    const results=await Promise.all(batch.map((url,index)=>step.do('verify property '+(offset+index),paidStep,async()=>{try{return {candidate:await verifyListing(this.env,url,profile)};}catch(error){return {error:safeError(error)};}})));
+    const ids=await step.do('start checks '+offset,async()=>{
+     const ids=batch.map((_,index)=>event.instanceId+'-check-'+(offset+index));
+     for(const [index,id] of ids.entries()){
+      // Stable IDs make a replay safe if creation succeeded before the step persisted.
+      try{await this.env.LISTING_CHECK.create({id,params:{url:batch[index],city:profile.city}});}
+      catch(error){if(!/already exists/i.test(String(error)))throw error;}
+     }
+     return ids;
+    });
+    let results;
+    for(let poll=0;poll<61;poll++){
+     const statuses=await step.do('check results '+offset+' '+poll,()=>Promise.all(ids.map(async id=>(await this.env.LISTING_CHECK.get(id)).status())));
+     if(statuses.every(s=>['complete','errored','terminated'].includes(s.status))){
+      results=statuses.map(s=>s.status==='complete'?s.output:{error:'Verification workflow failed: '+(s.error?.message||s.status)});break;
+     }
+     if(poll===60)throw new Error('Verification workflow timed out.');
+     await step.sleep('wait for checks '+offset+' '+poll,'10 seconds');
+    }
     for(const [index,result]of results.entries()){
      sources.push(batch[index]);verified++;
      if(result.candidate&&candidates.length<15)candidates.push(result.candidate);
-     else if(result.error)gaps.push(batch[index]+': '+result.error);
+     else if(result.error){gaps.push(batch[index]+': '+result.error);if(infrastructureError(result.error))infrastructureFailures++;}
     }
    }
    if(found.size>urls.length)gaps.push(`${found.size-urls.length} additional leads deferred by daily verification limit.`);
-   const failed=!targets&&discoveries===0;
-   const summary=`Cloudflare: ${targets?'targeted recheck':discoveries+'/'+tracks.length+' search tracks completed'}; ${verified} new listing verification attempts; ${candidates.length} verified matches.${failed?' Search failed; check API billing or service status.':''}`;
+   const failed=(!targets&&discoveries<tracks.length)||infrastructureFailures>0;
+   const summary=`Cloudflare: ${targets?'targeted recheck':discoveries+'/'+tracks.length+' search tracks completed'}; ${verified} new listing verification attempts; ${candidates.length} verified matches.${failed?' Scan incomplete: some checks failed. See scan details.':''}`;
    const report=await step.do('persist review results',async()=>{
     const result=await ingestRun(this.env.DB,{city:profile.city,date,summary,sources,blindSpots:gaps,candidates});
     await this.env.DB.prepare('UPDATE cloud_search_runs SET state=?,finished_at=?,report=? WHERE date=?').bind(failed?'failed':'completed',new Date().toISOString(),JSON.stringify(result),runKey).run();

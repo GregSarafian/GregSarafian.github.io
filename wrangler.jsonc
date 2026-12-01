@@ -20,7 +20,8 @@
       "name": "units-daily-search",
       "binding": "RENTAL_SEARCH",
       "class_name": "RentalSearch"
-    }
+    },
+    {"name":"units-listing-check", "binding":"LISTING_CHECK", "class_name":"ListingCheck"}
   ],
   "triggers": {
     "crons": [

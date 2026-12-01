@@ -1,3 +1,4 @@
+import {geocodeAustin} from './address-geocode.mjs';
 import {profileFor} from './search-profiles.mjs';
 import {checkGallery} from './source-check.mjs';
 import {SEARCH_SOURCES,searchSource} from './search-sources.mjs';
@@ -36,6 +37,7 @@ export function researchCandidate(url,result,now=new Date(),profile=searchProfil
 }
 export async function verifyListing(env,url,profile=searchProfile){
  const result=await researchListing(url,env,fetch,{daily:true,profile});
+ if(profile.city==='Austin')await geocodeAustin(result);
  const verified=researchCandidate(url,result,new Date(),profile);
  const gallery=await checkGallery(verified.unit.images);
  verified.unit.images=gallery.images;verified.unit.imageUrl=gallery.images[0]||'';

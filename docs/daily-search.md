@@ -74,3 +74,27 @@ No criteria are relaxed to fill the queue. Dates and extension availability that
 cannot be confirmed remain explicit caveats.
 
 Targeted rechecks use a manual Workflow payload with `urls` (1–32 exact supported listing links), skipping discovery while preserving all non-photo criteria and saved/dismissed deduplication.
+
+### Isolated verification jobs and scan health
+
+The parent `units-daily-search` Workflow performs bounded discovery, then launches
+up to three `units-listing-check` child Workflows at a time. Each property has its
+own external-request allowance; never move all verification fetches back into the
+parent invocation. Child IDs derive from parent ID plus candidate index so replay
+cannot duplicate paid research. Paid discovery/research steps have no automatic
+retries. Each child probes at most 24 photo URLs, preserving remaining photos as
+unverified instead of dropping them or rejecting the listing. This leaves room for
+source redirects, OpenAI, and address geocoding within the free-plan request limit.
+Infrastructure failures mark the scan failed/incomplete, even if other candidates
+were successfully added. A completed zero-match report must not hide quota errors.
+
+Austin checks only its own profile: no pet restriction, unfurnished (including an
+explicit unfurnished option), studios through two bedrooms, and the lake-distance
+rule. A concrete self-contained floorplan in an apartment community can qualify;
+never combine a community's starting price with a different floorplan's bedrooms.
+Missing dates or lease terms require confirmation, not automatic rejection;
+confirmed incompatible dates or minimum stays still fail. Available-now listings
+can qualify with a date-confirmation caveat. Missing furnishing evidence remains
+unverified. If source coordinates are absent, a source-verified numbered Austin
+street address can be resolved via the US Census geocoder; only a unique Austin,
+Texas address match is used. Neighborhood centroids never pass as exact locations.
