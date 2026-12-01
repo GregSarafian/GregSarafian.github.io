@@ -1,3 +1,4 @@
+import {isRequestLimit,scanFailure} from './scan-failures.mjs';
 import {searchProfiles,profileFor} from './search-profiles.mjs';
 import {notifyNewListings} from './notifications.mjs';
 import {WorkflowEntrypoint} from 'cloudflare:workers';
@@ -41,6 +42,7 @@ export class RentalSearch extends WorkflowEntrypoint {
    return Boolean(result.meta?.changes);
   });
   if(!claimed)return {state:'skipped',message:'A cloud search already started for this date.'};
+  let pendingChild=null;
   try {
    const seen=await step.do('load existing listings',async()=>{
     const saved=await this.env.DB.prepare('SELECT data FROM units').all(),review=await this.env.DB.prepare('SELECT source_url FROM review_candidates').all();
@@ -49,11 +51,13 @@ export class RentalSearch extends WorkflowEntrypoint {
    const found=new Set(),groups=[],gaps=[],sources=[],candidates=[];let discoveries=0,verified=0,infrastructureFailures=0;
    for(let offset=0;!targets&&offset<tracks.length;offset+=4){
     const batch=tracks.slice(offset,offset+4),eventType='discovered-'+offset;
+    pendingChild=event.instanceId+'-discovery-'+offset;
     await step.do('start discovery '+offset,async()=>{
      try{await this.env.LISTING_CHECK.create({id:event.instanceId+'-discovery-'+offset,params:{tracks:batch,seen,parentId:event.instanceId,eventType}});}
      catch(error){if(!/already exists/i.test(String(error)))throw error;}
     });
     const {payload:results}=await step.waitForEvent('receive discovery '+offset,{type:eventType,timeout:'20 minutes'});
+    pendingChild=null;
     for(const [index,result] of results.entries()){
      const track=batch[index];
      if(result.error)gaps.push(track.domain+' / '+track.area+' / '+track.beds+': '+result.error);else discoveries++;
@@ -67,12 +71,14 @@ export class RentalSearch extends WorkflowEntrypoint {
    for(let offset=0;offset<urls.length;offset+=3){
     const batch=urls.slice(offset,offset+3);
     const eventType='checked-'+offset;
+    pendingChild=event.instanceId+'-batch-'+offset;
     await step.do('start checks '+offset,async()=>{
      const id=event.instanceId+'-batch-'+offset;
      try{await this.env.LISTING_CHECK.create({id,params:{urls:batch,city:profile.city,parentId:event.instanceId,eventType}});}
      catch(error){if(!/already exists/i.test(String(error)))throw error;}
     });
     const {payload:results}=await step.waitForEvent('receive checks '+offset,{type:eventType,timeout:'10 minutes'});
+    pendingChild=null;
     for(const [index,result]of results.entries()){
      sources.push(batch[index]);verified++;
      if(result.candidate&&candidates.length<15)candidates.push(result.candidate);
@@ -80,17 +86,19 @@ export class RentalSearch extends WorkflowEntrypoint {
     }
    }
    if(found.size>urls.length)gaps.push(`${found.size-urls.length} additional leads deferred by daily verification limit.`);
-   const failed=(!targets&&discoveries<tracks.length)||infrastructureFailures>0;
-   const summary=`Cloudflare: ${targets?'targeted recheck':discoveries+'/'+tracks.length+' search tracks completed'}; ${verified} new listing verification attempts; ${candidates.length} verified matches.${failed?' Scan incomplete: some checks failed. See scan details.':''}`;
+   const requestLimited=gaps.some(isRequestLimit);
+   const failed=requestLimited||(!targets&&discoveries<tracks.length)||infrastructureFailures>0;
+   const summary=requestLimited?scanFailure(gaps.find(isRequestLimit)).summary:`Cloudflare: ${targets?'targeted recheck':discoveries+'/'+tracks.length+' search tracks completed'}; ${verified} new listing verification attempts; ${candidates.length} verified matches.${failed?' Scan incomplete: some checks failed. See scan details.':''}`;
    const report=await step.do('persist review results',async()=>{
     const result=await ingestRun(this.env.DB,{city:profile.city,date,summary,sources,blindSpots:gaps,candidates});
-    await this.env.DB.prepare('UPDATE cloud_search_runs SET state=?,finished_at=?,report=? WHERE date=?').bind(failed?'failed':'completed',new Date().toISOString(),JSON.stringify(result),runKey).run();
+    await this.env.DB.prepare('UPDATE cloud_search_runs SET state=?,finished_at=?,report=? WHERE date=?').bind(failed?'failed':'completed',new Date().toISOString(),JSON.stringify({...result,...(requestLimited?{failureCode:'request_limit'}:{})}),runKey).run();
     return result;
    });
    if(report.added)await step.do('notify subscribers',{retries:{limit:2,delay:'30 seconds',backoff:'exponential'},timeout:'5 minutes'},()=>notifyNewListings(this.env,report,runKey)).catch(()=>{console.warn('Browser notification delivery failed; scan results remain available.');});
    return {state:failed?'failed':'completed',...report};
   }catch(error){
-   await step.do('record failure',async()=>{await this.env.DB.prepare("UPDATE cloud_search_runs SET state='failed',finished_at=?,report=? WHERE date=?").bind(new Date().toISOString(),JSON.stringify({summary:safeError(error)}),runKey).run();});
+   if(pendingChild){try{const child=await(await this.env.LISTING_CHECK.get(pendingChild)).status();if(isRequestLimit(child.error?.message))error=new Error(child.error.message);}catch{/* Preserve the original failure if status lookup is unavailable. */}}
+   await step.do('record failure',async()=>{await this.env.DB.prepare("UPDATE cloud_search_runs SET state='failed',finished_at=?,report=? WHERE date=?").bind(new Date().toISOString(),JSON.stringify(scanFailure(error)),runKey).run();});
    throw error;
   }
  }

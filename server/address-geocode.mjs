@@ -1,3 +1,4 @@
+import {isRequestLimit} from './scan-failures.mjs';
 // Resolve only a source-verified numbered Austin street address, never a locality centroid.
 export async function geocodeAustin(result,fetcher=fetch){
  const address=result.fields?.address;
@@ -18,6 +19,6 @@ export async function geocodeAustin(result,fetcher=fetch){
   const text='US Census address geocoder: '+match.matchedAddress+'; listing evidence: '+evidence.text;
   result.evidence.push({field:'latitude',text},{field:'longitude',text});
   result.warnings.push('Map location is geocoded from the advertised street address; confirm the exact unit location.');
- }catch{/* Missing geocoding remains unverified and cannot pass the distance rule. */}
+ }catch(error){if(isRequestLimit(error))throw error;/* Missing geocoding remains unverified and cannot pass the distance rule. */}
  return result;
 }

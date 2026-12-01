@@ -1,3 +1,4 @@
+import {isRequestLimit,scanFailure} from './scan-failures.mjs';
 import {profileFor,searchProfiles} from './search-profiles.mjs';
 import {checkSourcePage} from './source-check.mjs';
 import {pushKeys,validateEndpoint,validateSubscription,notifyNewListings,notifyActivity} from './notifications.mjs';
@@ -90,8 +91,18 @@ export default { async fetch(request,env,ctx) {
       const {results}=await env.DB.prepare("SELECT id,data,created_at FROM review_candidates WHERE state='pending' ORDER BY created_at DESC").all();
       const latest=await env.DB.prepare("SELECT data,created_at FROM search_runs WHERE coalesce(json_extract(data,'$.city'),'San Diego')=? ORDER BY created_at DESC LIMIT 1").bind(scanCity).first();
       const seen=await env.DB.prepare('SELECT source_url,state,data FROM review_candidates').all();
-      const cloudRun=env.RENTAL_SEARCH?await env.DB.prepare('SELECT date,state,started_at,finished_at,report FROM cloud_search_runs WHERE city=? ORDER BY started_at DESC LIMIT 1').bind(scanCity).first():null;
-      if(cloudRun){cloudRun.message=cloudRun.report?JSON.parse(cloudRun.report).summary:null;delete cloudRun.report;}
+      const cloudRun=env.RENTAL_SEARCH?await env.DB.prepare('SELECT date,instance_id,state,started_at,finished_at,report FROM cloud_search_runs WHERE city=? ORDER BY started_at DESC LIMIT 1').bind(scanCity).first():null;
+      if(cloudRun?.state==='running'){
+        // A hard platform limit may prevent the Workflow from persisting its own failure.
+        try{const execution=await(await env.RENTAL_SEARCH.get(cloudRun.instance_id)).status();
+          if(['errored','terminated'].includes(execution.status)){
+            const report=scanFailure(execution.error?.message||'Scan stopped before completion.');
+            cloudRun.state='failed';cloudRun.finished_at=new Date().toISOString();cloudRun.report=JSON.stringify(report);
+            await env.DB.prepare("UPDATE cloud_search_runs SET state='failed',finished_at=?,report=? WHERE date=? AND state='running'").bind(cloudRun.finished_at,cloudRun.report,cloudRun.date).run();
+          }
+        }catch{/* Keep existing results available during a temporary status API failure. */}
+      }
+      if(cloudRun){const report=cloudRun.report?JSON.parse(cloudRun.report):{};cloudRun.message=report.summary||null;cloudRun.failureCode=report.failureCode||(isRequestLimit(report.summary)?'request_limit':null);delete cloudRun.report;}
       const cityActivity=Object.fromEntries(cityAccess.map(city=>[city,{count:results.filter(row=>JSON.parse(row.data).unit?.city===city).length,running:false}]));
       if(env.RENTAL_SEARCH){const runs=await env.DB.prepare('SELECT city,state FROM cloud_search_runs ORDER BY started_at DESC').all();const checked=new Set();for(const run of runs.results){if(checked.has(run.city))continue;checked.add(run.city);if(cityActivity[run.city])cityActivity[run.city].running=run.state==='running';}}
       return json({cityActivity,cloudRun:cloudRun||null,seen:seen.results.filter(row=>canAccess(JSON.parse(row.data).unit?.city)).map(({source_url,state})=>({source_url,state})),profile,profiles:Object.values(searchProfiles).filter(p=>canAccess(p.city)),candidates:results.filter(row=>JSON.parse(row.data).unit?.city===scanCity&&canAccess(scanCity)).map(row=>({...JSON.parse(row.data),id:row.id,createdAt:row.created_at})),lastRun:latest?{...JSON.parse(latest.data),at:latest.created_at}:null});

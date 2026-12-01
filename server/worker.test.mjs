@@ -331,3 +331,13 @@ test('only Greg can view and start Austin scans, independently of a running San 
  const review=await(await call('/review?city=Austin','GET',undefined,token)).json();assert.equal(review.profile.furnished,false);assert.equal(review.profile.petsRequired,false);assert.equal(review.cloudRun,null);assert.equal(review.cityActivity['San Diego'].running,true);assert.equal(review.cityActivity.Austin.running,false);
  const scan=await call('/review/scan','POST',{city:'Austin'},token);assert.equal(scan.status,202);assert.equal(dispatched[0].params.city,'Austin');assert.equal((await scan.json()).existing,false);sqlite.close();
 });
+test('review recovers a hard request-limit failure even if the job could not save its status',async()=>{
+ const {call,sqlite,env}=fixture();env.RENTAL_SEARCH={async get(){return {async status(){return {status:'errored',error:{message:'Too many subrequests by single Worker invocation'}};}};}};
+ sqlite.exec(readFileSync(new URL('./migrations/0004_cloud_search.sql',import.meta.url),'utf8'));
+ sqlite.exec(readFileSync(new URL('./migrations/0008_scan_cities.sql',import.meta.url),'utf8'));
+ sqlite.prepare('INSERT INTO cloud_search_runs (date,instance_id,state,started_at) VALUES (?,?,?,?)').run('2026-12-01','run','running','2026-12-01T15:00:00Z');
+ const {token}=await(await call('/login','POST',{user:'Greg',code:'greg-test-code'})).json();
+ const data=await(await call('/review','GET',undefined,token)).json();
+ assert.equal(data.cloudRun.state,'failed');assert.equal(data.cloudRun.failureCode,'request_limit');assert.match(data.cloudRun.message,/Failed — request limit/);
+ assert.equal(data.cityActivity['San Diego'].running,false);assert.equal(sqlite.prepare('SELECT state FROM cloud_search_runs').get().state,'failed');sqlite.close();
+});

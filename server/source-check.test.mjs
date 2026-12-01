@@ -14,3 +14,8 @@ test('broken photos are removed without rejecting the listing or confusing acces
  const result=await checkGallery(['ok','missing','blocked'].map(s=>base+s),async url=>new Response('',{status:url.endsWith('missing')?404:url.endsWith('blocked')?403:200,headers:{'content-type':'image/jpeg'}}));
  assert.deepEqual(result.images,[base+'ok',base+'blocked']);assert.equal(result.removed,1);assert.equal(result.unverified,1);
 });
+test('request-limit failures are never disguised as missing photos or blocked sources',async()=>{
+ const fail=async()=>{throw Error('Too many subrequests by single Worker invocation');};
+ await assert.rejects(checkSourcePage(url,fail),/Too many subrequests/);
+ await assert.rejects(checkGallery(['https://www.furnishedfinder.com/_pdp_/545219/1/a.jpg'],fail),/Too many subrequests/);
+});
