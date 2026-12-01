@@ -402,3 +402,21 @@ test('note colors are validated and saved only for the signed-in user',async()=>
  assert.equal((await call('/settings','PUT',{noteColor:'blue'},token)).status,400);
  sqlite.close();
 });
+
+test('sessions persist for ninety days and renew on return without reviving expired sessions',async()=>{
+ const {call,sqlite}=fixture();
+ try {
+  const {token}=await (await call('/login','POST',{user:'Greg',code:'greg-test-code'})).json();
+  const expiry=()=>sqlite.prepare('SELECT expires_at FROM sessions').get().expires_at;
+  assert.ok(expiry()>Date.now()+89*86400000);
+  sqlite.prepare('UPDATE sessions SET expires_at=?').run(Date.now()+7*86400000);
+  assert.equal((await call('/workspace','GET',undefined,token)).status,200);
+  assert.ok(expiry()>Date.now()+89*86400000);
+  const renewed=expiry();
+  assert.equal((await call('/workspace','GET',undefined,token)).status,200);
+  assert.equal(expiry(),renewed);
+  sqlite.prepare('UPDATE sessions SET expires_at=?').run(Date.now()-1000);
+  assert.equal((await call('/workspace','GET',undefined,token)).status,401);
+  assert.ok(expiry()<Date.now());
+ } finally {sqlite.close();}
+});

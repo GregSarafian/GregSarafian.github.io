@@ -45,13 +45,13 @@ export default { async fetch(request,env,ctx) {
       let diff=0;for(let i=0;i<expected.length;i++)diff|=expected.charCodeAt(i)^actual.charCodeAt(i);
       if(diff||!user)throw error('Incorrect name or access code.',401);
       const token=crypto.randomUUID()+crypto.randomUUID();
-      await env.DB.prepare('INSERT INTO sessions (token_hash,expires_at,user_name) VALUES (?,?,?)').bind(await hash(token),Date.now()+30*86400000,user).run();
+      await env.DB.prepare('INSERT INTO sessions (token_hash,expires_at,user_name) VALUES (?,?,?)').bind(await hash(token),Date.now()+90*86400000,user).run();
       ctx.waitUntil(env.DB.batch([env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(Date.now()),env.DB.prepare('DELETE FROM rate_limits WHERE expires_at < ?').bind(Math.floor(Date.now()/1000))]));
       return json({token,user});
     }
     const token=request.headers.get('Authorization')?.replace(/^Bearer /,'')||'';
     const tokenHash=await hash(token);
-    const session=await env.DB.prepare('SELECT token_hash,user_name FROM sessions WHERE token_hash=? AND expires_at>?').bind(tokenHash,Date.now()).first();
+    const session=await env.DB.prepare('SELECT token_hash,user_name,expires_at FROM sessions WHERE token_hash=? AND expires_at>?').bind(tokenHash,Date.now()).first();
     if(!session||!users.includes(session.user_name))throw error('Sign in with your name and access code to continue.',401);
     const cityAccess=allowedCities(session.user_name),cityAccessJSON=JSON.stringify(cityAccess);
     const canAccess=city=>cityAccess.includes(city);
@@ -112,6 +112,8 @@ export default { async fetch(request,env,ctx) {
       await env.DB.prepare("UPDATE import_jobs SET state='dismissed',updated_at=? WHERE id=? AND user_name=?").bind(new Date().toISOString(),importJob[1],session.user_name).run();return json({ok:true});
     }
     if(path==='/api/workspace'&&request.method==='GET'){
+      if(session.expires_at<Date.now()+30*86400000)
+        await env.DB.prepare('UPDATE sessions SET expires_at=? WHERE token_hash=?').bind(Date.now()+90*86400000,tokenHash).run();
       const {results}=await env.DB.prepare('SELECT id,data,created_at FROM units ORDER BY created_at DESC').all();
       const settings=await env.DB.prepare('SELECT roommates,rent_split FROM settings WHERE id=1').first();
       const guests=Math.min(4,Math.max(1,(settings?.roommates ?? 0)+1));

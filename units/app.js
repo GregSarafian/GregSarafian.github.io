@@ -1,3 +1,5 @@
+import {loadSession,saveSession} from './session.js';
+import './browser-theme.js';
 import './gallery-polish.js';
 import {setupPhotoSwipe} from './photo-swipe.js';
 import './segmented-motion.js';
@@ -23,7 +25,7 @@ const cityIcons = { 'San Diego': 'san-diego', 'New York': 'new-york', 'San Franc
 const cityIcon = city => `<img class="city-art" src="/units/icons/${cityIcons[city]}.svg?v=3" alt="" width="32" height="32">`;
 const state = { units: [], guests: 'auto', city: 'San Diego', view: 'cards', reviewActivity: {}, connected: false, user: '', allowedCities: [], budget: {min: 0, max: null} };
 let api = localStorage.getItem('units-api') || window.UNITS_API;
-let token = sessionStorage.getItem('units-token') || '';
+let token = loadSession();
 let editing = null, viewing = null, map;
 let importJobs=[],importPoll,editingImport=null;
 let mapRenderVersion=0;
@@ -75,7 +77,7 @@ async function load() {
   } catch (error) {
     if(state.connected&&error.status!==401){notice(error.message);return;}
     state.connected = false; state.units=[]; state.user=''; $('#connection').textContent = 'Not connected';
-    if(error.status===401){token='';sessionStorage.removeItem('units-token');}
+    if(error.status===401){token='';saveSession('');}
     $('#login-message').textContent=error.message==='Failed to fetch'?'Unable to connect. Please try signing in again.':error.message;
     notice('');
   }
@@ -202,7 +204,7 @@ function clearMiniMaps() { for(const observer of miniObservers)observer.disconne
 function mapPreview(u) {
   const exact=Number.isFinite(u.lat)&&Number.isFinite(u.lng);
   const query=exact?`${u.lat},${u.lng}`:[u.address||u.neighborhood,u.city].filter(Boolean).join(', ');
-  return `<div class="photo-map"><div class="mini-map-canvas" data-map-unit="${escape(u.id)}" aria-label="Map of ${escape(query)}"><span class="mini-map-status">Loading map…</span></div><a class="photo-map-link" href="https://maps.apple.com/?q=${encodeURIComponent(query)}" target="_blank" rel="noopener noreferrer" aria-label="Open map of ${escape(query)}"></a></div>`;
+  return `<div class="photo-map"><div class="mini-map-canvas" data-map-unit="${escape(u.id)}" aria-label="Map of ${escape(query)}"><span class="mini-map-status" role="status" aria-label="Loading map"><span class="mini-map-spinner" aria-hidden="true"></span></span></div><a class="photo-map-link" href="https://maps.apple.com/?q=${encodeURIComponent(query)}" target="_blank" rel="noopener noreferrer" aria-label="Open map of ${escape(query)}"></a></div>`;
 }
 function previewLocation(u) {
   if(Number.isFinite(u.lat)&&Number.isFinite(u.lng))return Promise.resolve({lat:u.lat,lng:u.lng});
@@ -865,14 +867,14 @@ $('#login-form').onsubmit=async event=>{
   $('#login-message').textContent='';
   try {
     const data=await request('/login',{method:'POST',body:JSON.stringify({user:$('#login-user').value,code:$('#login-password').value})});
-    token=data.token;sessionStorage.setItem('units-token',token);localStorage.setItem('units-user',data.user);
+    token=data.token;saveSession(token);localStorage.setItem('units-user',data.user);
     $('#login-password').value='';await load();
     if(state.connected){$('#login-form').hidden=true;document.querySelectorAll('[data-login-user]').forEach(profile=>profile.setAttribute('aria-pressed','false'));$('#add').focus();}
   }catch(error){$('#login-message').textContent=error.message;$('#login-password').select();}
   finally{loginBusy=false;button.disabled=false;button.textContent='Sign In';document.querySelectorAll('[data-login-user]').forEach(profile=>profile.disabled=false);}
 };
-$('#settings-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const proposed=new URL($('#api-url').value);if(proposed.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(proposed.hostname))throw new Error('Use HTTPS for your server.');api=proposed.origin;const data=await request('/login',{method:'POST',body:JSON.stringify({user:$('#signin-user').value,code:$('#password').value})});token=data.token;state.user=data.user;localStorage.setItem('units-user',data.user);sessionStorage.setItem('units-token',token);localStorage.setItem('units-api',api);$('#password').value='';$('#settings').close();await load();}catch(error){$('#settings-message').textContent=error.message;}finally{button.disabled=false;}};
-$('#logout').onclick=async()=>{void request('/logout',{method:'POST'}).catch(()=>{});token='';clearTimeout(importPoll);importJobs=[];sessionStorage.removeItem('units-token');state.units=[];state.guests='auto';state.connected=false;state.user='';setMenuOpen(false);$('#settings').close();await load();};
+$('#settings-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const proposed=new URL($('#api-url').value);if(proposed.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(proposed.hostname))throw new Error('Use HTTPS for your server.');api=proposed.origin;const data=await request('/login',{method:'POST',body:JSON.stringify({user:$('#signin-user').value,code:$('#password').value})});token=data.token;state.user=data.user;localStorage.setItem('units-user',data.user);saveSession(token);localStorage.setItem('units-api',api);$('#password').value='';$('#settings').close();await load();}catch(error){$('#settings-message').textContent=error.message;}finally{button.disabled=false;}};
+$('#logout').onclick=async()=>{void request('/logout',{method:'POST'}).catch(()=>{});token='';clearTimeout(importPoll);importJobs=[];saveSession('');state.units=[];state.guests='auto';state.connected=false;state.user='';setMenuOpen(false);$('#settings').close();await load();};
 document.querySelectorAll('[data-switch-user]').forEach(button=>button.onclick=async()=>{
   if(button.dataset.switchUser===state.user)return;
   await $('#logout').onclick();
@@ -1077,7 +1079,10 @@ function arrangeFilters(){
  if(mobileFiltersMedia.matches){mobileControls.append(filterFields,sortFields);}
  else {mobileFilters.close();filterToolbar.insertBefore(filterFields,filterToolbar.querySelector('.views'));filterToolbar.insertBefore(sortFields,filterToolbar.querySelector('.views'));}
 }
-$('#mobile-filters-button').onclick=()=>{closeNavSearch();mobileFilters.showModal();};
+$('#mobile-filters-button').onclick=()=>{
+ closeNavSearch();mobileFilters.getAnimations().forEach(a=>a.cancel());mobileFilters.showModal();mobileFilters.scrollTop=0;
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)mobileFilters.animate([{transform:'translateY(100%)'},{transform:'translateY(0)'}],{duration:360,easing:'cubic-bezier(.22,.85,.25,1)'});
+};
 mobileFilters.addEventListener('click',event=>{if(event.target===mobileFilters){const r=mobileFilters.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)mobileFilters.close();}});
 mobileFilters.addEventListener('close',()=>{$('#budget-dialog').close();});
 mobileFiltersMedia.addEventListener('change',arrangeFilters);
