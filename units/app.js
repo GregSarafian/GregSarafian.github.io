@@ -1,3 +1,4 @@
+import './text-fades.js';
 import {rentDivisor} from './rent-split.js';
 import {TextMorph} from './vendor/torph/index.mjs';
 import {createOptimisticUpdates} from './optimistic.js?v=1';
