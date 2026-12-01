@@ -1762,3 +1762,5 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 /* Returning focus from an overlay must not tint the card or note content. */
 #results .card[data-open]:focus-visible { background-color:var(--surface); }
 .card-note .card-note-open:focus-visible { background:transparent; }
+
+.card-note.note-returning { scale:1; pointer-events:none; }

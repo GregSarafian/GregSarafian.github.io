@@ -463,7 +463,7 @@ const returningNoteSources=new WeakSet();
 function hideReaderSource(){
  document.querySelectorAll('[data-open-note]').forEach(node=>{
   const active=node.dataset.openNote===readingNote?.id&&node.dataset.noteAuthor===readingNote?.author;
-  if(active&&returningNoteSources.has(node)){for(const child of node.children)child.getAnimations().forEach(a=>a.cancel());returningNoteSources.delete(node);}
+  if(active&&returningNoteSources.has(node)){node.getAnimations().forEach(a=>a.cancel());for(const child of node.children)child.getAnimations().forEach(a=>a.cancel());node.classList.remove('note-returning');returningNoteSources.delete(node);}
   node.classList.toggle('note-in-flight',active);
  });
 }
@@ -570,11 +570,14 @@ function closeNoteReader(){
  if(!photo.hidden)photo.animate([photoStart,{opacity:0,transform:'translate(60px,100px) rotate(5deg) skew(-8deg) scale(.8)'}],{duration:260,easing:'ease-in',fill:'forwards'});
  if(visible){
   returningNoteSources.add(source);
+  // Keep the paper and its contents on one shared reveal timeline.
+  source.classList.remove('note-in-flight');source.classList.add('note-returning');
+  const paperReveal=source.animate([{opacity:.16},{opacity:1}],{delay:220,duration:480,easing:'cubic-bezier(.25,.1,.25,1)',fill:'both'});
   const reveals=[...source.children].map(child=>child.animate([
    {visibility:'visible',opacity:0,filter:'blur(1.5px)'},
    {visibility:'visible',opacity:1,filter:'blur(0px)'}
   ],{delay:220,duration:480,easing:'cubic-bezier(.25,.1,.25,1)',fill:'both'}));
-  Promise.all(reveals.map(a=>a.finished.catch(()=>{}))).then(()=>{reveals.forEach(a=>a.cancel());returningNoteSources.delete(source);});
+  Promise.all([paperReveal,...reveals].map(a=>a.finished.catch(()=>{}))).then(()=>{paperReveal.cancel();reveals.forEach(a=>a.cancel());source.classList.remove('note-returning');returningNoteSources.delete(source);});
  }
  // Reveal the destination text during the final 140ms of travel, without restarting at landing.
  stack.animate([{opacity:start.opacity},{opacity:0}],{delay:visible?220:0,duration:visible?140:360,easing:'ease-in-out',fill:'forwards'});
