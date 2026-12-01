@@ -1,3 +1,4 @@
+import {TextMorph} from './vendor/torph/index.mjs';
 import {createOptimisticUpdates} from './optimistic.js?v=1';
 import {setupNotifications} from './notifications.js?v=3';
 import {beginLoading,endLoading,finishLoading,mapLoading,setupMediaLoading,showWorkspace,listingSample} from './loading.js?v=2';
@@ -364,12 +365,18 @@ function extraAttributes(unit,expanded) {
     return `<span class="unit-attribute${item.specified?'':' attribute-unspecified'}${unavailable?' attribute-unavailable':''}"><span class="attribute-icon">${uiIcon(item.icon)}${badge}</span><span><span class="attribute-label">${escape(item.label)}</span>${value?`<span class="attribute-value">${escape(value)}</span>`:''}</span></span>`;
   }).join('');
 }
-let readingNote=null,readerClosing=null;
+let readingNote=null,readerClosing=null,noteTitleMorph=null;
+function updateNoteTitle(text,reset=false){
+ const heading=$('#note-reader-title');
+ if(reset){noteTitleMorph?.destroy();noteTitleMorph=null;heading.replaceChildren();}
+ if(!noteTitleMorph)noteTitleMorph=new TextMorph({element:heading,duration:320,ease:'cubic-bezier(.2,.8,.25,1)',respectReducedMotion:true});
+ noteTitleMorph.update(text);
+}
+$('#note-reader').addEventListener('close',()=>{noteTitleMorph?.destroy();noteTitleMorph=null;});
 function openNoteReader(unit,author,edit=false,draft){
  if(!edit&&!unit.notesBy?.[author])return;
  readingNote={id:unit.id,author,editing:false};
  const dialog=$('#note-reader'),photoURL=(unit.images?.length?unit.images:[unit.imageUrl]).map(safeLink).find(Boolean);
- $('#note-reader-title').textContent=author+"’s Note";
  $('#note-reader-listing').textContent=titleCase(unit.title);
  $('#note-reader-author').innerHTML=`<span class="like-profile" aria-hidden="true">${author==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':author==='Annie'?'<img src="/units/images/annie-avatar.png" alt="">':escape(author[0])}</span>`;
  $('#note-reader-text').value=draft??unit.notesBy?.[author]??'';
@@ -378,7 +385,7 @@ function openNoteReader(unit,author,edit=false,draft){
  photoButton.setAttribute('aria-label','Open listing: '+titleCase(unit.title));
  const image=photoButton.querySelector('img');if(photoURL)image.src=photoURL;else image.removeAttribute('src');
  image.onerror=()=>{photoButton.hidden=true;};
- if(!dialog.open)dialog.showModal();setNoteReaderEditing(edit);sizeNoteReader();
+ if(!dialog.open)dialog.showModal();setNoteReaderEditing(edit,true);sizeNoteReader();
  if(edit)$('#note-reader-text').focus({preventScroll:true});else $('#note-reader-close').focus({preventScroll:true});
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)$('#note-reader-stack').animate([{opacity:0,transform:'scale(.94) translateY(12px)'},{opacity:1,transform:'scale(1) translateY(0)'}],{duration:240,easing:'cubic-bezier(.2,.8,.25,1)'});
 }
@@ -402,10 +409,10 @@ $('#note-reader').addEventListener('pointerdown',event=>{noteBackdropPress=event
 $('#note-reader').addEventListener('click',event=>{if(noteBackdropPress&&event.target===event.currentTarget)void closeNoteReader();noteBackdropPress=false;});
 $('#note-reader-photo').onclick=async()=>{const id=readingNote?.id;await closeNoteReader();if(id)openDetails(id);};
 function sizeNoteReader(){const text=$('#note-reader-text');text.style.height='auto';text.style.height=Math.max(180,text.scrollHeight)+'px';}
-function setNoteReaderEditing(edit){
+function setNoteReaderEditing(edit,resetTitle=false){
  if(!readingNote)return;readingNote.editing=edit&&readingNote.author===state.user;
  const editing=readingNote.editing;
- $('#note-reader-title').textContent=editing?'Editing Note':readingNote.author+"’s Note";
+ updateNoteTitle(editing?'Editing Note':readingNote.author+"’s Note",resetTitle);
  $('#note-reader-text').readOnly=!editing;
  $('#note-reader-edit').hidden=editing||readingNote.author!==state.user;
  $('#note-reader-close').setAttribute('aria-label',editing?'Cancel editing':'Close note');
