@@ -1470,9 +1470,9 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 #note-reader-title { font-size:18px; line-height:1.3; }
 #note-reader-listing { margin:4px 0 0; font-size:12px; line-height:1.4; }
 .note-reader-controls { display:flex; align-items:center; gap:6px; flex:none; }
-#note-reader-edit { margin:0; padding:8px 16px; border:0; box-shadow:none; background:transparent; font-size:13px; }
+#note-reader-edit { margin:0; padding:8px 16px; border:0; box-shadow:none; background:rgb(80 53 16 / 7%); font-size:13px; }
 #note-reader-close,#note-reader-save { flex:none; display:grid; place-items:center; width:34px; height:34px; padding:8px; border:0; border-radius:50%; }
-#note-reader-close { border:0; box-shadow:none; background:transparent; }
+#note-reader-close { border:0; box-shadow:none; background:rgb(80 53 16 / 7%); }
 #note-reader-save { background:#503510; color:#fff0b0; box-shadow:0 1px 3px #50351022; }
 #note-reader-text { display:block; width:100%; margin:0; padding:0; border:0; border-radius:0; outline:none; box-shadow:none; background:transparent; color:#503510; resize:none; overflow:hidden; font-weight:400; }
 #note-reader-text[readonly] { cursor:default; }
