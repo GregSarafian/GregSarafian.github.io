@@ -802,6 +802,7 @@ button:not(.nav):not(.photo-arrow), .view-listing, .brand, .toolbar .filters sel
 #results .card > .listing-heading,
 #results .card > .unit-details,
 #results .card > .card-bottom { margin-left: 10px; margin-right: 10px; }
+#results .card > .card-bottom { margin-bottom: 10px; }
 
 .card-bottom .listing-actions .edit:is(:hover, :focus-visible) { color: var(--accent); }
 .card-bottom .listing-actions .like-button[aria-pressed="false"]:is(:hover, :focus-visible) { color: #ee8b95; }
