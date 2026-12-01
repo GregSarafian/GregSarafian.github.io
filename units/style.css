@@ -1520,3 +1520,14 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 }
 #results .card-bottom:has(.card-notes) > .card-notes { flex:0 0 auto; }
 #results .card-bottom:has(.card-notes) > .listing-actions { flex:0 0 auto; margin-top:auto; }
+
+/* Main photo and thumbnails share the top row with the rent/notes column. */
+.detail-columns { row-gap:28px; }
+.detail-columns > .detail-gallery { grid-column:1; grid-row:1; margin-bottom:0; min-width:0; }
+.detail-columns > .detail-body { grid-column:1; grid-row:2; }
+.detail-columns > .detail-summary { grid-column:2; grid-row:1 / span 2; }
+@media(max-width:760px) {
+ .detail-columns > .detail-gallery { order:0; width:100%; }
+ .detail-columns > .detail-summary { order:1; }
+ .detail-columns > .detail-body { order:2; }
+}

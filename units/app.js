@@ -229,8 +229,6 @@ function selectPhoto(gallery, next) {
   }
 }
 document.addEventListener('click',event=>{
-  const tile=event.target.closest('[data-detail-photo]');
-  if(tile){const gallery=tile.closest('.detail-gallery').querySelector('[data-gallery]');selectPhoto(gallery,Number(tile.dataset.detailPhoto));return;}
   const button=event.target.closest('[data-photo-step],.photo-thumbnails button');if(!button)return;
   const gallery=button.closest('[data-gallery]')||button.closest('.photo-thumbnails').previousElementSibling;
   selectPhoto(gallery,button.hasAttribute('data-photo-step')?Number(gallery.dataset.photoIndex)+Number(button.dataset.photoStep):Number(button.dataset.photoIndex));
@@ -494,8 +492,8 @@ function populateDetailContent(content,unit) {
   const amenities=[...attrs.children].slice(3).map(node=>node.outerHTML).join('');
   const link=safeLink(unit.url);
   content.innerHTML=`<header class="detail-heading"><div>${unit.sourceWarning?`<p class="source-warning">${escape(unit.sourceWarning)}</p>`:''}<p class="listing-availability"><span class="listing-highlight"${isAvailableNow(unit.available)?' data-listing-highlight="green"':''}>${escape(availabilityLabel(unit.available))}</span></p><h1>${escape(titleCase(unit.title))}</h1><p class="detail-location-label listing-location-line">${statusLockup(unit)}<span>${escape([unit.neighborhood,unit.city].filter(Boolean).join(', '))}</span></p></div>${photoLikeButton(unit)}</header>
-    <div class="detail-gallery${images.length<3?' detail-gallery-simple':''}"><div class="detail-gallery-main">${photo(unit)}${images.length>1?`<div class="photo-thumbnails" role="group" aria-label="Listing photos">${images.map((src,index)=>`<button type="button" data-photo-index="${index}" aria-label="Show photo ${index+1} of ${images.length}" aria-pressed="${index===0}"><img src="${escape(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></button>`).join('')}</div>`:''}</div>${images.length>=3?`<div class="detail-gallery-tiles">${images.slice(1,5).map((src,index)=>`<button type="button" data-detail-photo="${index+1}" aria-label="Show photo ${index+2} of ${images.length}"><img src="${escape(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></button>`).join('')}</div>`:''}</div>
-    <div class="detail-columns"><div class="detail-body">
+    <div class="detail-columns"><div class="detail-gallery detail-gallery-simple"><div class="detail-gallery-main">${photo(unit)}${images.length>1?`<div class="photo-thumbnails" role="group" aria-label="Listing photos">${images.map((src,index)=>`<button type="button" data-photo-index="${index}" aria-label="Show photo ${index+1} of ${images.length}" aria-pressed="${index===0}"><img src="${escape(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></button>`).join('')}</div>`:''}</div></div>
+    <div class="detail-body">
       <section class="detail-section detail-overview"><h2>${escape(unit.neighborhood||unit.city)}</h2><div class="unit-details detail-core">${core}</div></section>
       ${unit.sourceNotes?`<section class="detail-section"><h2>About this listing</h2><p class="detail-notes">${escape(unit.sourceNotes)}</p></section>`:''}
       <section class="detail-section"><h2>What this place offers</h2><div class="unit-details detail-amenities">${amenities}</div></section>
