@@ -1358,3 +1358,7 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 
 .city-icon-wrap { position: relative; display: inline-flex; flex: 0 0 auto; }
 .top-nav .city-review-badge { top: -5px; right: -6px; bottom: auto; z-index: 1; }
+
+/* Keep a listing's progress beside its location, with no default-status label. */
+.listing-location-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.listing-status-lockup { display: inline-flex; align-items: center; flex-shrink: 0; padding: 2px 7px; border-radius: 999px; background: var(--selected); color: var(--secondary); font-size: 11px; font-weight: 500; line-height: 1.4; white-space: nowrap; }
