@@ -2,7 +2,7 @@ import {createOptimisticUpdates} from './optimistic.js?v=1';
 import {setupNotifications} from './notifications.js?v=3';
 import {beginLoading,endLoading,finishLoading,mapLoading,setupMediaLoading,showWorkspace,listingSample} from './loading.js?v=2';
 import { titleCase } from './listing-title.js';
-import {setupReview} from './review.js?v=18';
+import {setupReview} from './review.js?v=19';
 import { isAvailableNow } from './listing-status.js';
 import { syncListingHighlights, resetListingHighlights } from './listing-highlights.js?v=3';
 import { standardizedAttributes } from './attributes.js?v=3';

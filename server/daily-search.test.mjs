@@ -120,3 +120,11 @@ test('Austin exact location does not require a named neighborhood; apartment syn
  assert.equal(candidate(input,now).unit.city,'Austin');
  input.unit.attributes.push({kind:'policy',label:'Unit type',value:'Private room in apartment'});assert.throws(()=>candidate(input,now),/Private rooms/);
 });
+
+test('San Diego accepts four and five bedrooms at their rent caps and rejects over-budget units',()=>{
+ for(const beds of [4,5]){
+  const input=sample();input.unit.beds=beds;input.unit.price=beds*2000;input.evidence.beds=`${beds} bedrooms`;input.evidence.price=`$${beds*2000} monthly`;
+  assert.equal(candidate(input,now).unit.price,beds*2000);
+  input.unit.price++;assert.throws(()=>candidate(input,now),/budget/);
+ }
+});

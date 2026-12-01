@@ -4,8 +4,8 @@ import {checkGallery} from './source-check.mjs';
 import {SEARCH_SOURCES,searchSource} from './search-sources.mjs';
 import {canonicalListing, researchListing} from './research-import.mjs';
 import {candidate, searchProfile} from './daily-search.mjs';
-export const SEARCH_TRACKS = ['Mission Beach, Pacific Beach, Bird Rock, La Jolla','Del Mar, Solana Beach, Cardiff-by-the-Sea','Encinitas, Leucadia, Carlsbad'].flatMap(area=>['studio or 1 bedroom','2 bedrooms','3 or more bedrooms'].map(beds=>({area,beds,domain:'furnishedfinder.com'})));
-SEARCH_TRACKS.push(...SEARCH_SOURCES.slice(1,8).map(source=>({domain:source.domain,area:searchProfile.neighborhoods.join(', '),beds:'all bedroom counts; include studios, 1, 2, 3 and 4+ bedrooms'})));
+export const SEARCH_TRACKS = ['Mission Beach, Pacific Beach, Bird Rock, La Jolla','Del Mar, Solana Beach, Cardiff-by-the-Sea','Encinitas, Leucadia, Carlsbad'].flatMap(area=>['studio or 1 bedroom','2 bedrooms','3 bedrooms','4 bedrooms','5 bedrooms'].map(beds=>({area,beds,domain:'furnishedfinder.com'})));
+SEARCH_TRACKS.push(...SEARCH_SOURCES.slice(1,8).map(source=>({domain:source.domain,area:searchProfile.neighborhoods.join(', '),beds:'all bedroom counts; explicitly include studios, 1, 2, 3, 4 and 5 bedrooms'})));
 export function tracksFor(profile){return profile.city==='San Diego'?SEARCH_TRACKS:profile.sources.flatMap(domain=>['studio or 1 bedroom','2 bedrooms'].map(beds=>({domain,area:'Austin, Texas: within 2 miles of the Lady Bird Lake shoreline; '+profile.neighborhoods.join(', '),beds,city:profile.city})));}
 export function chicagoDate(now=new Date()){return new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).format(now);}
 export function isSearchTime(now){return Number(new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',hour:'2-digit',hourCycle:'h23'}).format(now))===9;}

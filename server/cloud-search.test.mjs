@@ -7,7 +7,7 @@ test('cloud schedule selects 9am Chicago across DST and keeps local dates',()=>{
  assert.equal(isSearchTime(new Date('2026-11-30T14:00:00Z')),false);
  assert.equal(isSearchTime(new Date('2026-07-01T14:00:00Z')),true);
  assert.equal(isSearchTime(new Date('2026-07-01T15:00:00Z')),false);
- assert.equal(SEARCH_TRACKS.length,16);
+ assert.equal(SEARCH_TRACKS.length,22);
 });
 test('discovery only accepts exact property URLs actually observed by search',()=>{
  const url='https://www.furnishedfinder.com/property/123_1';
@@ -66,4 +66,11 @@ test('Austin searches broader unfurnished sources without altering San Diego tra
   assert.equal(JSON.parse(request.input).criteria.maxLakeMiles,2);
   return Response.json({status:'completed',output:[{type:'message',content:[{type:'output_text',text:'{"urls":[],"notes":""}'}]}]});
 });
+});
+
+test('San Diego explicitly searches four- and five-bedroom homes in each coastal area',()=>{
+ const furnished=SEARCH_TRACKS.filter(track=>track.domain==='furnishedfinder.com');
+ for(const area of new Set(furnished.map(track=>track.area))){
+  for(const beds of ['4 bedrooms','5 bedrooms'])assert.ok(furnished.some(track=>track.area===area&&track.beds===beds));
+ }
 });

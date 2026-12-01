@@ -69,7 +69,7 @@ export class RentalSearch extends WorkflowEntrypoint {
      for(const url of result.urls||[])if(!seen.includes(url))found.add(url);
     }
    }
-   // At most 16 discovery calls and 32 verification calls; no automatic retries of paid calls.
+   // At most 22 San Diego (12 Austin) discovery calls and 32 verification calls; no automatic retries of paid calls.
    const urls=targets?targets.filter(url=>!seen.includes(url)):fairLeads(groups,32);
    for(let offset=0;offset<urls.length;offset+=3){
     const batch=urls.slice(offset,offset+3);
