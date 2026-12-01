@@ -1724,3 +1724,6 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 }
 #note-reader .note-reader-controls > button { flex-shrink:0; }
 #note-reader .note-reader-controls:has(#note-reader-edit[hidden]) { width:34px; flex-basis:34px; }
+
+/* Preserve the source layout, but never paint both note versions together. */
+.card-note.note-in-flight { visibility:hidden; }

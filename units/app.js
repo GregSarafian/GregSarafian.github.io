@@ -458,6 +458,14 @@ function extraAttributes(unit,expanded) {
 }
 let readingNote=null,readerClosing=null,noteTitleMorph=null;
 const noteActionMorphs=new Map();
+function hideReaderSource(){
+ document.querySelectorAll('[data-open-note]').forEach(node=>{
+  node.classList.toggle('note-in-flight',node.dataset.openNote===readingNote?.id&&node.dataset.noteAuthor===readingNote?.author);
+ });
+}
+function restoreReaderSource(){
+ document.querySelectorAll('.note-in-flight').forEach(node=>node.classList.remove('note-in-flight'));
+}
 function updateNoteTitle(text,reset=false){
  const heading=$('#note-reader-title');
  if(reset){noteTitleMorph?.destroy();noteTitleMorph=null;heading.replaceChildren();}
@@ -465,6 +473,7 @@ function updateNoteTitle(text,reset=false){
  noteTitleMorph.update(text);
 }
 $('#note-reader').addEventListener('close',()=>{
+ restoreReaderSource();
  noteTitleMorph?.destroy();noteTitleMorph=null;
  for(const morph of noteActionMorphs.values())morph.destroy();noteActionMorphs.clear();
  $('#note-reader-photo').getAnimations().forEach(animation=>animation.cancel());
@@ -505,9 +514,10 @@ async function openNoteReader(unit,author,edit=false,draft,source){
   sizeNoteReader();dialog.scrollTop=0;
   const target=stack.getBoundingClientRect();
   const start=origin?`translate(${origin.left-target.left}px,${origin.top-target.top}px) scale(${origin.width/target.width},${origin.height/target.height})`:'translateY(18px) scale(.96)';
+  hideReaderSource();
   stack.style.visibility='';
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
-   stack.animate([{opacity:.35,transform:start},{opacity:1,transform:'translate(0,0) scale(1)'}],{duration:380,easing:'cubic-bezier(.22,.85,.25,1)'});
+   stack.animate([{opacity:1,transform:start},{opacity:1,transform:'translate(0,0) scale(1)'}],{duration:380,easing:'cubic-bezier(.22,.85,.25,1)'});
    if(!photoButton.hidden)photoButton.animate([
     {opacity:0,transform:'translate(60px,100px) rotate(5deg) skew(-8deg) scale(.8)'},
     {opacity:1,transform:'translate(0,0) rotate(-12deg) skew(0deg) scale(1)'}
@@ -518,7 +528,12 @@ async function openNoteReader(unit,author,edit=false,draft,source){
 function closeNoteReader(){
  if(readerClosing)return readerClosing;
  const dialog=$('#note-reader'),stack=$('#note-reader-stack');if(!dialog.open)return Promise.resolve();
- const finish=()=>{dialog.close();dialog.classList.remove('note-closing');readerClosing=null;};
+ const finish=()=>{
+  // Remove the moving layer before restoring the original in the same frame.
+  dialog.close();restoreReaderSource();
+  stack.getAnimations().forEach(animation=>animation.cancel());
+  dialog.classList.remove('note-closing');readerClosing=null;
+ };
  if(matchMedia('(prefers-reduced-motion: reduce)').matches){finish();return Promise.resolve();}
  dialog.style.setProperty('--note-backdrop-from',getComputedStyle(dialog,'::backdrop').backgroundColor);dialog.classList.add('note-closing');
  const current=getComputedStyle(stack),start={opacity:current.opacity,transform:current.transform};
@@ -531,7 +546,7 @@ function closeNoteReader(){
  const photo=$('#note-reader-photo'),photoStyle=getComputedStyle(photo),photoStart={opacity:photoStyle.opacity,transform:photoStyle.transform};
  photo.getAnimations().forEach(a=>a.cancel());
  if(!photo.hidden)photo.animate([photoStart,{opacity:0,transform:'translate(60px,100px) rotate(5deg) skew(-8deg) scale(.8)'}],{duration:260,easing:'ease-in',fill:'forwards'});
- readerClosing=stack.animate([start,{opacity:visible?.35:0,transform:end}],{duration:360,easing:'cubic-bezier(.4,0,.2,1)',fill:'both'}).finished.catch(()=>{}).then(()=>{stack.getAnimations().forEach(animation=>animation.cancel());finish();});
+ readerClosing=stack.animate([start,{opacity:visible?1:0,transform:end}],{duration:360,easing:'cubic-bezier(.4,0,.2,1)',fill:'both'}).finished.catch(()=>{}).then(finish);
  return readerClosing;
 }
 document.addEventListener('click',event=>{
@@ -580,7 +595,7 @@ function cardNotes(unit) {
   const authors=['Greg','Annie','John','Mia'].filter(name=>unit.notesBy?.[name]);
   if(!authors.length)return '';
   return `<div class="card-notes">${authors.map(name=>{
-    return `<div class="card-note" data-open-note="${escape(unit.id)}" data-note-author="${escape(name)}" data-note-color="${noteColor(name)}"><div class="card-note-header"><span class="card-note-author"><span class="like-profile" aria-hidden="true">${name==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':name==='Annie'?'<img src="/units/images/annie-avatar.png" alt="">':name[0]}</span>${escape(name)}</span></div><button type="button" class="card-note-open" aria-label="Open ${escape(name)}’s note"><span class="card-note-text">${escape(unit.notesBy[name])}</span></button></div>`;
+    return `<div class="card-note${$('#note-reader').open&&readingNote?.id===unit.id&&readingNote.author===name?' note-in-flight':''}" data-open-note="${escape(unit.id)}" data-note-author="${escape(name)}" data-note-color="${noteColor(name)}"><div class="card-note-header"><span class="card-note-author"><span class="like-profile" aria-hidden="true">${name==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':name==='Annie'?'<img src="/units/images/annie-avatar.png" alt="">':name[0]}</span>${escape(name)}</span></div><button type="button" class="card-note-open" aria-label="Open ${escape(name)}’s note"><span class="card-note-text">${escape(unit.notesBy[name])}</span></button></div>`;
   }).join('')}</div>`;
 }
 function statusLockup(unit) {
