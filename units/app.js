@@ -1,3 +1,4 @@
+import {openSheet,closeSheet} from './mobile-overlays.js';
 import {loadSession,saveSession} from './session.js';
 import './browser-theme.js';
 import './gallery-polish.js';
@@ -10,14 +11,14 @@ import {createOptimisticUpdates} from './optimistic.js?v=1';
 import {setupNotifications} from './notifications.js?v=3';
 import {beginLoading,endLoading,finishLoading,mapLoading,setupMediaLoading,showWorkspace,listingSample} from './loading.js?v=3';
 import { titleCase } from './listing-title.js';
-import {setupReview} from './review.js?v=20';
+import {setupReview} from './review.js?v=21';
 import { isAvailableNow } from './listing-status.js';
 import { syncListingHighlights, resetListingHighlights } from './listing-highlights.js?v=4';
-import { standardizedAttributes, notableAttribute } from './attributes.js?v=4';
+import { standardizedAttributes, notableAttribute } from './attributes.js?v=5';
 import { resolveMapLocations, groupMapLocations, neighborhoodLocation, neighborhoodRadius } from './map-locations.js?v=2';
 import { appleMaps, appleGeocode, appleMapOptions, neighborhoodOverlay } from './apple-maps.js?v=3';
 import { budgetBounds, withinBudget, budgetHistogram } from './budget.js';
-const uiIcon = name => `<svg class="ui-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="/units/icons/ui.svg?v=11#${name}"></use></svg>`;
+const uiIcon = name => `<svg class="ui-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="/units/icons/ui.svg?v=12#${name}"></use></svg>`;
 const $ = s => document.querySelector(s);
 const cities = ['San Diego', 'New York', 'San Francisco', 'Hawaii', 'Austin'];
 const cityShortNames = { 'San Diego': 'SD', 'New York': 'NYC', 'San Francisco': 'SF', 'Mexico City': 'CDMX', 'Hawaii': 'HI', 'Austin': 'ATX' };
@@ -359,7 +360,7 @@ document.addEventListener('click',event=>{
  }
  void optimistic.set({key:'like:'+id+':'+user,value:liked,read:()=>!!unit.likedBy?.[user],
   write:value=>{const current=state.units.find(u=>u.id===id);if(!current)return;current.likedBy={...current.likedBy,[user]:value};
-   document.querySelectorAll('[data-like]').forEach(b=>{if(b.dataset.like!==id)return;b.setAttribute('aria-pressed',String(value));if(b.classList.contains('photo-like-button'))b.innerHTML=photoLikeContent(current);else b.querySelector('.ui-icon use')?.setAttribute('href','/units/icons/ui.svg?v=11#'+(value?'heart.fill':'heart'));});
+   document.querySelectorAll('[data-like]').forEach(b=>{if(b.dataset.like!==id)return;b.setAttribute('aria-pressed',String(value));if(b.classList.contains('photo-like-button'))b.innerHTML=photoLikeContent(current);else b.querySelector('.ui-icon use')?.setAttribute('href','/units/icons/ui.svg?v=12#'+(value?'heart.fill':'heart'));});
    document.querySelectorAll('[data-liked-by]').forEach(node=>{if(node.dataset.likedBy===id)node.innerHTML=likedProfiles(current);});
    if($('#liked-filter').value)render();
   },save:async value=>{const result=await request('/units/'+id+'/like',{method:'PUT',body:JSON.stringify({liked:value})});return !!result.likedBy?.[user];}
@@ -801,7 +802,7 @@ function openEditor(id) {
   $('#import').disabled=false;$('#import-evidence').replaceChildren();
   $('#editor-title').textContent=id?'Edit unit':'Add a unit'; $('#delete').hidden=!id; $('#form-error').textContent=''; $('#import-message').textContent='Paste a listing to import details, or enter everything below.'; $('#editor').showModal();
 }
-document.addEventListener('click', async e=>{ const city=e.target.closest('[data-city]'), edit=e.target.closest('[data-edit]'), view=e.target.closest('[data-view]'); if(city){state.city=city.dataset.city;$('#neighborhood').value='';render();void refreshReview();} if(edit){if($('#unit-detail').open)await closeDetails();openEditor(edit.dataset.edit);} const listing=e.target.closest('[data-open]'); if(listing&&!e.target.closest('a,button,input,select,.photo-map,.card-note'))openDetails(listing.dataset.open,listing); if(view){state.view=view.dataset.view;render();} if(e.target.closest('.close')){const dialog=e.target.closest('dialog');if(dialog.id==='unit-detail')void closeDetails();else if(dialog.id==='note-dialog')void closeNoteDialog();else dialog.close();} });
+document.addEventListener('click', async e=>{ const city=e.target.closest('[data-city]'), edit=e.target.closest('[data-edit]'), view=e.target.closest('[data-view]'); if(city){state.city=city.dataset.city;$('#neighborhood').value='';render();void refreshReview();} if(edit){if($('#unit-detail').open)await closeDetails();openEditor(edit.dataset.edit);} const listing=e.target.closest('[data-open]'); if(listing&&!e.target.closest('a,button,input,select,.photo-map,.card-note'))openDetails(listing.dataset.open,listing); if(view){state.view=view.dataset.view;render();} if(e.target.closest('.close')){const dialog=e.target.closest('dialog');if(dialog.id==='unit-detail')void closeDetails();else if(dialog.id==='note-dialog')void closeNoteDialog();else if(['mobile-filters-dialog','review-dialog'].includes(dialog.id))void closeSheet(dialog);else dialog.close();} });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-open]')){e.preventDefault();openDetails(e.target.dataset.open,e.target);}});
 for(const id of ['neighborhood','beds','status','liked-filter','search','sort']) $('#'+id).addEventListener('input',render);
 let budgetCeiling=10000;
@@ -1047,7 +1048,7 @@ searchClose.id='nav-search-close';searchClose.type='button';searchClose.setAttri
 let searchOpen=false,searchMotion=0;
 function positionNavSearch(){
  const brand=searchNav.querySelector('.brand').getBoundingClientRect(),nav=searchNav.getBoundingClientRect();
- searchPanel.style.left=(brand.right-nav.left+24)+'px';
+ searchPanel.style.left=matchMedia('(max-width:600px)').matches?'12px':(brand.right-nav.left+24)+'px';
 }
 function setNavSearch(open){
  const version=++searchMotion;searchOpen=open;searchButton.setAttribute('aria-expanded',String(open));
@@ -1080,10 +1081,9 @@ function arrangeFilters(){
  else {mobileFilters.close();filterToolbar.insertBefore(filterFields,filterToolbar.querySelector('.views'));filterToolbar.insertBefore(sortFields,filterToolbar.querySelector('.views'));}
 }
 $('#mobile-filters-button').onclick=()=>{
- closeNavSearch();mobileFilters.getAnimations().forEach(a=>a.cancel());mobileFilters.showModal();mobileFilters.scrollTop=0;
- if(!matchMedia('(prefers-reduced-motion: reduce)').matches)mobileFilters.animate([{transform:'translateY(100%)'},{transform:'translateY(0)'}],{duration:360,easing:'cubic-bezier(.22,.85,.25,1)'});
+ closeNavSearch();openSheet(mobileFilters);
 };
-mobileFilters.addEventListener('click',event=>{if(event.target===mobileFilters){const r=mobileFilters.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)mobileFilters.close();}});
+mobileFilters.addEventListener('click',event=>{if(event.target===mobileFilters){const r=mobileFilters.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)void closeSheet(mobileFilters);}});
 mobileFilters.addEventListener('close',()=>{$('#budget-dialog').close();});
 mobileFiltersMedia.addEventListener('change',arrangeFilters);
 arrangeFilters();

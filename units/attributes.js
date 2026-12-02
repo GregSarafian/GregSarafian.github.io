@@ -69,6 +69,20 @@ const definitions = [
  ['vehicles','Maximum vehicles','vehicles',/^(max vehicles|vehicles)$/i],
  ['rules','House rules','rules',/^house rules$/i]
 ];
+// Source-specific labels keep their wording, but receive a meaningful symbol.
+const extraIcons=[
+ [/bbq|barbecue|grill/i,'grill'],[/bathtub/i,'bath'],[/shower|rain shower/i,'shower'],
+ [/linen|pillow|blanket|comfort/i,'linens'],[/soap|conditioner|shampoo|toiletr/i,'toiletries'],
+ [/book|reading/i,'books'],[/cable tv|entertainment/i,'tv'],[/carbon monoxide/i,'co-detector'],
+ [/clothing|storage/i,'storage'],[/cooling/i,'ac'],[/parking/i,'parking'],[/dryer|washer/i,'laundry'],
+ [/essentials/i,'essentials'],[/camera/i,'camera'],[/fire pit/i,'fire-pit'],[/hanger/i,'hanger'],
+ [/hot water/i,'hot-water'],[/housekeeping|cleaning/i,'cleaning'],[/kitchen|appliance/i,'kitchen'],
+ [/lease|minimum stay/i,'calendar'],[/occupant/i,'people'],[/vehicle/i,'vehicles'],[/payment/i,'fee'],
+ [/dining/i,'table'],[/pool table/i,'pool-table'],[/property type|rental type/i,'building'],
+ [/safety/i,'shield'],[/check-in/i,'key'],[/service/i,'service'],[/sleeping/i,'bed'],
+ [/smoke alarm/i,'smoke-detector'],[/sound|speaker/i,'sound']
+];
+export function attributeIcon(label,kind){return extraIcons.find(([pattern])=>pattern.test(label))?.[1]||(kind==='fee'?'fee':'feature');}
 const unknown=/^(unknown|not specified|not listed|unverified|n\/?a)?$/i;
 function normalize(def,item) {
  const label=item.label.trim(),value=item.value.trim(),key=def[0];
@@ -172,7 +186,7 @@ export function standardizedAttributes(unit) {
   if(def?.[0]==='accessibility'&&/^stairs at entrance and\/or inside$/i.test(item.value))def=definitions.find(d=>d[0]==='stairs');
   if(def?.[0]==='curtains'&&/^room[- ]darkening shades$/i.test(item.value))def=definitions.find(d=>d[0]==='shades');
   // Preserve source-specific extras without inventing a known category.
-  def ||= ['other:'+item.label.toLowerCase(),item.label,item.kind==='fee'?'fee':'detail',/.^/];
+  def ||= ['other:'+item.label.toLowerCase(),item.label,attributeIcon(item.label,item.kind),/.^/];
   const value=normalize(def,item);if(value===null)continue;
   const previous=rows.get(def[0]);
   if(previous?.specified) {

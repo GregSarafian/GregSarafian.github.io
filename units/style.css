@@ -944,7 +944,7 @@ dialog { overscroll-behavior: contain; }
   #detail-edit { margin-left: auto; min-height: 44px; }
   .detail-view-content { padding: 16px 16px max(24px, env(safe-area-inset-bottom)); }
   .detail-view-content .unit-photo { height: auto; aspect-ratio: 4 / 3; min-height: 0; }
-  dialog:not(#unit-detail):not(#budget-dialog) { width: calc(100vw - 24px); max-height: calc(100dvh - 24px); padding: 20px; }
+  dialog:not(#unit-detail):not(#budget-dialog):not(#mobile-filters-dialog):not(#review-dialog) { width: calc(100vw - 24px); max-height: calc(100dvh - 24px); padding: 20px; }
   dialog input:not([type=range]), dialog select, dialog button, .count-buttons button { min-height: 44px; }
   .count-buttons { flex-wrap: wrap; }
   .import-row input { min-width: 0; }
@@ -1834,3 +1834,21 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 .mini-map-spinner { width:18px; height:18px; border:2px solid rgb(0 0 0 / 16%); border-top-color:#666; border-radius:50%; animation:mini-map-spin 750ms linear infinite; }
 @keyframes mini-map-spin { to { transform:rotate(360deg); } }
 @media(prefers-reduced-motion:reduce) { .mini-map-spinner { animation-duration:1600ms; } }
+
+/* Shared mobile sheets fill the viewport, including beneath the action row. */
+#review-dialog #scan-now { background:var(--text); color:var(--surface); border:0; border-radius:999px; padding:10px 20px; font-size:14px; font-weight:550; min-height:44px; box-shadow:none; }
+@media(max-width:600px) {
+ #mobile-filters-dialog,#review-dialog { position:fixed; inset:0; margin:0; width:100%; max-width:none; height:100dvh; max-height:none; box-sizing:border-box; border:0; border-radius:20px 20px 0 0; padding:20px 20px max(20px,env(safe-area-inset-bottom)); background:var(--surface); overflow-y:auto; overscroll-behavior:contain; }
+ #unit-detail .detail-panel { border-radius:20px 20px 0 0; }
+ #unit-detail .detail-toolbar .close { background:var(--control); box-shadow:var(--control-shadow); border:0; color:var(--text); }
+ #review-dialog .scan-heading > .close { width:44px; min-width:44px; max-width:44px; height:44px; min-height:44px; max-height:44px; padding:12px; background:var(--control); color:var(--text); }
+ #mobile-filters-dialog .dialog-actions { bottom:-20px; padding-bottom:max(20px,env(safe-area-inset-bottom)); }
+ .top-nav .brand { transition:opacity 200ms ease; }
+ .top-nav.nav-search-active .brand { opacity:0; pointer-events:none; }
+ #nav-search-panel { left:12px; right:12px; max-width:none; }
+ #note-reader #note-reader-edit,#note-reader #note-reader-close { height:44px; min-height:44px; max-height:44px; }
+ #note-reader:not(.is-editing) #note-reader-close { width:44px; min-width:44px; max-width:44px; }
+ #note-reader .note-reader-controls { width:154px; flex-basis:154px; }
+ #note-reader .note-reader-controls:has(#note-reader-edit[hidden]) { width:44px; flex-basis:44px; }
+ #note-reader { overscroll-behavior:contain; }
+}

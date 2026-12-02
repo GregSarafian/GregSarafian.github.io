@@ -1,3 +1,4 @@
+import {openSheet} from './mobile-overlays.js';
 import {beginLoading,finishLoading,endLoading} from './loading.js?v=2';
 import { titleCase } from './listing-title.js';
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -45,7 +46,7 @@ export function setupReview(request,onSaved,getCity=()=> 'San Diego',isSignedIn=
   }).join(''):'';
   finishLoading(body,html+(data.lastRun?`<details class="scan-report"><summary>Scan details</summary><p>${escape(data.lastRun.summary)}</p>${(data.lastRun.blindSpots||[]).map(s=>`<p>${escape(s)}</p>`).join('')}</details>`:''));
  }
- button.onclick=async()=>{dialog.showModal();beginLoading(body,'<article class="review-card"><h3>Listing to review</h3><p>Neighborhood · Bedrooms · Bathrooms</p><div class="review-photo skullet-block" style="height:220px"></div><p>Availability and listing details</p></article>','Loading listings to review');status.textContent='Loading…';try{await refresh(true);}catch(error){endLoading(body);status.textContent=error.message;}};
+ button.onclick=async()=>{openSheet(dialog);beginLoading(body,'<article class="review-card"><h3>Listing to review</h3><p>Neighborhood · Bedrooms · Bathrooms</p><div class="review-photo skullet-block" style="height:220px"></div><p>Availability and listing details</p></article>','Loading listings to review');status.textContent='Loading…';try{await refresh(true);}catch(error){endLoading(body);status.textContent=error.message;}};
  body.addEventListener('click',async event=>{
   const target=event.target.closest('[data-review-action]');if(!target)return;
   const id=target.dataset.reviewId,action=target.dataset.reviewAction,candidate=candidates.find(c=>c.id===id);if(!candidate||pending.has(id))return;
