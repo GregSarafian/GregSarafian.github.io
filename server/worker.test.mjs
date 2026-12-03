@@ -420,3 +420,23 @@ test('sessions persist for ninety days and renew on return without reviving expi
   assert.ok(expiry()<Date.now());
  } finally {sqlite.close();}
 });
+
+test('archive and restore retain the listing, notes, likes and edits, with city access enforced',async()=>{
+ const {call,sqlite}=fixture();
+ try{
+  const {token}=await(await call('/login','POST',{user:'Greg',code:'greg-test-code'})).json();
+  const {id}=await(await call('/units','POST',unit,token)).json();
+  sqlite.prepare("UPDATE units SET data=json_set(data,'$.notesBy',json(?),'$.likedBy',json(?)) WHERE id=?").run(JSON.stringify({Greg:'Keep this note'}),JSON.stringify({Annie:true}),id);
+  assert.equal((await call('/units/'+id+'/archive','PUT',{archived:'yes'},token)).status,400);
+  assert.equal((await call('/units/'+id+'/archive','PUT',{archived:true},token)).status,200);
+  const read=async()=> (await(await call('/workspace','GET',undefined,token)).json()).units.find(u=>u.id===id);
+  let saved=await read();assert.equal(saved.archived,true);assert.equal(saved.notesBy.Greg,'Keep this note');assert.equal(saved.likedBy.Annie,true);
+  assert.equal((await call('/units/'+id,'PUT',{title:'Updated title'},token)).status,200);
+  assert.equal((await read()).archived,true);
+  assert.equal((await call('/units/'+id+'/archive','PUT',{archived:false},token)).status,200);
+  saved=await read();assert.equal(saved.archived,false);assert.equal(saved.notesBy.Greg,'Keep this note');assert.equal(saved.likedBy.Annie,true);
+  const austin=await(await call('/units','POST',{...unit,city:'Austin'},token)).json();
+  const annie=await(await call('/login','POST',{user:'Annie',code:'annie-test-code'})).json();
+  assert.equal((await call('/units/'+austin.id+'/archive','PUT',{archived:true},annie.token)).status,404);
+ }finally{sqlite.close();}
+});

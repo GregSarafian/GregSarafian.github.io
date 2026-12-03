@@ -1861,3 +1861,15 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
  #detail-delete { min-height:44px; padding:9px 12px; }
  #detail-nav-summary { overflow:hidden; }
 }
+
+#archive-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0 0 24px; }
+#archive-heading[hidden] { display:none; }
+#archive-heading h1 { margin:0; font-size:24px; letter-spacing:-.03em; }
+#archive-back,#detail-archive { white-space:nowrap; }
+#menu #archive-button { color:var(--text); }
+@media(max-width:600px) {
+ #archive-heading { align-items:flex-start; gap:12px; }
+ #archive-heading h1 { font-size:20px; }
+ #detail-archive { min-height:44px; padding:9px 10px; }
+ #unit-detail .detail-nav-actions { gap:4px; }
+}

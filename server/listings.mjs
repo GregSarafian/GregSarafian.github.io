@@ -9,6 +9,8 @@ export function validateUnit(input) {
   if(input.lastResearchedAt)out.lastResearchedAt=String(input.lastResearchedAt).slice(0,30);
   if(input.liked!==undefined&&typeof input.liked!=='boolean')throw new Error('Invalid liked value.');
   out.liked=input.liked??false;
+  if(input.archived!==undefined&&typeof input.archived!=='boolean')throw new Error('Invalid archived value.');
+  out.archived=input.archived??false;
   for (const [key, max] of Object.entries({ title:200, city:100, neighborhood:100, address:300, url:2000, imageUrl:2000, status:30, notes:5000, sourceNotes:5000, sourceWarning:500, available:10 })) {
     if (input[key] != null && typeof input[key] !== 'string') throw new Error(`Invalid ${key}.`);
     out[key] = (input[key] || '').trim();

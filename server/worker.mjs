@@ -258,6 +258,13 @@ export default { async fetch(request,env,ctx) {
       if(fresh&&(fresh.meta?.changes??fresh.changes))ctx.waitUntil(notifyActivity(env,'like',session.user_name,{...unit,id:like[1]}).catch(()=>console.warn('Activity notification delivery failed.')));
       return json({liked,likedBy:unit.likedBy});
     }
+    const archive=path.match(/^\/api\/units\/([\w-]+)\/archive$/);
+    if(archive&&request.method==='PUT'){
+      const {archived}=await body(request);if(typeof archived!=='boolean')throw error('Invalid archived value.');
+      const result=await env.DB.prepare("UPDATE units SET data=json_set(data,'$.archived',json(?)) WHERE id=? AND json_extract(data,'$.city') IN (SELECT value FROM json_each(?))").bind(JSON.stringify(archived),archive[1],cityAccessJSON).run();
+      if(!(result.meta?.changes??result.changes))throw error('Unit not found.',404);
+      return json({archived});
+    }
     const match=path.match(/^\/api\/units\/([\w-]+)$/);
     if(match&&['PUT','DELETE'].includes(request.method)){
       const row=await env.DB.prepare('SELECT id,data FROM units WHERE id=?').bind(match[1]).first();if(!row)throw error('Unit not found.',404);assertCity(JSON.parse(row.data).city);

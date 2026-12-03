@@ -25,7 +25,7 @@ const cities = ['San Diego', 'New York', 'San Francisco', 'Hawaii', 'Austin'];
 const cityShortNames = { 'San Diego': 'SD', 'New York': 'NYC', 'San Francisco': 'SF', 'Mexico City': 'CDMX', 'Hawaii': 'HI', 'Austin': 'ATX' };
 const cityIcons = { 'San Diego': 'san-diego', 'New York': 'new-york', 'San Francisco': 'san-francisco', 'Mexico City': 'mexico-city', 'Hawaii': 'hawaii', 'Austin': 'austin' };
 const cityIcon = city => `<img class="city-art" src="/units/icons/${cityIcons[city]}.svg?v=3" alt="" width="32" height="32">`;
-const state = { units: [], guests: 'auto', city: 'San Diego', view: 'cards', reviewActivity: {}, connected: false, user: '', allowedCities: [], budget: {min: 0, max: null} };
+const state = { archived:false, units: [], guests: 'auto', city: 'San Diego', view: 'cards', reviewActivity: {}, connected: false, user: '', allowedCities: [], budget: {min: 0, max: null} };
 let api = localStorage.getItem('units-api') || window.UNITS_API;
 let token = loadSession();
 let editing = null, viewing = null, map;
@@ -53,7 +53,7 @@ function openNotificationReview(){
  if(hash==='#review'||hash==='#review-Austin'||/^#unit=[\w-]+$/.test(hash)){
   history.replaceState(null,'',location.pathname+location.search);
   if(hash==='#review'||hash==='#review-Austin'){state.city=hash==='#review-Austin'&&state.allowedCities.includes('Austin')?'Austin':'San Diego';render();$('#review-button').click();}
-  else {const unit=state.units.find(u=>u.id===hash.slice(6));if(unit){state.city=unit.city;render();openDetails(unit.id);}else notice('This listing is no longer available.');}
+  else {const unit=state.units.find(u=>u.id===hash.slice(6));if(unit){state.city=unit.city;state.archived=!!unit.archived;render();openDetails(unit.id);}else notice('This listing is no longer available.');}
  }
 }
 window.addEventListener('hashchange',openNotificationReview);
@@ -103,7 +103,7 @@ async function fillMissingListingFields() {
 }
 function filtered() {
   const query = $('#search').value.toLowerCase(), bed = $('#beds').value, likedBy = $('#liked-filter').value;
-  const items = state.units.filter(u => (!state.city || u.city === state.city) && (!$('#neighborhood').value || u.neighborhood === $('#neighborhood').value) && (bed === '' || (bed === '4' ? u.beds >= 4 : u.beds === Number(bed))) && (!likedBy || (likedBy==='any' ? ['Greg','Annie','John','Mia'].some(name=>u.likedBy?.[name]) : !!u.likedBy?.[likedBy])) && withinBudget(u.price, state.budget) && (!$('#status').value || u.status === $('#status').value) && [u.title,u.address,u.neighborhood,u.city,u.notes].join(' ').toLowerCase().includes(query));
+  const items = state.units.filter(u => !!u.archived===state.archived && (!state.city || u.city === state.city) && (!$('#neighborhood').value || u.neighborhood === $('#neighborhood').value) && (bed === '' || (bed === '4' ? u.beds >= 4 : u.beds === Number(bed))) && (!likedBy || (likedBy==='any' ? ['Greg','Annie','John','Mia'].some(name=>u.likedBy?.[name]) : !!u.likedBy?.[likedBy])) && withinBudget(u.price, state.budget) && (!$('#status').value || u.status === $('#status').value) && [u.title,u.address,u.neighborhood,u.city,u.notes].join(' ').toLowerCase().includes(query));
   return items.sort((a,b) => ({ 'price-asc': a.price-b.price, 'price-desc': b.price-a.price, beds: b.beds-a.beds, size: (b.sqft||0)-(a.sqft||0), recent: b.createdAt.localeCompare(a.createdAt) }[$('#sort').value]));
 }
 function updateCityBadges(){
@@ -162,6 +162,8 @@ function syncNoteColors(){
  document.querySelectorAll('[data-choose-note-color]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.chooseNoteColor===noteColor(state.user))));
 }
 function render() {
+  $('#archive-heading').hidden=!state.archived;
+  $('#archive-button').textContent='Archived Listings'+(state.units.some(u=>u.archived)?' ('+state.units.filter(u=>u.archived).length+')':'');
  syncNoteColors();
   showWorkspace(state.connected);
   const resultsLoading=state.connected&&$('#results').getAttribute('aria-busy')==='true';
@@ -173,10 +175,10 @@ function render() {
   const {min,max}=state.budget;
   $('#budget-button').innerHTML = min>0||max!==null ? `<span class="filter-prefix">Budget:</span> ${max!==null ? (min ? money(min)+' – '+money(max) : 'Up to '+money(max)) : money(min)+'+'}` : 'Budget';
   $('#budget-button').classList.toggle('is-filtered', min>0 || max!==null);
-  $('#cities').innerHTML = cities.filter(city=>state.allowedCities.includes(city)).map(city => `<button class="nav ${state.city === city ? 'active' : ''}" data-city="${city}" aria-label="${city}" title="${city}"><span class="city-label"><span class="city-icon-wrap">${cityIcon(city)}<span class="review-badge city-review-badge" hidden aria-hidden="true"></span></span><span class="city-name-full">${city}</span><span class="city-name-short" aria-hidden="true">${cityShortNames[city]}</span></span><span class="city-count">${state.units.filter(u=>u.city===city).length}</span></button>`).join('');
+  $('#cities').innerHTML = cities.filter(city=>state.allowedCities.includes(city)).map(city => `<button class="nav ${state.city === city ? 'active' : ''}" data-city="${city}" aria-label="${city}" title="${city}"><span class="city-label"><span class="city-icon-wrap">${cityIcon(city)}<span class="review-badge city-review-badge" hidden aria-hidden="true"></span></span><span class="city-name-full">${city}</span><span class="city-name-short" aria-hidden="true">${cityShortNames[city]}</span></span><span class="city-count">${state.units.filter(u=>u.city===city&&!!u.archived===state.archived).length}</span></button>`).join('');
   updateCityIndicator();updateCityBadges();
   const neighborhood = $('#neighborhood').value;
-  $('#neighborhood').innerHTML = '<option value="">All neighborhoods</option>' + [...new Set(state.units.filter(u => !state.city || u.city === state.city).map(u => u.neighborhood))].sort().map(n => `<option>${escape(n)}</option>`).join('');
+  $('#neighborhood').innerHTML = '<option value="">All neighborhoods</option>' + [...new Set(state.units.filter(u => !!u.archived===state.archived&&(!state.city || u.city === state.city)).map(u => u.neighborhood))].sort().map(n => `<option>${escape(n)}</option>`).join('');
   $('#neighborhood').value = [...$('#neighborhood').options].some(o=>o.value===neighborhood) ? neighborhood : '';
   const units = filtered();
   $('#guests-select').value = String(state.guests);
@@ -185,12 +187,12 @@ function render() {
   $('#results').className = state.view === 'list' ? 'list' : '';
   $('#results').hidden = state.view === 'map'; $('#map').hidden = state.view !== 'map'; $('#map-note').hidden = state.view !== 'map';
   document.querySelectorAll('[data-view]').forEach(b=>{b.classList.toggle('active',b.dataset.view===state.view);b.setAttribute('aria-pressed',String(b.dataset.view===state.view));});
-  const jobs=state.connected?importJobs.filter(job=>job.city===state.city):[];
+  const jobs=state.connected&&!state.archived?importJobs.filter(job=>job.city===state.city):[];
   const jobHTML=jobs.map(importCard).join('');
   $('#map-imports').innerHTML=state.view==='map'?jobHTML:'';$('#map-imports').hidden=state.view!=='map'||!jobs.length;
   if (!units.length&&!jobs.length) {
-    displayResults(`<div class="empty"><div class="empty-icon">${cityIcons[state.city]?cityIcon(state.city):uiIcon('building')}</div><h2>${!state.connected?'Sign in':state.units.length ? 'No units match these filters' : 'No units saved'}</h2><p>${!state.connected?'Choose your name and enter your access code.':state.units.length ? 'Try a different city, neighborhood, or budget.' : 'Add a listing link or enter unit details manually.'}</p><button class="primary" id="empty-add">${!state.connected?'Sign in':state.units.length ? 'Clear filters' : uiIcon('plus') + 'Add unit'}</button></div>`);
-    $('#empty-add').onclick = () => { if(!state.connected)return settings(); if (!state.units.length) return openEditor(); state.budget={min:0,max:null}; for (const id of ['neighborhood','beds','status','liked-filter','search']) $('#'+id).value=''; render(); };
+    displayResults(`<div class="empty"><div class="empty-icon">${cityIcons[state.city]?cityIcon(state.city):uiIcon('building')}</div><h2>${state.archived?'No archived listings'+(state.city?' in '+state.city:''):!state.connected?'Sign in':state.units.length ? 'No units match these filters' : 'No units saved'}</h2><p>${state.archived?'Archived listings keep their notes and likes. Restore them at any time.':!state.connected?'Choose your name and enter your access code.':state.units.length ? 'Try a different city, neighborhood, or budget.' : 'Add a listing link or enter unit details manually.'}</p><button class="primary" id="empty-add">${state.archived?'Back to Listings':!state.connected?'Sign in':state.units.length ? 'Clear filters' : uiIcon('plus') + 'Add unit'}</button></div>`);
+    $('#empty-add').onclick = () => { if(state.archived)return showArchive(false); if(!state.connected)return settings(); if (!state.units.length) return openEditor(); state.budget={min:0,max:null}; for (const id of ['neighborhood','beds','status','liked-filter','search']) $('#'+id).value=''; render(); };
   } else {
     displayResults(`<div class="cards">${jobHTML}${units.map(unit=>card(unit)).join('')}</div>`);
   }
@@ -703,6 +705,7 @@ function openDetails(id) {
   // Background updates must not replace the moving panel's DOM.
   if(dialog.classList.contains('detail-opening')){detailRefreshPending=true;return;}
   viewing=id;
+  $('#detail-archive').textContent=unit.archived?'Restore':'Archive';
   clearDetailMaps();
   populateDetailContent(content,unit);
   $('#detail-nav-title').textContent=titleCase(unit.title);
@@ -780,6 +783,21 @@ $('#unit-detail').addEventListener('click',event=>{
 });
 $('#unit-detail').addEventListener('close',()=>{detailTransition++;detailRefreshPending=false;$('#unit-detail').classList.remove('detail-opening','detail-closing');$('.detail-panel').getAnimations().forEach(animation=>animation.cancel());clearDetailMaps();$('#detail-content').replaceChildren();viewing=null;syncListingHighlights();});
 $('#detail-edit').onclick=async()=>{const id=viewing;await closeDetails();openEditor(id);};
+$('#detail-archive').onclick=async()=>{
+ const id=viewing,unit=state.units.find(u=>u.id===id);if(!unit)return;
+ const next=!unit.archived;await closeDetails();
+ void optimistic.set({key:'archive:'+id,value:next,read:()=>!!unit.archived,
+  write:value=>{const current=state.units.find(u=>u.id===id);if(current)current.archived=value;render();},
+  save:async()=>{await request('/units/'+id+'/archive',{method:'PUT',body:JSON.stringify({archived:next})});return next;}});
+};
+function showArchive(archived){
+ state.archived=archived;setMenuOpen(false);state.budget={min:0,max:null};
+ for(const id of ['neighborhood','beds','status','liked-filter','search'])$('#'+id).value='';
+ render();window.scrollTo({top:0,behavior:'smooth'});
+}
+$('#archive-button').onclick=()=>showArchive(true);
+$('#archive-back').onclick=()=>showArchive(false);
+
 
 function resetDetailDelete(){
  deleteConfirmationId=null;
@@ -837,7 +855,7 @@ function paintBudget() {
   $('#budget-high').setAttribute('aria-valuetext',max===null?'No maximum':money(max));
   $('#budget-low-value').textContent=money(min); $('#budget-high-value').textContent=max===null?'No maximum':money(max);
   const track=$('.budget-track');track.style.setProperty('--low',`${min/budgetCeiling*100}%`);track.style.setProperty('--high',`${(max??budgetCeiling)/budgetCeiling*100}%`);
-  const units=state.units.filter(u=>!state.city||u.city===state.city), counts=budgetHistogram(units,budgetCeiling), peak=Math.max(1,...counts);
+  const units=state.units.filter(u=>!!u.archived===state.archived&&(!state.city||u.city===state.city)), counts=budgetHistogram(units,budgetCeiling), peak=Math.max(1,...counts);
   $('#budget-histogram').innerHTML=counts.map((count,i)=>`<span style="height:${count/peak*100}%" class="${(i+1)*budgetCeiling/counts.length>=min && i*budgetCeiling/counts.length<=(max??budgetCeiling)?'in-range':''}"></span>`).join('');
   $('#budget-caption').textContent=units.length?'Rent distribution of saved units':'Add units to see their rent distribution';
 }
@@ -897,7 +915,7 @@ $('#login-form').onsubmit=async event=>{
   finally{loginBusy=false;button.disabled=false;button.textContent='Sign In';document.querySelectorAll('[data-login-user]').forEach(profile=>profile.disabled=false);}
 };
 $('#settings-form').onsubmit=async e=>{e.preventDefault();const button=e.submitter;button.disabled=true;try{const proposed=new URL($('#api-url').value);if(proposed.protocol!=='https:'&&!['localhost','127.0.0.1'].includes(proposed.hostname))throw new Error('Use HTTPS for your server.');api=proposed.origin;const data=await request('/login',{method:'POST',body:JSON.stringify({user:$('#signin-user').value,code:$('#password').value})});token=data.token;state.user=data.user;localStorage.setItem('units-user',data.user);saveSession(token);localStorage.setItem('units-api',api);$('#password').value='';$('#settings').close();await load();}catch(error){$('#settings-message').textContent=error.message;}finally{button.disabled=false;}};
-$('#logout').onclick=async()=>{void request('/logout',{method:'POST'}).catch(()=>{});token='';clearTimeout(importPoll);importJobs=[];saveSession('');state.units=[];state.guests='auto';state.connected=false;state.user='';setMenuOpen(false);$('#settings').close();await load();};
+$('#logout').onclick=async()=>{void request('/logout',{method:'POST'}).catch(()=>{});token='';clearTimeout(importPoll);importJobs=[];saveSession('');state.units=[];state.archived=false;state.guests='auto';state.connected=false;state.user='';setMenuOpen(false);$('#settings').close();await load();};
 document.querySelectorAll('[data-switch-user]').forEach(button=>button.onclick=async()=>{
   if(button.dataset.switchUser===state.user)return;
   await $('#logout').onclick();
