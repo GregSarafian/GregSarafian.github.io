@@ -1,3 +1,4 @@
+let deleteConfirmationId=null;
 import {openSheet,closeSheet} from './mobile-overlays.js';
 import {loadSession,saveSession} from './session.js';
 import './browser-theme.js';
@@ -695,6 +696,7 @@ function populateDetailContent(content,unit) {
 }
 
 function openDetails(id) {
+  if(viewing!==id||!$('#unit-detail').open)resetDetailDelete();
   const unit=state.units.find(u=>u.id===id);if(!unit)return;
   const dialog=$('#unit-detail'),content=$('#detail-content');
   if(dialog.classList.contains('detail-closing'))return;
@@ -745,6 +747,7 @@ function openDetails(id) {
   syncListingHighlights();
 }
 function closeDetails() {
+  resetDetailDelete();
   const dialog=$('#unit-detail'),panel=$('.detail-panel');
   if(!dialog.open)return Promise.resolve();
   if(detailClosePromise)return detailClosePromise;
@@ -777,6 +780,25 @@ $('#unit-detail').addEventListener('click',event=>{
 });
 $('#unit-detail').addEventListener('close',()=>{detailTransition++;detailRefreshPending=false;$('#unit-detail').classList.remove('detail-opening','detail-closing');$('.detail-panel').getAnimations().forEach(animation=>animation.cancel());clearDetailMaps();$('#detail-content').replaceChildren();viewing=null;syncListingHighlights();});
 $('#detail-edit').onclick=async()=>{const id=viewing;await closeDetails();openEditor(id);};
+
+function resetDetailDelete(){
+ deleteConfirmationId=null;
+ const button=$('#detail-delete');button.textContent='Delete';button.classList.remove('confirm-delete');button.setAttribute('aria-label','Delete listing');
+ $('#detail-delete-status').textContent='';
+}
+$('#detail-delete').onclick=async()=>{
+ const id=viewing;if(!id||!state.units.some(u=>u.id===id))return;
+ if(deleteConfirmationId!==id){
+  deleteConfirmationId=id;const button=$('#detail-delete');button.textContent='Confirm Delete';button.classList.add('confirm-delete');button.setAttribute('aria-label','Confirm delete listing');
+  $('#detail-delete-status').textContent='Click Confirm Delete again to permanently remove this listing.';return;
+ }
+ const previous=state.units.find(u=>u.id===id);
+ await closeDetails();
+ deleteSavedUnit(id,previous);
+};
+$('#detail-delete').addEventListener('blur',resetDetailDelete);
+$('#unit-detail').addEventListener('close',resetDetailDelete);
+
 function syncCountOptions() {
   for(const name of ['beds','baths']) {
     const group=document.querySelector(`[data-count-group="${name}"]`),value=$('#unit-form').elements[name].value;
@@ -920,8 +942,12 @@ $('#delete').onclick=()=>{
  if(!confirm('Delete this unit? This cannot be undone.'))return;
  const id=editing,previous=state.units.find(u=>u.id===id);$('#editor').close();
  if(viewing===id)void closeDetails();
- void optimistic.set({key:'unit:'+id,value:null,read:()=>previous,write:value=>writeUnit(id,value),save:async()=>{await request('/units/'+id,{method:'DELETE'});return null;}});
+ deleteSavedUnit(id,previous);
 };
+function deleteSavedUnit(id,previous){
+ if(!previous)return;
+ void optimistic.set({key:'unit:'+id,value:null,read:()=>previous,write:value=>writeUnit(id,value),save:async()=>{await request('/units/'+id,{method:'DELETE'});return null;}});
+}
 function importCard(job) {
  const processing=job.state==='processing',ready=job.state==='ready';
  const title=processing?'Importing listing…':ready?'Ready to review':'Import unsuccessful';

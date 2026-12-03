@@ -1852,3 +1852,12 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
  #note-reader .note-reader-controls:has(#note-reader-edit[hidden]) { width:44px; flex-basis:44px; }
  #note-reader { overscroll-behavior:contain; }
 }
+
+#detail-delete { color:#cf3c3c; background:color-mix(in srgb,#cf3c3c 9%,var(--surface)); border:0; white-space:nowrap; }
+#detail-delete.confirm-delete { background:#cf3c3c; color:#fff; }
+:root[data-theme="dark"] #detail-delete:not(.confirm-delete) { color:#ff9292; background:rgb(255 110 110 / 12%); }
+@media(max-width:600px) {
+ .detail-nav-actions { gap:6px; }
+ #detail-delete { min-height:44px; padding:9px 12px; }
+ #detail-nav-summary { overflow:hidden; }
+}
