@@ -1,2 +1,4 @@
 User-agent: *
+Disallow: /barclays
 Disallow: /units
+Disallow: /zoom-icon
