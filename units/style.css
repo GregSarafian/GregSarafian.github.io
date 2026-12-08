@@ -1873,3 +1873,22 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
  #detail-archive { min-height:44px; padding:9px 10px; }
  #unit-detail .detail-nav-actions { gap:4px; }
 }
+
+/* City selection lives with the brand; bedrooms remain in the center. */
+.city-switcher { position: relative; justify-self: start; flex: 0 0 auto; }
+.top-nav .city-switcher .brand { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; background: transparent; border: 0; box-shadow: none; height: 44px; }
+.top-nav .brand #brand-city { font-size: 19px; font-weight: 650; letter-spacing: -.5px; color: var(--text); padding: 0; border: 0; box-shadow: none; }
+.city-switcher #cities { position: absolute; top: calc(100% + 12px); left: 0; display: flex; flex-direction: column; align-items: stretch; width: 240px; max-width: calc(100vw - 24px); padding: 8px; gap: 4px; background: var(--surface); border-radius: 20px; box-shadow: var(--card-shadow), 0 12px 36px rgb(0 0 0 / .12); z-index: 20; }
+.city-switcher #cities[hidden] { display: none; }
+.city-switcher #cities .nav { display: flex; align-items: center; justify-content: space-between; width: 100%; margin: 0; padding: 10px 12px; border-radius: 12px; min-height: 44px; }
+.city-switcher #cities .nav.active { background: var(--selected); }
+.city-switcher #cities .city-label { display: flex; align-items: center; gap: 10px; }
+.city-switcher #cities .city-name-full { display: inline; }
+.city-switcher #cities .city-name-short, .city-switcher #cities .city-count { display: none; }
+.city-switcher #cities .city-art { width: 28px; height: 28px; }
+.bedroom-nav #bedroom-tabs { display: flex; align-items: center; gap: 4px; }
+.top-nav .bedroom-nav .nav { min-width: 44px; padding-inline: 16px; font-size: 14px; }
+@media(max-width:600px) {
+ .top-nav .bedroom-nav .nav { padding-inline: 12px; }
+ .nav-search-active .city-switcher { visibility: hidden; }
+}
