@@ -807,8 +807,8 @@ button:not(.nav):not(.photo-arrow), .view-listing, .brand, .toolbar .filters sel
 }
 
 /* Keep the tight photo inset while giving listing text its own breathing room. */
-#results .card > .listing-heading,
-#results .card > .unit-details,
+:is(#results,#review-body) .card > .listing-heading,
+:is(#results,#review-body) .card > .unit-details,
 #results .card > .card-bottom { margin-left: 10px; margin-right: 10px; }
 #results .card > .card-bottom { margin-bottom: 10px; }
 
@@ -848,18 +848,23 @@ button:not(.nav):not(.photo-arrow), .view-listing, .brand, .toolbar .filters sel
 .review-badge[hidden] { display: none; }
 #review-dialog { width: min(840px, calc(100vw - 32px)); }
 #review-status { font-size: 13px; color: var(--secondary); }
-.review-card { padding: 22px 0; border-top: 1px solid var(--line); }
-.review-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 20px; }
-.review-heading h3 { margin: 0; font-size: 20px; }
-.review-heading strong { white-space: nowrap; }
-.review-card p, .review-card li, .review-card dl { font-size: 14px; line-height: 1.6; }
-.review-photo { width: 100%; max-height: 300px; object-fit: cover; border-radius: 15px; }
-.review-card summary { cursor: pointer; font-size: 14px; }
-.review-card dt { font-weight: 600; }
-.review-card dd { margin: 0 0 10px; color: var(--secondary); }
-.review-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 20px; }
-.review-actions .view-listing { margin-right: auto; }
-@media(max-width:600px) { .review-heading { flex-direction: column; gap: 8px; } }
+.review-card summary { cursor: pointer; font-size: 13px; }
+.review-info { margin: 16px 10px; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.review-info p { margin: 0 0 10px; }
+.review-source { color: var(--muted); }
+.review-caveats { margin: 0 0 12px; padding-left: 18px; color: var(--secondary); }
+.review-info details { color: var(--secondary); }
+.review-info summary { color: var(--text); }
+.review-info details[open] summary { margin-bottom: 12px; }
+.review-info dt { font-weight: 600; color: var(--text); }
+.review-info dd { margin: 0 0 10px; }
+.review-actions { display: flex; align-items: center; gap: 10px; margin: auto 10px 10px; padding-top: 4px; }
+.review-actions button { flex: 1; min-width: 0; min-height: 44px; }
+.review-cards { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: stretch; }
+.review-cards > .card { display: flex; flex-direction: column; }
+.review-cards .unit-photo { flex-shrink: 0; }
+@media(min-width:601px) { #review-dialog { width: min(1160px, calc(100vw - 48px)); } }
+@media(max-width:760px) { .review-cards { grid-template-columns: 1fr; } }
 
 /* Aave Pro dark controls: one outer stroke, no elevation shadow. */
 :root:not([data-theme="light"]) {
@@ -929,7 +934,7 @@ dialog { overscroll-behavior: contain; }
   .toolbar .views { flex-shrink: 0; }
   .toolbar .views button { width: 44px; height: 44px; min-width: 44px; padding: 10px; }
   .listing-heading .listing-title { flex: 1 0 100%; overflow-wrap: anywhere; }
-  #results .listing-title h3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  :is(#results,#review-body) .listing-title h3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .listing-heading .listing-rent { width: 100%; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; text-align: left; }
   .card-bottom { gap: 8px; }
   .card-bottom .listing-actions { gap: 6px; }
@@ -999,7 +1004,7 @@ dialog { overscroll-behavior: contain; }
   .top-nav #add { width: 44px; min-width: 44px; padding: 10px; }
 }
 
-#results .card .listing-title h3 {
+:is(#results,#review-body) .card .listing-title h3 {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -1039,9 +1044,9 @@ dialog { overscroll-behavior: contain; }
   .unit-photo .photo-pages { transition: none; }
 }
 
-#results .card .compact-attributes { margin-top: 16px; padding-top: 0; border-top: 0; display: flex; flex-wrap: wrap; gap: 18px; font-size: 12px; line-height: 18px; color: var(--secondary); }
-#results .compact-attributes .unit-attribute { align-items: center; gap: 6px; }
-#results .compact-attributes .ui-icon { width: 18px; height: 18px; flex-basis: 18px; margin-top: 0; }
+:is(#results,#review-body) .card .compact-attributes { margin-top: 16px; padding-top: 0; border-top: 0; display: flex; flex-wrap: wrap; gap: 18px; font-size: 12px; line-height: 18px; color: var(--secondary); }
+:is(#results,#review-body) .compact-attributes .unit-attribute { align-items: center; gap: 6px; }
+:is(#results,#review-body) .compact-attributes .ui-icon { width: 18px; height: 18px; flex-basis: 18px; margin-top: 0; }
 
 .toolbar .filters #guests-select { width: auto; min-width: 154px; }
 @media (max-width: 600px) {
@@ -1078,7 +1083,7 @@ dialog { overscroll-behavior: contain; }
   #results .card-bottom .listing-actions :is(.like-button, .note-button) { transition: none; }
 }
 
-#results:not(.list) .card > .listing-heading { margin-top: 9px; }
+:is(#results:not(.list),#review-body) .card > .listing-heading { margin-top: 9px; }
 
 .unit-photo .photo-like-button { position: absolute; top: 12px; right: 12px; z-index: 6; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 36px; height: 36px; padding: 4px; border: 0; border-radius: 999px; background: #fff; color: #222; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .unit-photo .photo-like-button:hover { background: #fff; color: #ee8b95; scale: 1.08; }
@@ -1675,7 +1680,7 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 @media(prefers-reduced-motion:reduce) { #note-reader #note-reader-close { transition:none; } }
 
 /* Clip overflowing lines without generated ellipses, fading only their last line. */
-#results .card .listing-title h3 { display:block; -webkit-line-clamp:unset; max-height:2.8em; --fade-line-height:1.4em; }
+:is(#results,#review-body) .card .listing-title h3 { display:block; -webkit-line-clamp:unset; max-height:2.8em; --fade-line-height:1.4em; }
 .card-note-text { display:block; -webkit-line-clamp:unset; max-height:4.5em; --fade-line-height:1.5em; }
 #results .card-notes:has(> .card-note:nth-child(2)) .card-note-text { -webkit-line-clamp:unset; max-height:3em; }
 #detail-nav-title,#detail-nav-meta,.toolbar .filters select,.toolbar .sort-label select { text-overflow:clip; }
