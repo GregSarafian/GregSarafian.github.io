@@ -5,14 +5,14 @@ import './browser-theme.js';
 import './gallery-polish.js';
 import {setupPhotoSwipe} from './photo-swipe.js';
 import './segmented-motion.js';
-import './text-fades.js';
+import './text-fades.js?v=2';
 import {rentDivisor} from './rent-split.js';
 import {TextMorph} from './vendor/torph/index.mjs';
 import {createOptimisticUpdates} from './optimistic.js?v=1';
 import {setupNotifications} from './notifications.js?v=3';
 import {beginLoading,endLoading,finishLoading,mapLoading,setupMediaLoading,showWorkspace,listingSample} from './loading.js?v=3';
 import { titleCase } from './listing-title.js';
-import {setupReview} from './review.js?v=21';
+import {setupReview} from './review.js?v=22';
 import { isAvailableNow } from './listing-status.js';
 import { syncListingHighlights, resetListingHighlights } from './listing-highlights.js?v=4';
 import { standardizedAttributes, notableAttribute } from './attributes.js?v=5';
@@ -45,7 +45,8 @@ async function request(path, options = {}, retried = false) {
   if (!res.ok) {const error=new Error(data.error || 'The server could not complete this request.');error.status=res.status;throw error;}
   return data;
 }
-const refreshReview=setupReview(request,acceptReview,()=>state.city==='Austin'?'Austin':'San Diego',()=>state.connected,activity=>{state.reviewActivity=activity;updateCityBadges();});
+const reviewUnits=new Map();
+const refreshReview=setupReview(request,acceptReview,()=>state.city==='Austin'?'Austin':'San Diego',()=>state.connected,activity=>{state.reviewActivity=activity;updateCityBadges();},{renderCard:renderReviewCard});
 const syncNotifications=setupNotifications(request,()=>state.connected);
 function openNotificationReview(){
  if(!state.connected)return;
@@ -261,13 +262,13 @@ function updatePhotoPages(gallery,index,count) {
   });
   pages.querySelector('.photo-page-status').textContent=`Photo ${index+1} of ${count}`;
 }
-function photo(u, withMap=false, withListingLink=false) {
+function photo(u, withMap=false, withListingLink=false, withLike=true) {
   const listingLink=withListingLink?safeLink(u.url):null;
   const images=(u.images?.length?u.images:[u.imageUrl]).map(safeLink).filter(Boolean),src=images[0];
-  return `<div class="unit-photo" data-gallery="${escape(u.id)}" data-photo-index="0">${src ? `<img src="${escape(src)}" alt="${escape(titleCase(u.title))}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}<span class="photo-placeholder" ${src ? 'hidden' : ''}>${uiIcon('building')}<span>Photo unavailable</span></span>${images.length>1?`<button type="button" class="photo-prev photo-arrow" data-photo-step="-1" aria-label="Previous photo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><button type="button" class="photo-next photo-arrow" data-photo-step="1" aria-label="Next photo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>${photoPages(images.length)}`:''}${withMap?mapPreview(u):''}${withListingLink?photoLikeButton(u):''}${listingLink?`<a class="photo-listing-link" href="${escape(listingLink)}" target="_blank" rel="noopener noreferrer" aria-label="Open original listing" title="Original Listing"><span class="original-listing-label">Original Listing</span>${uiIcon('arrow-up-right')}</a>`:''}</div>`;
+  return `<div class="unit-photo" data-gallery="${escape(u.id)}" data-photo-index="0">${src ? `<img src="${escape(src)}" alt="${escape(titleCase(u.title))}" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : ''}<span class="photo-placeholder" ${src ? 'hidden' : ''}>${uiIcon('building')}<span>Photo unavailable</span></span>${images.length>1?`<button type="button" class="photo-prev photo-arrow" data-photo-step="-1" aria-label="Previous photo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><button type="button" class="photo-next photo-arrow" data-photo-step="1" aria-label="Next photo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>${photoPages(images.length)}`:''}${withMap?mapPreview(u):''}${withListingLink&&withLike?photoLikeButton(u):''}${listingLink?`<a class="photo-listing-link" href="${escape(listingLink)}" target="_blank" rel="noopener noreferrer" aria-label="Open original listing" title="Original Listing"><span class="original-listing-label">Original Listing</span>${uiIcon('arrow-up-right')}</a>`:''}</div>`;
 }
 function selectPhoto(gallery, next) {
-  const unit=state.units.find(u=>u.id===gallery.dataset.gallery);
+  const unit=(reviewUnits.get(gallery.dataset.gallery)||state.units.find(u=>u.id===gallery.dataset.gallery));
   const images=(unit?.images?.length?unit.images:[unit?.imageUrl]).map(safeLink).filter(Boolean);if(!images.length)return;
   const index=(next+images.length)%images.length;
   gallery.dataset.photoIndex=index;
@@ -292,7 +293,7 @@ document.addEventListener('click',event=>{
   selectPhoto(gallery,button.hasAttribute('data-photo-step')?Number(gallery.dataset.photoIndex)+Number(button.dataset.photoStep):Number(button.dataset.photoIndex));
 });
 function openPhotoViewer(gallery) {
-  const unit=state.units.find(u=>u.id===gallery.dataset.gallery);if(!unit)return;
+  const unit=(reviewUnits.get(gallery.dataset.gallery)||state.units.find(u=>u.id===gallery.dataset.gallery));if(!unit)return;
   const images=(unit.images?.length?unit.images:[unit.imageUrl]).map(safeLink).filter(Boolean);if(!images.length)return;
   const viewer=$('#photo-viewer');
   $('#photo-viewer-body').innerHTML=photo(unit)+`<div class="photo-thumbnails" role="group" aria-label="Listing photos">${images.map((src,index)=>`<button type="button" data-photo-index="${index}" aria-label="Show photo ${index+1} of ${images.length}" aria-pressed="false"><img src="${escape(src)}" alt="" loading="lazy" referrerpolicy="no-referrer"></button>`).join('')}</div>`;
@@ -313,7 +314,7 @@ document.addEventListener('keydown',event=>{
   if(!['ArrowLeft','ArrowRight'].includes(event.key)||event.altKey||event.ctrlKey||event.metaKey||event.target.closest('input,textarea,select,[contenteditable="true"]'))return;
   const active=[...document.querySelectorAll('dialog:modal')].at(-1);
   const viewer=$('#photo-viewer');
-  const gallery=viewer.open?viewer.querySelector('[data-gallery]'):active?.id==='unit-detail'?$('#detail-content [data-gallery]'):!active?$('#results .card:hover [data-gallery]'):null;
+  const gallery=viewer.open?viewer.querySelector('[data-gallery]'):active?.id==='unit-detail'?$('#detail-content [data-gallery]'):active?.id==='review-dialog'?$('#review-body .card:hover [data-gallery]'):!active?$('#results .card:hover [data-gallery]'):null;
   if(!gallery)return;
   event.preventDefault();
   selectPhoto(gallery,Number(gallery.dataset.photoIndex)+(event.key==='ArrowRight'?1:-1));
@@ -324,7 +325,7 @@ $('#photo-viewer').addEventListener('click',event=>{
 });
 const swipedPhotos=new WeakMap();
 setupPhotoSwipe({selectPhoto,swipedPhotos,getImages:gallery=>{
- const unit=state.units.find(u=>u.id===gallery.dataset.gallery);
+ const unit=(reviewUnits.get(gallery.dataset.gallery)||state.units.find(u=>u.id===gallery.dataset.gallery));
  return (unit?.images?.length?unit.images:[unit?.imageUrl]).map(safeLink).filter(Boolean);
 }});
 // A swipe must not also trigger the card's click-to-expand action.
@@ -637,9 +638,14 @@ function statusLockup(unit) {
   return ['Contacted','Toured','Applied','Passed'].includes(unit.status)
     ? `<span class="listing-status-lockup" aria-label="Status: ${escape(unit.status)}">${escape(unit.status)}</span>` : '';
 }
-function card(u,expanded=false) {
+function renderReviewCard(candidate,footer) {
+  const unit={...candidate.unit,id:'review-'+candidate.id};
+  reviewUnits.set(unit.id,unit);
+  return card(unit,false,footer);
+}
+function card(u,expanded=false,reviewFooter=null) {
   const link = safeLink(u.url);
-  return `<article class="card" data-open="${escape(u.id)}" tabindex="0" aria-label="View ${escape(titleCase(u.title))}">${photo(u,true,!expanded)}<div class="listing-heading">${u.sourceWarning?`<p class="source-warning">${escape(u.sourceWarning)}</p>`:''}${expanded?`<p class="listing-availability"><span class="listing-highlight"${isAvailableNow(u.available)?' data-listing-highlight="green"':''}>${escape(availabilityLabel(u.available))}</span></p>`:''}<div class="listing-title"><h3>${escape(titleCase(u.title))}</h3><p class="address listing-location-line">${statusLockup(u)}<span>${escape(u.address || u.neighborhood)}</span></p></div><div class="listing-rent"><strong aria-label="${escape(money(u.price))} per month">${money(u.price)}<span class="rent-period"> / mo</span></strong><span class="rent-share">${uiIcon('people')}<span>${money(u.price/rentDivisor(u,state.guests))} each</span></span></div></div>${expanded?`<div class="unit-details" aria-label="Unit attributes"><span class="unit-attribute${state.guests!=='auto' && state.guests > u.beds ? ' bedrooms-over-capacity' : ''}"${state.guests!=='auto'&&state.guests>u.beds?' data-listing-highlight="orange"':''}>${uiIcon('bed')}<span>${u.beds === 0 ? 'Studio' : `${u.beds} ${u.beds === 1 ? 'bedroom' : 'bedrooms'}`}</span></span><span class="unit-attribute${u.baths==null?' attribute-unspecified':''}">${uiIcon('bath')}<span>${u.baths!=null?`${u.baths} ${u.baths===1?'bathroom':'bathrooms'}`:'Bathrooms: Not specified'}</span></span><span class="unit-attribute${!u.sqft?' attribute-unspecified':''}">${uiIcon('area')}<span>${u.sqft?`${u.sqft.toLocaleString()} ft²`:'Area: Not specified'}</span></span>${extraAttributes(u,expanded)}</div>`:`<div class="unit-details compact-attributes" aria-label="Unit attributes"><span class="unit-attribute card-availability">${uiIcon('calendar')}<span class="listing-highlight"${isAvailableNow(u.available)?' data-listing-highlight="green"':''}>${escape(availabilityLabel(u.available))}</span></span><span class="unit-attribute${state.guests!=='auto'&&state.guests>u.beds?' bedrooms-over-capacity':''}"${state.guests!=='auto'&&state.guests>u.beds?' data-listing-highlight="orange"':''} aria-label="${u.beds===0?'Studio':`${u.beds} bedrooms`}" title="${u.beds===0?'Studio':`${u.beds} bedrooms`}">${uiIcon('bed')}<span>${u.beds}</span></span><span class="unit-attribute${u.baths==null?' attribute-unspecified':''}" aria-label="${u.baths==null?'Bathrooms not specified':`${u.baths} bathrooms`}" title="${u.baths==null?'Bathrooms not specified':`${u.baths} bathrooms`}">${uiIcon('bath')}<span>${u.baths??'—'}</span></span><span class="unit-attribute${!u.sqft?' attribute-unspecified':''}" aria-label="${u.sqft?`${u.sqft.toLocaleString()} square feet`:'Square footage not specified'}" title="${u.sqft?`${u.sqft.toLocaleString()} ft²`:'Square footage not specified'}">${uiIcon('area')}<span>${u.sqft?`${u.sqft.toLocaleString()} ft²`:'— ft²'}</span></span></div>`}<div class="card-bottom">${expanded?'':cardNotes(u)}<div class="listing-actions" role="group" aria-label="Listing actions">${expanded?`<button type="button" class="like-button" data-like="${escape(u.id)}" aria-label="Like ${escape(titleCase(u.title))}" aria-pressed="${!!u.likedBy?.[state.user]}">${uiIcon(u.likedBy?.[state.user]?'heart.fill':'heart')}<span class="liked-profiles" data-liked-by="${escape(u.id)}">${likedProfiles(u)}</span></button>`:''}${expanded||!u.notesBy?.[state.user]?`<button type="button" class="note-button" data-note="${escape(u.id)}" aria-label="${u.notesBy?.[state.user]?'Edit your note on':'Add note to'} ${escape(titleCase(u.title))}">${uiIcon('note-plus')}${expanded?'':`<span>${u.notesBy?.[state.user]?'Edit Note':'Add Note'}</span>`}</button>`:''}${expanded?`<button type="button" class="edit" data-edit="${u.id}" aria-label="Edit ${escape(titleCase(u.title))}">${uiIcon('pencil')}</button>`:''}</div>${expanded&&link?`<a class="view-listing" href="${escape(link)}" target="_blank" rel="noopener noreferrer">Original Listing ${uiIcon('arrow-up-right')}</a>`:!link?'<span>Added manually</span>':''}</div></article>`;
+  return `<article class="card${reviewFooter!==null?' review-card':''}" ${reviewFooter!==null?'':`data-open="${escape(u.id)}" tabindex="0"`} aria-label="${reviewFooter!==null?'Review':'View'} ${escape(titleCase(u.title))}">${photo(u,reviewFooter===null,!expanded,reviewFooter===null)}<div class="listing-heading">${u.sourceWarning?`<p class="source-warning">${escape(u.sourceWarning)}</p>`:''}${expanded?`<p class="listing-availability"><span class="listing-highlight"${isAvailableNow(u.available)?' data-listing-highlight="green"':''}>${escape(availabilityLabel(u.available))}</span></p>`:''}<div class="listing-title"><h3>${escape(titleCase(u.title))}</h3><p class="address listing-location-line">${statusLockup(u)}<span>${escape(u.address || u.neighborhood)}</span></p></div><div class="listing-rent"><strong aria-label="${escape(money(u.price))} per month">${money(u.price)}<span class="rent-period"> / mo</span></strong><span class="rent-share">${uiIcon('people')}<span>${money(u.price/rentDivisor(u,state.guests))} each</span></span></div></div>${expanded?`<div class="unit-details" aria-label="Unit attributes"><span class="unit-attribute${state.guests!=='auto' && state.guests > u.beds ? ' bedrooms-over-capacity' : ''}"${state.guests!=='auto'&&state.guests>u.beds?' data-listing-highlight="orange"':''}>${uiIcon('bed')}<span>${u.beds === 0 ? 'Studio' : `${u.beds} ${u.beds === 1 ? 'bedroom' : 'bedrooms'}`}</span></span><span class="unit-attribute${u.baths==null?' attribute-unspecified':''}">${uiIcon('bath')}<span>${u.baths!=null?`${u.baths} ${u.baths===1?'bathroom':'bathrooms'}`:'Bathrooms: Not specified'}</span></span><span class="unit-attribute${!u.sqft?' attribute-unspecified':''}">${uiIcon('area')}<span>${u.sqft?`${u.sqft.toLocaleString()} ft²`:'Area: Not specified'}</span></span>${extraAttributes(u,expanded)}</div>`:`<div class="unit-details compact-attributes" aria-label="Unit attributes"><span class="unit-attribute card-availability">${uiIcon('calendar')}<span class="listing-highlight"${isAvailableNow(u.available)?' data-listing-highlight="green"':''}>${escape(availabilityLabel(u.available))}</span></span><span class="unit-attribute${state.guests!=='auto'&&state.guests>u.beds?' bedrooms-over-capacity':''}"${state.guests!=='auto'&&state.guests>u.beds?' data-listing-highlight="orange"':''} aria-label="${u.beds===0?'Studio':`${u.beds} bedrooms`}" title="${u.beds===0?'Studio':`${u.beds} bedrooms`}">${uiIcon('bed')}<span>${u.beds}</span></span><span class="unit-attribute${u.baths==null?' attribute-unspecified':''}" aria-label="${u.baths==null?'Bathrooms not specified':`${u.baths} bathrooms`}" title="${u.baths==null?'Bathrooms not specified':`${u.baths} bathrooms`}">${uiIcon('bath')}<span>${u.baths??'—'}</span></span><span class="unit-attribute${!u.sqft?' attribute-unspecified':''}" aria-label="${u.sqft?`${u.sqft.toLocaleString()} square feet`:'Square footage not specified'}" title="${u.sqft?`${u.sqft.toLocaleString()} ft²`:'Square footage not specified'}">${uiIcon('area')}<span>${u.sqft?`${u.sqft.toLocaleString()} ft²`:'— ft²'}</span></span></div>`}${reviewFooter!==null?reviewFooter:`<div class="card-bottom">${expanded?'':cardNotes(u)}<div class="listing-actions" role="group" aria-label="Listing actions">${expanded?`<button type="button" class="like-button" data-like="${escape(u.id)}" aria-label="Like ${escape(titleCase(u.title))}" aria-pressed="${!!u.likedBy?.[state.user]}">${uiIcon(u.likedBy?.[state.user]?'heart.fill':'heart')}<span class="liked-profiles" data-liked-by="${escape(u.id)}">${likedProfiles(u)}</span></button>`:''}${expanded||!u.notesBy?.[state.user]?`<button type="button" class="note-button" data-note="${escape(u.id)}" aria-label="${u.notesBy?.[state.user]?'Edit your note on':'Add note to'} ${escape(titleCase(u.title))}">${uiIcon('note-plus')}${expanded?'':`<span>${u.notesBy?.[state.user]?'Edit Note':'Add Note'}</span>`}</button>`:''}${expanded?`<button type="button" class="edit" data-edit="${u.id}" aria-label="Edit ${escape(titleCase(u.title))}">${uiIcon('pencil')}</button>`:''}</div>${expanded&&link?`<a class="view-listing" href="${escape(link)}" target="_blank" rel="noopener noreferrer">Original Listing ${uiIcon('arrow-up-right')}</a>`:!link?'<span>Added manually</span>':''}</div>`}</article>`;
 }
 async function renderMap(units) {
   const version=++mapRenderVersion;

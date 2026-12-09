@@ -1,6 +1,6 @@
 // Fade only overflowing text, preserving full content for assistive technology.
 function setupTextFades() {
- const selector='#results .listing-title h3, .card-note-text, #detail-nav-title, #detail-nav-meta, .filter-caption';
+ const selector=':is(#results,#review-body) .listing-title h3, .card-note-text, #detail-nav-title, #detail-nav-meta, .filter-caption';
  const watched=new Set();
  let frame=0;
  function update(){
