@@ -7,7 +7,7 @@ test('cloud schedule selects 9am Chicago across DST and keeps local dates',()=>{
  assert.equal(isSearchTime(new Date('2026-11-30T14:00:00Z')),false);
  assert.equal(isSearchTime(new Date('2026-07-01T14:00:00Z')),true);
  assert.equal(isSearchTime(new Date('2026-07-01T15:00:00Z')),false);
- assert.equal(SEARCH_TRACKS.length,22);
+ assert.equal(SEARCH_TRACKS.length,24);
 });
 test('discovery only accepts exact property URLs actually observed by search',()=>{
  const url='https://www.furnishedfinder.com/property/123_1';

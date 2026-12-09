@@ -16,6 +16,7 @@ export function canonicalListing(raw) {
     url.hostname='www.'+source.domain;
     url.search='';url.pathname=url.pathname.replace(/\/$/,'');
   }
+  if(source?.domain==='craigslist.org'){url.search='';url.pathname=url.pathname.replace(/\/$/,'');}
   for(const key of [...url.searchParams.keys()])if(/^utm_|^(fbclid|gclid)$/.test(key))url.searchParams.delete(key);
   return url.href;
 }

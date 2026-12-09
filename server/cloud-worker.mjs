@@ -64,12 +64,13 @@ export class RentalSearch extends WorkflowEntrypoint {
     for(const [index,result] of results.entries()){
      const track=batch[index];
      if(result.error)gaps.push(track.domain+' / '+track.area+' / '+track.beds+': '+result.error);else discoveries++;
+     sources.push(...(result.sources||[]));
      if(result.notes)gaps.push(track.domain+' / '+track.area+' / '+track.beds+': '+result.notes);
      groups.push((result.urls||[]).filter(url=>!seen.includes(url)));
      for(const url of result.urls||[])if(!seen.includes(url))found.add(url);
     }
    }
-   // At most 22 San Diego (12 Austin) discovery calls and 32 verification calls; no automatic retries of paid calls.
+   // San Diego: 21 paid discovery calls + 3 public Craigslist reads; Austin: 12 paid discovery calls. Up to 32 verification calls; no automatic retries of paid calls.
    const urls=targets?targets.filter(url=>!seen.includes(url)):fairLeads(groups,32);
    for(let offset=0;offset<urls.length;offset+=3){
     const batch=urls.slice(offset,offset+3);
