@@ -1,5 +1,6 @@
 let deleteConfirmationId=null;
 import {openSheet,closeSheet} from './mobile-overlays.js';
+import {setupCompare} from './compare.js';
 import {loadSession,saveSession} from './session.js';
 import './browser-theme.js';
 import './gallery-polish.js';
@@ -832,6 +833,13 @@ function syncCountOptions() {
 }
 document.addEventListener('click',event=>{const button=event.target.closest('[data-count]');if(!button)return;const input=$('#unit-form').elements[button.dataset.count];input.value=button.dataset.count==='baths'&&input.value===button.dataset.value?'':button.dataset.value;syncCountOptions();});
 let importVersion=0,editorAttributes=[];
+function setEditorFields(visible) {
+ $('#editor-fields').hidden=!visible;
+ $('#manual-entry').hidden=visible;
+ $('#editor').classList.toggle('link-first',!visible);
+ $('#unit-form').noValidate=!visible;
+}
+$('#manual-entry').onclick=()=>{setEditorFields(true);$('#import-message').textContent='Enter listing details below.';$('#unit-form').elements.title.focus();};
 function openEditor(id) {
   editingImport=null;
   if(state.units.find(u=>u.id===id)?._pending){notice('This new listing is still saving.');return;}
@@ -843,7 +851,9 @@ function openEditor(id) {
   else if(state.city) form.elements.city.value=state.city;
   syncCountOptions();
   $('#import').disabled=false;$('#import-evidence').replaceChildren();
-  $('#editor-title').textContent=id?'Edit unit':'Add a unit'; $('#delete').hidden=!id; $('#form-error').textContent=''; $('#import-message').textContent='Paste a listing to import details, or enter everything below.'; $('#editor').showModal();
+  setEditorFields(!!id);
+  $('#editor-title').textContent=id?'Edit unit':'Add a unit'; $('#delete').hidden=!id; $('#form-error').textContent=''; $('#import-message').textContent=id?'Update the details below or refresh from the listing.':'Paste a link to import this listing.'; $('#editor').showModal();
+  if(!id)form.elements.url.focus({preventScroll:true});
 }
 document.addEventListener('keydown',event=>{
  const group=event.target.closest('#cities');
@@ -943,6 +953,7 @@ async function acceptReview(candidate,save) {
 }
 function restoreUnitDraft(id,unit) {
  openEditor(state.units.some(u=>u.id===id)?id:undefined);
+ setEditorFields(true);
  const form=$('#unit-form');editorAttributes=unit.attributes||[];
  for(const [key,value] of Object.entries(unit)){const field=form.elements.namedItem(key);if(field)field.value=key==='images'?(value||[]).join('\n'):value??'';}
  syncCountOptions();
@@ -956,7 +967,7 @@ function writeUnit(id,value) {
  render();
 }
 $('#unit-form').onsubmit=e=>{
- e.preventDefault();let unit;
+ e.preventDefault();if($('#editor').classList.contains('link-first')){$('#import').click();return;}let unit;
  try{unit=Object.fromEntries(new FormData(e.target));unit.title=titleCase(unit.title);unit.attributes=editorAttributes;unit.images=unit.images.split(/\n/).map(s=>s.trim()).filter(Boolean);unit.imageUrl=unit.images[0]||'';if(unit.beds==='')throw new Error('Select the number of bedrooms.');for(const key of ['price','beds','baths','sqft','lat','lng'])unit[key]=unit[key]===''?null:Number(unit[key]);}
  catch(error){$('#form-error').textContent=error.message;return;}
  const importId=editingImport,existing=editing,id=existing||'pending-'+crypto.randomUUID(),previous=state.units.find(u=>u.id===id)||null;
@@ -1168,4 +1179,10 @@ document.querySelectorAll('[data-choose-note-color]').forEach(button=>button.onc
  void optimistic.set({key:'note-color:'+user,value:button.dataset.chooseNoteColor,read:()=>noteColor(user),
  write:value=>{state.noteColors={...state.noteColors,[user]:value};syncNoteColors();},
  save:async value=>{await request('/settings',{method:'PUT',body:JSON.stringify({noteColor:value})});}});
+});
+
+setupCompare({
+ getUnits:()=>state.units.filter(u=>u.city===state.city&&!!u.archived===state.archived),
+ getCity:()=>state.city,getGuests:()=>state.guests,availability:availabilityLabel,
+ onView:openDetails,beforeOpen:()=>{setMenuOpen(false);closeNavSearch();}
 });
