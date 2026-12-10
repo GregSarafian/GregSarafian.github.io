@@ -176,7 +176,7 @@ export default { async fetch(request,env,ctx) {
     if(path==='/api/settings'&&request.method==='PUT'){
       const input=await body(request);
       if(input.noteColor!==undefined){
-        if(!['yellow','pink','orange','green'].includes(input.noteColor))throw error('Choose a valid note color.');
+        if(!['yellow','pink','orange','green','blue'].includes(input.noteColor))throw error('Choose a valid note color.');
         await env.DB.prepare('INSERT INTO note_colors(user_name,color) VALUES (?,?) ON CONFLICT(user_name) DO UPDATE SET color=excluded.color').bind(session.user_name,input.noteColor).run();
         return json({noteColor:input.noteColor});
       }

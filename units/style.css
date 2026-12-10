@@ -1638,6 +1638,7 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 [data-note-color="pink"] { --note-paper:#ffd6e7; --note-paper-end:#ffb9d4; --note-ink:#64223f; --note-secondary:#84415f; }
 [data-note-color="orange"] { --note-paper:#ffddb3; --note-paper-end:#ffbb7f; --note-ink:#66340e; --note-secondary:#80502a; }
 [data-note-color="green"] { --note-paper:#dff0b8; --note-paper-end:#bddd95; --note-ink:#30491c; --note-secondary:#506a38; }
+[data-note-color="blue"] { --note-paper:#d6eaff; --note-paper-end:#b4d5f5; --note-ink:#1f3e60; --note-secondary:#3e6082; }
 :is(#results,.detail-notes-section) .card-note[data-note-color],
 :root[data-theme="light"] :is(#results,.detail-notes-section) .card-note[data-note-color] {
  background:linear-gradient(145deg,color-mix(in srgb,var(--note-paper) 88%,transparent),color-mix(in srgb,var(--note-paper-end) 82%,transparent));
@@ -1651,7 +1652,7 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 #note-reader #note-reader-save { background:var(--note-ink); color:var(--note-paper); }
 #note-reader .note-reader-paper::before { background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--note-ink) 9%,transparent) 0 22px,color-mix(in srgb,var(--note-paper) 35%,transparent) 22px 44px); }
 .note-button .ui-icon, .note-button:hover .ui-icon, [data-note] .ui-icon { --note-fill:var(--note-paper-end); color:var(--note-secondary); }
-#menu .note-color-picker { display:flex; justify-content:center; gap:12px; margin:0 0 20px; }
+#menu .note-color-picker { display:flex; justify-content:center; gap:8px; margin:0 0 20px; }
 #menu [data-choose-note-color] { display:grid; place-items:center; flex:0 0 32px; width:32px; height:32px; padding:7px; border:0; border-radius:6px 6px 9px 6px; color:var(--note-ink); background:linear-gradient(145deg,var(--note-paper),var(--note-paper-end)); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--note-ink) 15%,transparent),0 2px 4px #0001; }
 #menu [data-choose-note-color] .ui-icon { width:18px; height:18px; opacity:0; }
 #menu [data-choose-note-color][aria-pressed="true"] .ui-icon { opacity:1; }
@@ -1875,21 +1876,9 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
  #unit-detail .detail-nav-actions { gap:4px; }
 }
 
-/* City selection lives with the brand; bedrooms remain in the center. */
-.city-switcher { position: relative; justify-self: start; flex: 0 0 auto; }
-.top-nav .city-switcher .brand { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; background: transparent; border: 0; box-shadow: none; height: 44px; }
-.top-nav .brand #brand-city { font-size: 19px; font-weight: 650; letter-spacing: -.5px; color: var(--text); padding: 0; border: 0; box-shadow: none; }
-.city-switcher #cities { position: absolute; top: calc(100% + 12px); left: 0; display: flex; flex-direction: column; align-items: stretch; width: 240px; max-width: calc(100vw - 24px); padding: 8px; gap: 4px; background: var(--surface); border-radius: 20px; box-shadow: var(--card-shadow), 0 12px 36px rgb(0 0 0 / .12); z-index: 20; }
-.city-switcher #cities[hidden] { display: none; }
-.city-switcher #cities .nav { display: flex; align-items: center; justify-content: space-between; width: 100%; margin: 0; padding: 10px 12px; border-radius: 12px; min-height: 44px; }
-.city-switcher #cities .nav.active { background: var(--selected); }
-.city-switcher #cities .city-label { display: flex; align-items: center; gap: 10px; }
-.city-switcher #cities .city-name-full { display: inline; }
-.city-switcher #cities .city-name-short, .city-switcher #cities .city-count { display: none; }
-.city-switcher #cities .city-art { width: 28px; height: 28px; }
-.bedroom-nav #bedroom-tabs { display: flex; align-items: center; gap: 4px; }
-.top-nav .bedroom-nav .nav { min-width: 44px; padding-inline: 16px; font-size: 14px; }
-@media(max-width:600px) {
- .top-nav .bedroom-nav .nav { padding-inline: 12px; }
- .nav-search-active .city-switcher { visibility: hidden; }
-}
+/* Filter icons share the same spacing in the toolbar and mobile sheet. */
+.filter-caption { display:flex; align-items:center; gap:8px; }
+.filter-caption > .ui-icon, #budget-button > .ui-icon, .sort-label > .filter-icon { flex:0 0 20px; width:20px; height:20px; color:var(--secondary); }
+.toolbar #budget-button, #mobile-filter-controls #budget-button { display:flex; align-items:center; gap:8px; }
+.toolbar .sort-label > .filter-icon { margin-right:4px; }
+@media(max-width:600px) { .nav-search-active > .brand { visibility:hidden; } }

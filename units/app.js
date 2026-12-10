@@ -151,12 +151,13 @@ function updateFilterLabels() {
     if(id==='beds')value=select.value==='0'?'Studio':select.value==='5'?'5+':select.value;
     if(id==='liked-filter')value=select.value==='any'?'Anyone':select.value;
     if(id==='guests-select')value=select.value;
-    control.querySelector('.filter-caption').innerHTML=selected?`<span class="filter-prefix">${label}:</span> ${escape(value)}`:label;
+    const icon={neighborhood:'map',beds:'bed',status:'check','liked-filter':'heart','guests-select':'people'}[id];
+    control.querySelector('.filter-caption').innerHTML=`${uiIcon(icon)}<span>${selected?`<span class="filter-prefix">${label}:</span> ${escape(value)}`:label}</span>`;
     select.setAttribute('aria-label',`${label}: ${selected?value:defaultText}`);
     control.classList.toggle('is-disabled',select.disabled);
   }
 }
-function noteColor(author){return state.noteColors?.[author]||(author==='Annie'?'pink':'yellow');}
+function noteColor(author){return state.noteColors?.[author]||(author==='Annie'?'pink':author==='John'?'blue':'yellow');}
 function syncNoteColors(){
  document.documentElement.dataset.noteColor=noteColor(state.user);
  document.querySelectorAll('[data-note-author]').forEach(node=>node.dataset.noteColor=noteColor(node.dataset.noteAuthor));
@@ -174,12 +175,10 @@ function render() {
   if(!state.connected)document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
   clearMiniMaps();
   const {min,max}=state.budget;
-  $('#budget-button').innerHTML = min>0||max!==null ? `<span class="filter-prefix">Budget:</span> ${max!==null ? (min ? money(min)+' – '+money(max) : 'Up to '+money(max)) : money(min)+'+'}` : 'Budget';
+  const budgetLabel = min>0||max!==null ? `<span class="filter-prefix">Budget:</span> ${max!==null ? (min ? money(min)+' – '+money(max) : 'Up to '+money(max)) : money(min)+'+'}` : 'Budget';
+  $('#budget-button').innerHTML=`${uiIcon('fee')}<span>${budgetLabel}</span>`;
   $('#budget-button').classList.toggle('is-filtered', min>0 || max!==null);
   $('#cities').innerHTML = cities.filter(city=>state.allowedCities.includes(city)).map(city => `<button class="nav ${state.city === city ? 'active' : ''}" data-city="${city}" aria-pressed="${state.city===city}" aria-label="${city}" title="${city}"><span class="city-label"><span class="city-icon-wrap">${cityIcon(city)}<span class="review-badge city-review-badge" hidden aria-hidden="true"></span></span><span class="city-name-full">${city}</span><span class="city-name-short" aria-hidden="true">${cityShortNames[city]}</span></span><span class="city-count">${state.units.filter(u=>u.city===city&&!!u.archived===state.archived).length}</span></button>`).join('');
-  $('#brand-city').textContent=cityShortNames[state.city]||state.city;
-  $('#city-button').setAttribute('aria-label',`Change city: ${state.city}`);
-  document.querySelectorAll('[data-bedrooms]').forEach(button=>{const selected=button.dataset.bedrooms===$('#beds').value;button.classList.toggle('active',selected);button.setAttribute('aria-pressed',String(selected));});
   updateCityIndicator();updateCityBadges();
   const neighborhood = $('#neighborhood').value;
   $('#neighborhood').innerHTML = '<option value="">All neighborhoods</option>' + [...new Set(state.units.filter(u => !!u.archived===state.archived&&(!state.city || u.city === state.city)).map(u => u.neighborhood))].sort().map(n => `<option>${escape(n)}</option>`).join('');
@@ -846,26 +845,15 @@ function openEditor(id) {
   $('#import').disabled=false;$('#import-evidence').replaceChildren();
   $('#editor-title').textContent=id?'Edit unit':'Add a unit'; $('#delete').hidden=!id; $('#form-error').textContent=''; $('#import-message').textContent='Paste a listing to import details, or enter everything below.'; $('#editor').showModal();
 }
-function setCityOpen(open,focus=false){
- $('#cities').hidden=!open;$('#city-button').setAttribute('aria-expanded',String(open));
- if(focus)(open?$('#cities').querySelector('.active')||$('#cities button'):$('#city-button'))?.focus();
-}
-$('#city-button').onclick=()=>setCityOpen($('#cities').hidden,true);
-document.addEventListener('click',event=>{
- if(!event.target.closest('.city-switcher'))setCityOpen(false);
- const button=event.target.closest('[data-bedrooms]');
- if(button){$('#beds').value=button.dataset.bedrooms;render();}
-});
 document.addEventListener('keydown',event=>{
- if(event.key==='Escape'&&!$('#cities').hidden){setCityOpen(false,true);event.preventDefault();}
- const group=event.target.closest('#cities,#bedroom-tabs');
+ const group=event.target.closest('#cities');
  if(group&&['ArrowLeft','ArrowRight','ArrowDown','ArrowUp','Home','End'].includes(event.key)){
   event.preventDefault();const buttons=[...group.querySelectorAll('button')],index=buttons.indexOf(document.activeElement);
   const next=event.key==='Home'?0:event.key==='End'?buttons.length-1:(index+(['ArrowRight','ArrowDown'].includes(event.key)?1:-1)+buttons.length)%buttons.length;
   buttons[next]?.focus();
  }
 });
-document.addEventListener('click', async e=>{ const city=e.target.closest('[data-city]'), edit=e.target.closest('[data-edit]'), view=e.target.closest('[data-view]'); if(city&&state.allowedCities.includes(city.dataset.city)){setCityOpen(false);state.city=city.dataset.city;$('#neighborhood').value='';render();void refreshReview();} if(edit){if($('#unit-detail').open)await closeDetails();openEditor(edit.dataset.edit);} const listing=e.target.closest('[data-open]'); if(listing&&!e.target.closest('a,button,input,select,.photo-map,.card-note'))openDetails(listing.dataset.open,listing); if(view){state.view=view.dataset.view;render();} if(e.target.closest('.close')){const dialog=e.target.closest('dialog');if(dialog.id==='unit-detail')void closeDetails();else if(dialog.id==='note-dialog')void closeNoteDialog();else if(['mobile-filters-dialog','review-dialog'].includes(dialog.id))void closeSheet(dialog);else dialog.close();} });
+document.addEventListener('click', async e=>{ const city=e.target.closest('[data-city]'), edit=e.target.closest('[data-edit]'), view=e.target.closest('[data-view]'); if(city&&state.allowedCities.includes(city.dataset.city)){state.city=city.dataset.city;$('#neighborhood').value='';render();void refreshReview();} if(edit){if($('#unit-detail').open)await closeDetails();openEditor(edit.dataset.edit);} const listing=e.target.closest('[data-open]'); if(listing&&!e.target.closest('a,button,input,select,.photo-map,.card-note'))openDetails(listing.dataset.open,listing); if(view){state.view=view.dataset.view;render();} if(e.target.closest('.close')){const dialog=e.target.closest('dialog');if(dialog.id==='unit-detail')void closeDetails();else if(dialog.id==='note-dialog')void closeNoteDialog();else if(['mobile-filters-dialog','review-dialog'].includes(dialog.id))void closeSheet(dialog);else dialog.close();} });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-open]')){e.preventDefault();openDetails(e.target.dataset.open,e.target);}});
 for(const id of ['neighborhood','beds','status','liked-filter','search','sort']) $('#'+id).addEventListener('input',render);
 let budgetCeiling=10000;
@@ -1163,13 +1151,13 @@ function layoutNav(){
   if(!responsiveNav.clientWidth)return;
   const style=getComputedStyle(responsiveNav);
   const available=responsiveNav.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
-  const needed=responsiveNav.querySelector('.brand').getBoundingClientRect().width+$('#bedroom-tabs').scrollWidth+responsiveNav.querySelector('.nav-actions').getBoundingClientRect().width+32;
+  const needed=responsiveNav.querySelector('.brand').getBoundingClientRect().width+$('#cities').scrollWidth+responsiveNav.querySelector('.nav-actions').getBoundingClientRect().width+32;
   responsiveNav.classList.toggle('nav-wrap',innerWidth<=1100&&needed>available);
   updateCityIndicator();
  });
 }
 const navLayoutObserver=new ResizeObserver(layoutNav);
-for(const element of [responsiveNav,$('#bedroom-tabs'),responsiveNav.querySelector('.nav-actions')])navLayoutObserver.observe(element);
+for(const element of [responsiveNav,$('#cities'),responsiveNav.querySelector('.nav-actions')])navLayoutObserver.observe(element);
 window.addEventListener('resize',layoutNav);
 document.fonts.ready.then(layoutNav);
 
