@@ -26,8 +26,17 @@ test('a blocked page or changed markup does not masquerade as zero matches',asyn
 });
 test('direct discovery is one public request, capped at twelve unseen leads and does not call OpenAI',async()=>{
  const track=SEARCH_TRACKS.find(t=>t.mode==='craigslist-public');let calls=0;
- const result=await discover({},track,[],async(url,options)=>{calls++;assert.ok(url.startsWith('https://www.craigslist.org/search/'));assert.equal(options.redirect,'error');assert.ok(options.signal);return new Response(page(Array.from({length:15},(_,i)=>row(`https://www.craigslist.org/view/d/home/id${i}`,'Home','Pacific Beach'))));});
+ const result=await discover({},track,[],async(url,options)=>{calls++;assert.ok(url.startsWith('https://www.craigslist.org/search/'));assert.equal(options.redirect,'manual');assert.ok(options.signal);return new Response(page(Array.from({length:15},(_,i)=>row(`https://www.craigslist.org/view/d/home/id${i}`,'Home','Pacific Beach'))));});
  assert.equal(calls,1);assert.equal(result.urls.length,12);assert.match(result.notes,/3 additional/);assert.equal(result.sources[0],craigslistSearchURL(track.localities));
+});
+
+test('Craigslist redirects are reported without following another destination',async()=>{
+ let calls=0;
+ await assert.rejects(discoverCraigslist({localities:['Pacific Beach']},[],async(_url,options)=>{
+  calls++;assert.equal(options.redirect,'manual');
+  return new Response('',{status:302,headers:{Location:'https://example.com/challenge'}});
+ }),/HTTP 302/);
+ assert.equal(calls,1);
 });
 
 test('locality in an observed listing slug retains leads with generic location labels',()=>{

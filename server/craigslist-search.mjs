@@ -42,7 +42,9 @@ export function craigslistLeads(html,areas,seen=[]){
 }
 export async function discoverCraigslist(track,seen,fetcher=fetch){
  const url=craigslistSearchURL(track.localities);
- const response=await fetcher(url,{headers:{Accept:'text/html'},redirect:'error',signal:AbortSignal.timeout(20000)});
+ // Workers requires an opt-in compatibility flag for redirect:'error'. Manual
+ // handling keeps the single-request boundary and rejects redirects explicitly.
+ const response=await fetcher(url,{headers:{Accept:'text/html'},redirect:'manual',signal:AbortSignal.timeout(20000)});
  if(!response.ok){await response.body?.cancel();throw new Error('Craigslist search failed (HTTP '+response.status+').');}
  const html=await response.text();
  if(html.length>2000000)throw new Error('Craigslist search response exceeded the size limit.');

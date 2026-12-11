@@ -42,7 +42,7 @@ async function sendNotification(env,message,runId,city,actor,fetcher){
    const subscription=await validateSubscription(JSON.parse(row.subscription));
    const data=JSON.stringify(message);
    const payload=await buildPushPayload({data,options:{ttl:86400}},subscription,keys);
-   const response=await fetcher(subscription.endpoint,{...payload,redirect:'error',signal:AbortSignal.timeout(15000)});
+   const response=await fetcher(subscription.endpoint,{...payload,redirect:'manual',signal:AbortSignal.timeout(15000)});
    if(response.status===404||response.status===410){await env.DB.prepare('DELETE FROM push_subscriptions WHERE endpoint=?').bind(row.endpoint).run();continue;}
    if(!response.ok){failed++;continue;}
    await env.DB.prepare('INSERT OR IGNORE INTO push_deliveries(run_id,endpoint,sent_at) VALUES (?,?,?)').bind(runId,row.endpoint,new Date().toISOString()).run();sent++;

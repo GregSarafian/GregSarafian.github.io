@@ -15,7 +15,7 @@ test('push subscriptions reject arbitrary destinations and malformed keys',async
 test('new-listing push is encrypted, deduplicated, and expired subscriptions are removed',async()=>{
  const {sql,env}=fixture();env.VAPID_KEYS=JSON.stringify(await keys());const sub=await subscription();
  sql.prepare('INSERT INTO push_subscriptions VALUES (?,?,?,?)').run(sub.endpoint,'Greg',JSON.stringify(sub),new Date().toISOString());
- let calls=0;const send=async(url,payload)=>{calls++;assert.equal(url,sub.endpoint);assert.equal(payload.method.toUpperCase(),'POST');assert.equal(new Headers(payload.headers).get('Content-Encoding'),'aes128gcm');assert.ok(payload.body.byteLength>0);return new Response(null,{status:201});};
+ let calls=0;const send=async(url,payload)=>{calls++;assert.equal(url,sub.endpoint);assert.equal(payload.method.toUpperCase(),'POST');assert.equal(payload.redirect,'manual');assert.equal(new Headers(payload.headers).get('Content-Encoding'),'aes128gcm');assert.ok(payload.body.byteLength>0);return new Response(null,{status:201});};
  assert.equal((await notifyNewListings(env,{added:0},'zero',send)).sent,0);assert.equal(calls,0);
  assert.equal((await notifyNewListings(env,{added:2},'one',send)).sent,1);
  assert.equal((await notifyNewListings(env,{added:2},'one',send)).sent,0);assert.equal(calls,1);
@@ -39,4 +39,12 @@ test('Austin scan notifications go only to Greg',async()=>{
  const {sql,env}=fixture();env.VAPID_KEYS=JSON.stringify(await keys());
  for(const user of ['Greg','Annie','John']){const sub=await subscription();sub.endpoint+='-'+user;sql.prepare('INSERT INTO push_subscriptions VALUES (?,?,?,?)').run(sub.endpoint,user,JSON.stringify(sub),new Date().toISOString());}
  const recipients=[];const result=await notifyNewListings(env,{added:1,city:'Austin'},'austin-scan',async url=>{recipients.push(url);return new Response(null,{status:201});});assert.equal(result.sent,1);assert.match(recipients[0],/-Greg$/);sql.close();
+});
+
+test('redirected push responses are not recorded as delivered',async()=>{
+ const {sql,env}=fixture();env.VAPID_KEYS=JSON.stringify(await keys());const sub=await subscription();
+ sql.prepare('INSERT INTO push_subscriptions VALUES (?,?,?,?)').run(sub.endpoint,'Greg',JSON.stringify(sub),new Date().toISOString());
+ let calls=0;
+ await assert.rejects(notifyNewListings(env,{added:1},'redirect',async(_url,payload)=>{calls++;assert.equal(payload.redirect,'manual');return new Response(null,{status:302,headers:{Location:'https://example.com'}});}),/could not be delivered/);
+ assert.equal(calls,1);assert.equal(sql.prepare('SELECT count(*) AS n FROM push_deliveries').get().n,0);sql.close();
 });
