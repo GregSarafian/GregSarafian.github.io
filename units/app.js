@@ -511,7 +511,9 @@ function updateNoteActions(editing,reset=false){
 }
 async function openNoteReader(unit,author,edit=false,draft,source){
  const origin=source?.getBoundingClientRect();
- await document.fonts.load('22px Kalam').catch(()=>{});
+ const fontReady=document.fonts.load('22px Kalam').catch(()=>{});
+ // Keep edit-mode focus in the click gesture so mobile browsers open the keyboard.
+ if(!edit)await fontReady;
  if(!edit&&!unit.notesBy?.[author])return;
  readingNote={id:unit.id,author,editing:false,source,origin,sourceRoot:source?.closest('#detail-content')?'#detail-content':'#results'};
  const dialog=$('#note-reader'),photoURL=(unit.images?.length?unit.images:[unit.imageUrl]).map(safeLink).find(Boolean);
@@ -524,7 +526,7 @@ async function openNoteReader(unit,author,edit=false,draft,source){
  photoButton.setAttribute('aria-label','Open listing: '+titleCase(unit.title));
  const image=photoButton.querySelector('img');if(photoURL)image.src=photoURL;else image.removeAttribute('src');
  image.onerror=()=>{photoButton.hidden=true;};
- const stack=$('#note-reader-stack');stack.getAnimations().forEach(a=>a.cancel());stack.style.visibility='hidden';
+ const stack=$('#note-reader-stack');stack.getAnimations().forEach(a=>a.cancel());stack.style.visibility=edit?'':'hidden';
  if(!dialog.open){dialog.classList.remove('note-closing');dialog.style.removeProperty('--note-backdrop-from');dialog.showModal();}setNoteReaderEditing(edit,true);sizeNoteReader();
  dialog.scrollTop=0;
  if(edit)$('#note-reader-text').focus({preventScroll:true});else $('#note-reader-close').focus({preventScroll:true});
@@ -606,6 +608,7 @@ function setNoteReaderEditing(edit,resetTitle=false){
  $('#note-reader-close').setAttribute('aria-label',editing?'Save note':'Close note');
  updateNoteActions(editing,resetTitle);
  $('#note-reader-save').hidden=true;$('#note-reader-error').textContent='';
+ if(editing&&$('#note-reader').open)$('#note-reader-text').focus({preventScroll:true});
 }
 function cancelNoteReaderEdit(){
  const unit=state.units.find(u=>u.id===readingNote?.id);
@@ -613,7 +616,7 @@ function cancelNoteReaderEdit(){
  $('#note-reader-text').value=unit.notesBy[readingNote.author];setNoteReaderEditing(false);sizeNoteReader();$('#note-reader-edit').focus({preventScroll:true});
 }
 $('#note-reader-text').addEventListener('input',sizeNoteReader);
-$('#note-reader-edit').onclick=()=>{if(readingNote?.editing){cancelNoteReaderEdit();return;}setNoteReaderEditing(true);$('#note-reader-text').focus({preventScroll:true});};
+$('#note-reader-edit').onclick=()=>{if(readingNote?.editing){cancelNoteReaderEdit();return;}setNoteReaderEditing(true);};
 $('#note-reader-save').onclick=()=>{
  if(!readingNote?.editing||readingNote.author!==state.user)return;
  const id=readingNote.id,user=state.user,unit=state.units.find(u=>u.id===id),draft=$('#note-reader-text').value;if(!unit)return;

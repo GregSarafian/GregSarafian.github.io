@@ -1882,6 +1882,11 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 .toolbar #budget-button, #mobile-filter-controls #budget-button { display:flex; align-items:center; gap:8px; }
 .toolbar .sort-label > .filter-icon { margin-right:4px; }
 @media(max-width:600px) { .nav-search-active > .brand { visibility:hidden; } }
+@media(min-width:601px) {
+ #listing-toolbar { justify-content:center; }
+ #listing-toolbar .filters { flex-wrap:wrap; justify-content:center; }
+ #listing-toolbar .results-bar { margin-inline:0; }
+}
 
 /* Two listings share aligned rows so missing information stays explicit. */
 #compare-dialog { width:min(1080px,calc(100vw - 40px)); max-width:none; padding:0; border-radius:20px; background:var(--surface); overflow-y:auto; }
