@@ -1,6 +1,7 @@
 let deleteConfirmationId=null;
 import {openSheet,closeSheet} from './mobile-overlays.js';
 import {setupCompare} from './compare.js';
+import {noteEntries,listingUpdates} from './update-feed.js';
 import {loadSession,saveSession} from './session.js';
 import './browser-theme.js';
 import './gallery-polish.js';
@@ -166,6 +167,7 @@ function syncNoteColors(){
 }
 function render() {
   $('#archive-heading').hidden=!state.archived;
+  $('#archive-button').setAttribute('aria-pressed',String(state.archived));
   $('#archive-button').textContent='Archived Listings'+(state.units.some(u=>u.archived)?' ('+state.units.filter(u=>u.archived).length+')':'');
  syncNoteColors();
   showWorkspace(state.connected);
@@ -356,7 +358,7 @@ document.addEventListener('click',event=>{
  const button=event.target.closest('[data-like]');if(!button)return;
  const id=button.dataset.like,unit=state.units.find(u=>u.id===id),user=state.user;if(!unit)return;
  if(unit._pending){notice('This new listing is still saving.');return;}
- const liked=!unit.likedBy?.[user];
+ const liked=!unit.likedBy?.[user],updateId=crypto.randomUUID(),previousUpdates=listingUpdates(unit);
  if(liked){unlikeTransitions.delete(id+':'+user);likeTransitions.set(id+':'+user,Date.now());floatLikeHearts(button);}
  else {
   likeTransitions.delete(id+':'+user);unlikeTransitions.set(id+':'+user,Date.now());
@@ -366,11 +368,13 @@ document.addEventListener('click',event=>{
   },520);
  }
  void optimistic.set({key:'like:'+id+':'+user,value:liked,read:()=>!!unit.likedBy?.[user],
-  write:value=>{const current=state.units.find(u=>u.id===id);if(!current)return;current.likedBy={...current.likedBy,[user]:value};
+  write:value=>{const current=state.units.find(u=>u.id===id);if(!current)return;current.likedBy={...current.likedBy,[user]:value};current.updates=value===liked?[...previousUpdates,{id:updateId,type:'like',author:user,liked:value,createdAt:new Date().toISOString()}]:previousUpdates;
+   document.querySelectorAll(`.card[data-open="${id}"] .update-feed`).forEach(node=>node.remove());
+   render();
    document.querySelectorAll('[data-like]').forEach(b=>{if(b.dataset.like!==id)return;b.setAttribute('aria-pressed',String(value));if(b.classList.contains('photo-like-button'))b.innerHTML=photoLikeContent(current);else b.querySelector('.ui-icon use')?.setAttribute('href','/units/icons/ui.svg?v=12#'+(value?'heart.fill':'heart'));});
    document.querySelectorAll('[data-liked-by]').forEach(node=>{if(node.dataset.likedBy===id)node.innerHTML=likedProfiles(current);});
    if($('#liked-filter').value)render();
-  },save:async value=>{const result=await request('/units/'+id+'/like',{method:'PUT',body:JSON.stringify({liked:value})});return !!result.likedBy?.[user];}
+  },save:async value=>{const result=await request('/units/'+id+'/like',{method:'PUT',body:JSON.stringify({liked:value,id:updateId})});const current=state.units.find(u=>u.id===id);if(current)current.updates=result.updates;return !!result.likedBy?.[user];}
  });
 });
 let noting=null, noteAnimation=null, noteClosePromise=null;
@@ -399,14 +403,14 @@ function closeNoteDialog() {
 $('#note-dialog').addEventListener('cancel',event=>{event.preventDefault();void closeNoteDialog();});
 $('#note-dialog').addEventListener('close',()=>{noteAnimation?.cancel();noteAnimation=null;$('#note-dialog').classList.remove('note-entering','note-leaving');});
 function openNote(unit,draft) {
- openNoteReader(unit,state.user,true,draft);
+ openNoteReader(unit,state.user,true,draft,undefined,crypto.randomUUID());
 }
 
 document.addEventListener('click',event=>{
  const button=event.target.closest('[data-note]');if(!button)return;
  const unit=state.units.find(u=>u.id===button.dataset.note);if(!unit)return;
  if(unit._pending){notice('This new listing is still saving.');return;}
- openNote(unit);
+ openUpdateChooser(unit);
 });
 $('#note-form').onsubmit=event=>{
  event.preventDefault();if(noteClosePromise)return;
@@ -462,7 +466,7 @@ const noteActionMorphs=new Map();
 const returningNoteSources=new WeakSet();
 function hideReaderSource(){
  document.querySelectorAll('[data-open-note]').forEach(node=>{
-  const active=node.dataset.openNote===readingNote?.id&&node.dataset.noteAuthor===readingNote?.author;
+  const active=node.dataset.openNote===readingNote?.id&&node.dataset.updateId===readingNote?.noteId;
   if(active&&returningNoteSources.has(node)){node.getAnimations().forEach(a=>a.cancel());for(const child of node.children)child.getAnimations().forEach(a=>a.cancel());node.classList.remove('note-returning');returningNoteSources.delete(node);}
   node.classList.toggle('note-in-flight',active);
  });
@@ -509,18 +513,19 @@ function updateNoteActions(editing,reset=false){
   noteActionMorphs.get(id).update(text);
  }
 }
-async function openNoteReader(unit,author,edit=false,draft,source){
+async function openNoteReader(unit,author,edit=false,draft,source,noteId){
+ const entry=noteEntries(unit).find(e=>e.id===noteId);
  const origin=source?.getBoundingClientRect();
  const fontReady=document.fonts.load('22px Kalam').catch(()=>{});
  // Keep edit-mode focus in the click gesture so mobile browsers open the keyboard.
  if(!edit)await fontReady;
- if(!edit&&!unit.notesBy?.[author])return;
- readingNote={id:unit.id,author,editing:false,source,origin,sourceRoot:source?.closest('#detail-content')?'#detail-content':'#results'};
+ if(!edit&&!entry)return;
+ readingNote={id:unit.id,noteId:noteId||entry?.id||crypto.randomUUID(),author,editing:false,source,origin,sourceRoot:source?.closest('#detail-content')?'#detail-content':'#results'};
  const dialog=$('#note-reader'),photoURL=(unit.images?.length?unit.images:[unit.imageUrl]).map(safeLink).find(Boolean);
  dialog.dataset.noteAuthor=author;dialog.dataset.noteColor=noteColor(author);
  $('#note-reader-listing').textContent=titleCase(unit.title);
  $('#note-reader-author').innerHTML=`<span class="like-profile" aria-hidden="true">${author==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':author==='Annie'?'<img src="/units/images/annie-avatar.png" alt="">':escape(author[0])}</span>`;
- $('#note-reader-text').value=draft??unit.notesBy?.[author]??'';
+ $('#note-reader-text').value=draft??entry?.text??'';
  $('#note-reader-edit').hidden=author!==state.user;
  const photoButton=$('#note-reader-photo');photoButton.getAnimations().forEach(a=>a.cancel());photoButton.hidden=!photoURL;
  photoButton.setAttribute('aria-label','Open listing: '+titleCase(unit.title));
@@ -563,7 +568,7 @@ function closeNoteReader(){
  stack.getAnimations().forEach(animation=>animation.cancel());
  animateNoteContents(false);
  const candidates=[...document.querySelectorAll(readingNote.sourceRoot+' [data-open-note]')];
- const source=readingNote.source?.isConnected?readingNote.source:candidates.find(node=>node.dataset.openNote===readingNote.id&&node.dataset.noteAuthor===readingNote.author);
+ const source=readingNote.source?.isConnected?readingNote.source:candidates.find(node=>node.dataset.openNote===readingNote.id&&node.dataset.updateId===readingNote.noteId);
  const destination=source?.getBoundingClientRect(),rect=stack.getBoundingClientRect();
  const visible=destination&&destination.bottom>0&&destination.top<innerHeight;
  const end=visible?`translate(${destination.left-rect.left}px,${destination.top-rect.top}px) scale(${destination.width/rect.width},${destination.height/rect.height})`:'translateY(18px) scale(.96)';
@@ -588,7 +593,7 @@ function closeNoteReader(){
 }
 document.addEventListener('click',event=>{
  const note=event.target.closest('[data-open-note]');if(!note||event.target.closest('[data-note]'))return;
- const unit=state.units.find(u=>u.id===note.dataset.openNote);if(unit)openNoteReader(unit,note.dataset.noteAuthor,false,undefined,note);
+ const unit=state.units.find(u=>u.id===note.dataset.openNote);if(unit)openNoteReader(unit,note.dataset.noteAuthor,false,undefined,note,note.dataset.updateId);
 });
 $('#note-reader-close').onclick=()=>{if(readingNote?.editing)$('#note-reader-save').onclick();else void closeNoteReader();};
 $('#note-reader').addEventListener('cancel',event=>{event.preventDefault();if(readingNote?.editing)cancelNoteReaderEdit();else void closeNoteReader();});
@@ -612,37 +617,57 @@ function setNoteReaderEditing(edit,resetTitle=false){
 }
 function cancelNoteReaderEdit(){
  const unit=state.units.find(u=>u.id===readingNote?.id);
- if(!unit?.notesBy?.[readingNote.author]){void closeNoteReader();return;}
- $('#note-reader-text').value=unit.notesBy[readingNote.author];setNoteReaderEditing(false);sizeNoteReader();$('#note-reader-edit').focus({preventScroll:true});
+ const entry=noteEntries(unit||{}).find(e=>e.id===readingNote.noteId);
+ if(!entry){void closeNoteReader();return;}
+ $('#note-reader-text').value=entry.text;setNoteReaderEditing(false);sizeNoteReader();$('#note-reader-edit').focus({preventScroll:true});
 }
 $('#note-reader-text').addEventListener('input',sizeNoteReader);
 $('#note-reader-edit').onclick=()=>{if(readingNote?.editing){cancelNoteReaderEdit();return;}setNoteReaderEditing(true);};
 $('#note-reader-save').onclick=()=>{
  if(!readingNote?.editing||readingNote.author!==state.user)return;
- const id=readingNote.id,user=state.user,unit=state.units.find(u=>u.id===id),draft=$('#note-reader-text').value;if(!unit)return;
+ const id=readingNote.id,noteId=readingNote.noteId,unit=state.units.find(u=>u.id===id),text=$('#note-reader-text').value.trim();if(!unit)return;
+ if(!text){$('#note-reader-error').textContent='Enter a note before saving.';return;}
+ const existing=noteEntries(unit).find(e=>e.id===noteId);
  setNoteReaderEditing(false);
- void optimistic.set({key:'note:'+id+':'+user,value:draft,read:()=>unit.notesBy?.[user]||'',
-  write:value=>{const current=state.units.find(u=>u.id===id);if(current){current.notesBy={...current.notesBy,[user]:value};render();}
-   if($('#note-reader').open&&readingNote?.id===id&&readingNote.author===user&&!readingNote.editing){$('#note-reader-text').value=value;sizeNoteReader();}
-  },
-  save:async value=>{try{const result=await request('/units/'+id+'/notes',{method:'POST',body:JSON.stringify({note:value})});return result.notesBy?.[user]||'';}
-   catch(error){if($('#note-reader').open&&readingNote?.id===id&&readingNote.author===user&&!readingNote.editing){setNoteReaderEditing(true);$('#note-reader-text').value=draft;sizeNoteReader();$('#note-reader-error').textContent='Could not save. '+error.message;}throw error;}}
+ void saveListingUpdate(unit,{id:noteId,type:'note',text},existing).catch(error=>{
+  if($('#note-reader').open&&readingNote?.noteId===noteId){setNoteReaderEditing(true);$('#note-reader-text').value=text;sizeNoteReader();$('#note-reader-error').textContent='Could not save. '+error.message;}
  });
 };
+function updateAvatar(name){return `<span class="like-profile" aria-hidden="true">${name==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':name==='Annie'?'<img src="/units/images/annie-avatar.png" alt="">':escape(name[0])}</span>`;}
+function updateTime(entry){return entry.createdAt?new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}).format(new Date(entry.createdAt)):'Earlier note';}
 function cardNotes(unit) {
-  const authors=['Greg','Annie','John','Mia'].filter(name=>unit.notesBy?.[name]);
-  if(!authors.length)return '';
-  return `<div class="card-notes">${authors.map(name=>{
-    return `<div class="card-note${$('#note-reader').open&&readingNote?.id===unit.id&&readingNote.author===name?' note-in-flight':''}" data-open-note="${escape(unit.id)}" data-note-author="${escape(name)}" data-note-color="${noteColor(name)}"><div class="card-note-header"><span class="card-note-author"><span class="like-profile" aria-hidden="true">${name==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':name==='Annie'?'<img src="/units/images/annie-avatar.png" alt="">':name[0]}</span>${escape(name)}</span></div><button type="button" class="card-note-open" aria-label="Open ${escape(name)}’s note"><span class="card-note-text">${escape(unit.notesBy[name])}</span></button></div>`;
-  }).join('')}</div>`;
+ const entries=listingUpdates(unit);if(!entries.length)return '';
+ return `<div class="card-notes update-feed" aria-label="Listing updates">${entries.map(entry=>{
+  const name=entry.author;
+  if(entry.type==='note')return `<div class="card-note${$('#note-reader').open&&readingNote?.id===unit.id&&readingNote.noteId===entry.id?' note-in-flight':''}" data-open-note="${escape(unit.id)}" data-update-id="${escape(entry.id)}" data-note-author="${escape(name)}" data-note-color="${noteColor(name)}"><div class="card-note-header"><span class="card-note-author">${updateAvatar(name)}${escape(name)}</span><time>${escape(updateTime(entry))}${entry.editedAt?' · Edited':''}</time></div><button type="button" class="card-note-open" aria-label="Open ${escape(name)}’s note"><span class="card-note-text">${escape(entry.text)}</span></button></div>`;
+  return `<div class="update-event">${updateAvatar(name)}<div><p><strong>${escape(name)}</strong> ${entry.type==='status'?`marked <strong>${escape(entry.status||'No status')}</strong>`:entry.liked?'liked this listing':'removed their like'}</p><time>${escape(updateTime(entry))}</time></div>${uiIcon(entry.type==='like'?(entry.liked?'heart.fill':'heart'):'check')}</div>`;
+ }).join('')}</div>`;
 }
+async function saveListingUpdate(unit,input,existing){
+ const user=state.user,id=unit.id,entry={...input,author:user,createdAt:existing?existing.createdAt:new Date().toISOString(),...(existing?{editedAt:new Date().toISOString()}:{})};
+ const before={updates:listingUpdates(unit),status:unit.status,likedBy:{...unit.likedBy}};
+ const after={...before,updates:existing?before.updates.map(e=>e.id===entry.id?entry:e):[...before.updates,entry],...(input.type==='status'?{status:input.status}:{}),...(input.type==='like'?{likedBy:{...before.likedBy,[user]:input.liked}}:{})};
+ let failed;
+ await optimistic.set({key:'updates:'+id,value:after,read:()=>before,
+  write:value=>{const current=state.units.find(u=>u.id===id);if(!current)return;Object.assign(current,value);render();},
+  save:async()=>{try{const result=await request('/units/'+id+'/updates'+(existing?'/'+input.id:''),{method:existing?'PUT':'POST',body:JSON.stringify(input)});return {updates:result.updates,status:result.status,likedBy:result.likedBy};}catch(error){failed=error;throw error;}}
+ });
+ if(failed)throw failed;
+}
+let updateUnitId=null;
+function openUpdateChooser(unit){updateUnitId=unit.id;$('#update-choices').hidden=false;$('#update-status-options').hidden=true;$('#update-choice-message').textContent='';$('#update-like').disabled=!!unit.likedBy?.[state.user];$('#update-like').innerHTML=uiIcon('heart')+(unit.likedBy?.[state.user]?'Already liked':'Add Like');openSheet($('#update-dialog'));}
+$('#update-note').onclick=()=>{const unit=state.units.find(u=>u.id===updateUnitId);$('#update-dialog').close();if(unit)openNote(unit);};
+$('#update-status').onclick=()=>{$('#update-choices').hidden=true;$('#update-status-options').hidden=false;};
+$('#update-like').onclick=()=>{const unit=state.units.find(u=>u.id===updateUnitId);$('#update-dialog').close();document.querySelector(`[data-like="${unit?.id}"]`)?.click();};
+$('#update-status-options').onclick=event=>{const button=event.target.closest('[data-update-status]');if(!button)return;const unit=state.units.find(u=>u.id===updateUnitId);if(!unit)return;$('#update-dialog').close();void saveListingUpdate(unit,{id:crypto.randomUUID(),type:'status',status:button.dataset.updateStatus}).catch(()=>{});};
+$('#update-dialog').addEventListener('cancel',event=>{event.preventDefault();void closeSheet($('#update-dialog'));});
 function statusLockup(unit) {
   return ['Contacted','Toured','Applied','Passed'].includes(unit.status)
     ? `<span class="listing-status-lockup" aria-label="Status: ${escape(unit.status)}">${escape(unit.status)}</span>` : '';
 }
 function card(u,expanded=false) {
   const link = safeLink(u.url);
-  return `<article class="card" data-open="${escape(u.id)}" tabindex="0" aria-label="View ${escape(titleCase(u.title))}">${photo(u,true,!expanded)}<div class="listing-heading">${u.sourceWarning?`<p class="source-warning">${escape(u.sourceWarning)}</p>`:''}${expanded?`<p class="listing-availability"><span class="listing-highlight"${isAvailableNow(u.available)?' data-listing-highlight="green"':''}>${escape(availabilityLabel(u.available))}</span></p>`:''}<div class="listing-title"><h3>${escape(titleCase(u.title))}</h3><p class="address listing-location-line">${statusLockup(u)}<span>${escape(u.address || u.neighborhood)}</span></p></div><div class="listing-rent"><strong aria-label="${escape(money(u.price))} per month">${money(u.price)}<span class="rent-period"> / mo</span></strong><span class="rent-share">${uiIcon('people')}<span>${money(u.price/rentDivisor(u,state.guests))} each</span></span></div></div>${expanded?`<div class="unit-details" aria-label="Unit attributes"><span class="unit-attribute${state.guests!=='auto' && state.guests > u.beds ? ' bedrooms-over-capacity' : ''}"${state.guests!=='auto'&&state.guests>u.beds?' data-listing-highlight="orange"':''}>${uiIcon('bed')}<span>${u.beds === 0 ? 'Studio' : `${u.beds} ${u.beds === 1 ? 'bedroom' : 'bedrooms'}`}</span></span><span class="unit-attribute${u.baths==null?' attribute-unspecified':''}">${uiIcon('bath')}<span>${u.baths!=null?`${u.baths} ${u.baths===1?'bathroom':'bathrooms'}`:'Bathrooms: Not specified'}</span></span><span class="unit-attribute${!u.sqft?' attribute-unspecified':''}">${uiIcon('area')}<span>${u.sqft?`${u.sqft.toLocaleString()} ft²`:'Area: Not specified'}</span></span>${extraAttributes(u,expanded)}</div>`:`<div class="unit-details compact-attributes" aria-label="Unit attributes"><span class="unit-attribute card-availability">${uiIcon('calendar')}<span class="listing-highlight"${isAvailableNow(u.available)?' data-listing-highlight="green"':''}>${escape(availabilityLabel(u.available))}</span></span><span class="unit-attribute${state.guests!=='auto'&&state.guests>u.beds?' bedrooms-over-capacity':''}"${state.guests!=='auto'&&state.guests>u.beds?' data-listing-highlight="orange"':''} aria-label="${u.beds===0?'Studio':`${u.beds} bedrooms`}" title="${u.beds===0?'Studio':`${u.beds} bedrooms`}">${uiIcon('bed')}<span>${u.beds}</span></span><span class="unit-attribute${u.baths==null?' attribute-unspecified':''}" aria-label="${u.baths==null?'Bathrooms not specified':`${u.baths} bathrooms`}" title="${u.baths==null?'Bathrooms not specified':`${u.baths} bathrooms`}">${uiIcon('bath')}<span>${u.baths??'—'}</span></span><span class="unit-attribute${!u.sqft?' attribute-unspecified':''}" aria-label="${u.sqft?`${u.sqft.toLocaleString()} square feet`:'Square footage not specified'}" title="${u.sqft?`${u.sqft.toLocaleString()} ft²`:'Square footage not specified'}">${uiIcon('area')}<span>${u.sqft?`${u.sqft.toLocaleString()} ft²`:'— ft²'}</span></span></div>`}<div class="card-bottom">${expanded?'':cardNotes(u)}<div class="listing-actions" role="group" aria-label="Listing actions">${expanded?`<button type="button" class="like-button" data-like="${escape(u.id)}" aria-label="Like ${escape(titleCase(u.title))}" aria-pressed="${!!u.likedBy?.[state.user]}">${uiIcon(u.likedBy?.[state.user]?'heart.fill':'heart')}<span class="liked-profiles" data-liked-by="${escape(u.id)}">${likedProfiles(u)}</span></button>`:''}${expanded||!u.notesBy?.[state.user]?`<button type="button" class="note-button" data-note="${escape(u.id)}" aria-label="${u.notesBy?.[state.user]?'Edit your note on':'Add note to'} ${escape(titleCase(u.title))}">${uiIcon('note-plus')}${expanded?'':`<span>${u.notesBy?.[state.user]?'Edit Note':'Add Note'}</span>`}</button>`:''}${expanded?`<button type="button" class="edit" data-edit="${u.id}" aria-label="Edit ${escape(titleCase(u.title))}">${uiIcon('pencil')}</button>`:''}</div>${expanded&&link?`<a class="view-listing" href="${escape(link)}" target="_blank" rel="noopener noreferrer">Original Listing ${uiIcon('arrow-up-right')}</a>`:!link?'<span>Added manually</span>':''}</div></article>`;
+  return `<article class="card" data-open="${escape(u.id)}" tabindex="0" aria-label="View ${escape(titleCase(u.title))}">${photo(u,true,!expanded)}<div class="listing-heading">${u.sourceWarning?`<p class="source-warning">${escape(u.sourceWarning)}</p>`:''}${expanded?`<p class="listing-availability"><span class="listing-highlight"${isAvailableNow(u.available)?' data-listing-highlight="green"':''}>${escape(availabilityLabel(u.available))}</span></p>`:''}<div class="listing-title"><h3>${escape(titleCase(u.title))}</h3><p class="address listing-location-line">${statusLockup(u)}<span>${escape(u.address || u.neighborhood)}</span></p></div><div class="listing-rent"><strong aria-label="${escape(money(u.price))} per month">${money(u.price)}<span class="rent-period"> / mo</span></strong><span class="rent-share">${uiIcon('people')}<span>${money(u.price/rentDivisor(u,state.guests))} each</span></span></div></div>${expanded?`<div class="unit-details" aria-label="Unit attributes"><span class="unit-attribute${state.guests!=='auto' && state.guests > u.beds ? ' bedrooms-over-capacity' : ''}"${state.guests!=='auto'&&state.guests>u.beds?' data-listing-highlight="orange"':''}>${uiIcon('bed')}<span>${u.beds === 0 ? 'Studio' : `${u.beds} ${u.beds === 1 ? 'bedroom' : 'bedrooms'}`}</span></span><span class="unit-attribute${u.baths==null?' attribute-unspecified':''}">${uiIcon('bath')}<span>${u.baths!=null?`${u.baths} ${u.baths===1?'bathroom':'bathrooms'}`:'Bathrooms: Not specified'}</span></span><span class="unit-attribute${!u.sqft?' attribute-unspecified':''}">${uiIcon('area')}<span>${u.sqft?`${u.sqft.toLocaleString()} ft²`:'Area: Not specified'}</span></span>${extraAttributes(u,expanded)}</div>`:`<div class="unit-details compact-attributes" aria-label="Unit attributes"><span class="unit-attribute card-availability">${uiIcon('calendar')}<span class="listing-highlight"${isAvailableNow(u.available)?' data-listing-highlight="green"':''}>${escape(availabilityLabel(u.available))}</span></span><span class="unit-attribute${state.guests!=='auto'&&state.guests>u.beds?' bedrooms-over-capacity':''}"${state.guests!=='auto'&&state.guests>u.beds?' data-listing-highlight="orange"':''} aria-label="${u.beds===0?'Studio':`${u.beds} bedrooms`}" title="${u.beds===0?'Studio':`${u.beds} bedrooms`}">${uiIcon('bed')}<span>${u.beds}</span></span><span class="unit-attribute${u.baths==null?' attribute-unspecified':''}" aria-label="${u.baths==null?'Bathrooms not specified':`${u.baths} bathrooms`}" title="${u.baths==null?'Bathrooms not specified':`${u.baths} bathrooms`}">${uiIcon('bath')}<span>${u.baths??'—'}</span></span><span class="unit-attribute${!u.sqft?' attribute-unspecified':''}" aria-label="${u.sqft?`${u.sqft.toLocaleString()} square feet`:'Square footage not specified'}" title="${u.sqft?`${u.sqft.toLocaleString()} ft²`:'Square footage not specified'}">${uiIcon('area')}<span>${u.sqft?`${u.sqft.toLocaleString()} ft²`:'— ft²'}</span></span></div>`}<div class="card-bottom">${expanded?'':cardNotes(u)}<div class="listing-actions" role="group" aria-label="Listing actions">${expanded?`<button type="button" class="like-button" data-like="${escape(u.id)}" aria-label="Like ${escape(titleCase(u.title))}" aria-pressed="${!!u.likedBy?.[state.user]}">${uiIcon(u.likedBy?.[state.user]?'heart.fill':'heart')}<span class="liked-profiles" data-liked-by="${escape(u.id)}">${likedProfiles(u)}</span></button>`:''}${`<button type="button" class="note-button" data-note="${escape(u.id)}" aria-label="Add update to ${escape(titleCase(u.title))}">${uiIcon('note-plus')}<span>Add Update</span></button>`}${expanded?`<button type="button" class="edit" data-edit="${u.id}" aria-label="Edit ${escape(titleCase(u.title))}">${uiIcon('pencil')}</button>`:''}</div>${expanded&&link?`<a class="view-listing" href="${escape(link)}" target="_blank" rel="noopener noreferrer">Original Listing ${uiIcon('arrow-up-right')}</a>`:!link?'<span>Added manually</span>':''}</div></article>`;
 }
 async function renderMap(units) {
   const version=++mapRenderVersion;
@@ -698,7 +723,7 @@ function populateDetailContent(content,unit) {
       <section class="detail-section"><h2>What this place offers</h2><div class="unit-details detail-amenities">${amenities}</div></section>
       <section class="detail-section detail-location"><h2>Location</h2><p>${escape([unit.address,unit.neighborhood,unit.city].filter(Boolean).join(', '))}</p>${mapPreview(unit)}${neighborhoodLocation(unit)?'<p class="detail-location-disclaimer">Approximate area. Exact address is not specified.</p>':''}</section>
     </div><aside class="detail-summary"><div class="detail-summary-box">${existing.querySelector('.listing-rent').outerHTML}<div class="detail-summary-row">${uiIcon('calendar')}<span>${escape(availabilityLabel(unit.available))}</span></div><div class="detail-summary-row">${uiIcon('people')}<span>${state.guests==='auto'?`Auto · ${unit.beds===0?'studio':`${rentDivisor(unit,'auto')} ${unit.beds===1?'bedroom':'bedrooms'}`}`:`Divided between ${state.guests} ${state.guests===1?'person':'people'}`}</span></div>${link?`<a class="view-listing" href="${escape(link)}" target="_blank" rel="noopener noreferrer">Original Listing ${uiIcon('arrow-up-right')}</a>`:'<p>Added manually</p>'}</div>
-      <section class="detail-section detail-notes-section"><div class="detail-section-heading"><h2>Notes</h2>${!unit.notesBy?.[state.user]?`<button type="button" data-note="${escape(unit.id)}">${uiIcon('note-plus')} Add Note</button>`:''}</div>${cardNotes(unit)}${unit.notes?`<p class="detail-notes">${escape(unit.notes)}</p>`:''}</section>
+      <section class="detail-section detail-notes-section"><div class="detail-section-heading"><h2>Updates</h2><button type="button" data-note="${escape(unit.id)}">${uiIcon('note-plus')} Add Update</button></div>${cardNotes(unit)}${unit.notes?`<p class="detail-notes">${escape(unit.notes)}</p>`:''}</section>
     </aside></div>`;
   const gallery=content.querySelector('.detail-gallery [data-gallery]');
   if(images.length){gallery.tabIndex=0;gallery.setAttribute('role','button');gallery.setAttribute('aria-label','View photos full screen');}
@@ -802,7 +827,7 @@ function showArchive(archived){
  for(const id of ['neighborhood','beds','status','liked-filter','search'])$('#'+id).value='';
  render();window.scrollTo({top:0,behavior:'smooth'});
 }
-$('#archive-button').onclick=()=>showArchive(true);
+$('#archive-button').onclick=()=>showArchive(!state.archived);
 $('#archive-back').onclick=()=>showArchive(false);
 
 
@@ -965,7 +990,7 @@ function writeUnit(id,value) {
  const index=state.units.findIndex(u=>u.id===id);
  if(value===null){if(index>=0)state.units.splice(index,1);if(viewing===id)void closeDetails();}
  else if(index<0)state.units.unshift(value);
- else {const current=state.units[index];state.units[index]={...value,notesBy:current.notesBy,likedBy:current.likedBy};}
+ else {const current=state.units[index];state.units[index]={...value,updates:value.updates||current.updates,notesBy:current.notesBy,likedBy:current.likedBy};}
  if(viewing===id&&value?.id&&value.id!==id)viewing=value.id;
  render();
 }
@@ -977,7 +1002,7 @@ $('#unit-form').onsubmit=e=>{
  const value={...previous,...unit,id,createdAt:previous?.createdAt||new Date().toISOString(),_pending:!existing};
  $('#editor').close();
  void optimistic.set({key:'unit:'+id,value,read:()=>previous,write:next=>writeUnit(id,next),
-  save:async()=>{try{const result=await request(existing?'/units/'+id:'/units',{method:existing?'PUT':'POST',body:JSON.stringify(unit)});if(importId)void dismissImport(importId);return existing?{...value,_pending:false}:result;}
+  save:async()=>{try{const result=await request(existing?'/units/'+id:'/units',{method:existing?'PUT':'POST',body:JSON.stringify(unit)});if(importId)void dismissImport(importId);return existing?(await request('/workspace')).units.find(u=>u.id===id)||{...value,_pending:false}:result;}
    catch(error){error.recover=()=>restoreUnitDraft(existing,unit);throw error;}}
  });
 };

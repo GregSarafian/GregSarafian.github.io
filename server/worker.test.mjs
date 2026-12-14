@@ -11,6 +11,7 @@ function fixture(){
  sqlite.exec(readFileSync(new URL('./migrations/0010_auto_rent_split.sql',import.meta.url),'utf8'));
  sqlite.exec(readFileSync(new URL('./migrations/0011_note_colors.sql',import.meta.url),'utf8'));
  sqlite.exec(readFileSync(new URL('./migrations/0012_blue_notes.sql',import.meta.url),'utf8'));
+ sqlite.exec(readFileSync(new URL('./migrations/0013_listing_updates.sql',import.meta.url),'utf8'));
  function prepare(sql,values=[]){return {bind(...v){return prepare(sql,v);},async first(){return sqlite.prepare(sql).get(...values);},async all(){return {results:sqlite.prepare(sql).all(...values)};},async run(){return sqlite.prepare(sql).run(...values);}};}
  const env={DB:{prepare,batch:async stmts=>Promise.all(stmts.map(s=>s.run()))},ACCESS_CODES:JSON.stringify({Greg:'greg-test-code',Annie:'annie-test-code',John:'john-test-code'}),ALLOWED_ORIGIN:'https://sarafian.me'};
  const pending=[];
@@ -441,5 +442,44 @@ test('archive and restore retain the listing, notes, likes and edits, with city 
   const austin=await(await call('/units','POST',{...unit,city:'Austin'},token)).json();
   const annie=await(await call('/login','POST',{user:'Annie',code:'annie-test-code'})).json();
   assert.equal((await call('/units/'+austin.id+'/archive','PUT',{archived:true},annie.token)).status,404);
+ }finally{sqlite.close();}
+});
+
+test('chronological updates support multiple notes, independent edits, status and like history',async()=>{
+ const {call,sqlite}=fixture();
+ try{
+  const greg=(await(await call('/login','POST',{user:'Greg',code:'greg-test-code'})).json()).token;
+  const annie=(await(await call('/login','POST',{user:'Annie',code:'annie-test-code'})).json()).token;
+  const {id}=await(await call('/units','POST',unit,greg)).json(),path='/units/'+id+'/updates';
+  for(const [noteId,text]of [['note-one','Monday note'],['note-two','Tuesday note']])assert.equal((await call(path,'POST',{id:noteId,type:'note',text,author:'Annie'},greg)).status,200);
+  await call(path,'POST',{id:'note-two',type:'note',text:'Duplicate retry'},greg);
+  assert.equal((await call(path+'/note-one','PUT',{text:'Monday revised'},annie)).status,404);
+  assert.equal((await call(path+'/note-one','PUT',{text:'Monday revised'},greg)).status,200);
+  await call(path,'POST',{id:'contacted',type:'status',status:'Contacted'},greg);
+  await call('/units/'+id+'/like','PUT',{liked:true,id:'like-one'},annie);
+  await call('/units/'+id+'/like','PUT',{liked:true,id:'like-one'},annie);
+  await call('/units/'+id+'/like','PUT',{liked:false,id:'unlike-one'},annie);
+  let saved=(await(await call('/workspace','GET',undefined,greg)).json()).units[0];
+  assert.equal(saved.updates.length,5);assert.equal(saved.status,'Contacted');
+  assert.deepEqual(saved.updates.filter(e=>e.type==='note').map(e=>[e.author,e.text]),[['Greg','Monday revised'],['Greg','Tuesday note']]);
+  assert.deepEqual(saved.updates.filter(e=>e.type==='like').map(e=>e.liked),[true,false]);
+  assert.equal((await call(path,'POST',{type:'note',text:''},greg)).status,400);
+  assert.equal((await call(path,'POST',{type:'status',status:'Bogus'},greg)).status,400);
+  await call('/units/'+id,'PUT',{...unit,status:'Applied',updates:[]},greg);
+  saved=(await(await call('/workspace','GET',undefined,greg)).json()).units[0];assert.equal(saved.updates.length,6);assert.equal(saved.updates.at(-1).status,'Applied');
+  const ny=await(await call('/units','POST',{...unit,city:'New York'},greg)).json();
+  const john=(await(await call('/login','POST',{user:'John',code:'john-test-code'})).json()).token;
+  assert.equal((await call('/units/'+ny.id+'/updates','POST',{type:'note',text:'No access'},john)).status,404);
+ }finally{sqlite.close();}
+});
+
+test('updates migration preserves legacy notes without inventing dates and can run again safely',()=>{
+ const sqlite=new DatabaseSync(':memory:');
+ try{
+  sqlite.exec('CREATE TABLE units(id TEXT PRIMARY KEY,data TEXT,created_at TEXT)');
+  sqlite.prepare('INSERT INTO units VALUES (?,?,?)').run('u',JSON.stringify({notesBy:{Greg:'Earlier note',Annie:'Pink note',John:''},likedBy:{John:true}}),'2026-01-01');
+  const migration=readFileSync(new URL('./migrations/0013_listing_updates.sql',import.meta.url),'utf8');sqlite.exec(migration);sqlite.exec(migration);
+  const saved=JSON.parse(sqlite.prepare('SELECT data FROM units').get().data);
+  assert.equal(saved.updates.length,2);assert.equal(saved.updates[0].createdAt,null);assert.equal(saved.updates[0].text,'Earlier note');assert.equal(saved.notesBy.Annie,'Pink note');assert.equal(saved.likedBy.John,true);
  }finally{sqlite.close();}
 });

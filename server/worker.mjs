@@ -1,3 +1,4 @@
+import {addUpdate,editUpdate} from './updates.mjs';
 import {canonicalListing} from './research-import.mjs';
 import {isRequestLimit,scanFailure} from './scan-failures.mjs';
 import {profileFor,searchProfiles} from './search-profiles.mjs';
@@ -246,17 +247,16 @@ export default { async fetch(request,env,ctx) {
       if(fresh&&(fresh.meta?.changes??fresh.changes))ctx.waitUntil(notifyActivity(env,'note',session.user_name,{...unit,id:noteMatch[1]}).catch(()=>console.warn('Activity notification delivery failed.')));
       return json({notesBy:unit.notesBy});
     }
+    const updateMatch=path.match(/^\/api\/units\/([\w-]+)\/updates(?:\/([\w-]+))?$/);
     const like=path.match(/^\/api\/units\/([\w-]+)\/like$/);
-    if(like&&request.method==='PUT'){
-      const {liked}=await body(request);if(typeof liked!=='boolean')throw error('Invalid liked value.');
-      const userPath='$.likedBy.'+session.user_name;
-      const fresh=liked?await env.DB.prepare("UPDATE units SET data=json_set(data,?,json('true')) WHERE id=? AND json_extract(data,'$.city') IN (SELECT value FROM json_each(?)) AND coalesce(json_extract(data,?),0)=0").bind(userPath,like[1],cityAccessJSON,userPath).run():null;
-      const result=await env.DB.prepare("UPDATE units SET data=json_set(data,?,json(?)) WHERE id=? AND json_extract(data,'$.city') IN (SELECT value FROM json_each(?))").bind(userPath,JSON.stringify(liked),like[1],cityAccessJSON).run();
-      if(!(result.meta?.changes??result.changes))throw error('Unit not found.',404);
-      const row=await env.DB.prepare('SELECT data FROM units WHERE id=?').bind(like[1]).first();
-      const unit=JSON.parse(row.data);assertCity(unit.city);
-      if(fresh&&(fresh.meta?.changes??fresh.changes))ctx.waitUntil(notifyActivity(env,'like',session.user_name,{...unit,id:like[1]}).catch(()=>console.warn('Activity notification delivery failed.')));
-      return json({liked,likedBy:unit.likedBy});
+    if((updateMatch&&['POST','PUT'].includes(request.method))||(like&&request.method==='PUT')){
+      const input=await body(request),id=(updateMatch||like)[1];
+      const result=updateMatch?.[2]
+        ?await editUpdate(env.DB,id,session.user_name,cityAccess,updateMatch[2],input.text)
+        :await addUpdate(env.DB,id,session.user_name,cityAccess,like?{id:input.id,type:'like',liked:input.liked}:input);
+      const unit=result.unit;
+      if(result.changed&&((input.type==='note')||((like||input.type==='like')&&input.liked)))ctx.waitUntil(notifyActivity(env,input.type==='note'?'note':'like',session.user_name,{...unit,id}).catch(()=>console.warn('Activity notification delivery failed.')));
+      return json({updates:unit.updates||[],status:unit.status,likedBy:unit.likedBy||{},notesBy:unit.notesBy||{},liked:!!unit.likedBy?.[session.user_name]});
     }
     const archive=path.match(/^\/api\/units\/([\w-]+)\/archive$/);
     if(archive&&request.method==='PUT'){
@@ -268,7 +268,7 @@ export default { async fetch(request,env,ctx) {
     const match=path.match(/^\/api\/units\/([\w-]+)$/);
     if(match&&['PUT','DELETE'].includes(request.method)){
       const row=await env.DB.prepare('SELECT id,data FROM units WHERE id=?').bind(match[1]).first();if(!row)throw error('Unit not found.',404);assertCity(JSON.parse(row.data).city);
-      if(request.method==='PUT'){const input=await body(request);const unit=validateUnit({...JSON.parse(row.data),...input,liked:input.liked??Boolean(JSON.parse(row.data).liked)});assertCity(unit.city);await env.DB.prepare("UPDATE units SET data=json_set(?,'$.notesBy',json(coalesce(json_extract(data,'$.notesBy'),'{}')),'$.likedBy',json(coalesce(json_extract(data,'$.likedBy'),'{}')),'$.liked',json(coalesce(json_extract(data,'$.liked'),'false'))) WHERE id=? AND json_extract(data,'$.city') IN (SELECT value FROM json_each(?))").bind(JSON.stringify(unit),match[1],cityAccessJSON).run();}
+      if(request.method==='PUT'){const input=await body(request);const unit=validateUnit({...JSON.parse(row.data),...input,liked:input.liked??Boolean(JSON.parse(row.data).liked)});assertCity(unit.city);if(unit.status!==(JSON.parse(row.data).status||''))await addUpdate(env.DB,match[1],session.user_name,cityAccess,{type:'status',status:unit.status});await env.DB.prepare("UPDATE units SET data=json_set(?,'$.updates',json(coalesce(json_extract(data,'$.updates'),'[]')),'$.notesBy',json(coalesce(json_extract(data,'$.notesBy'),'{}')),'$.likedBy',json(coalesce(json_extract(data,'$.likedBy'),'{}')),'$.liked',json(coalesce(json_extract(data,'$.liked'),'false'))) WHERE id=? AND json_extract(data,'$.city') IN (SELECT value FROM json_each(?))").bind(JSON.stringify(unit),match[1],cityAccessJSON).run();}
       else await env.DB.prepare("DELETE FROM units WHERE id=? AND json_extract(data,'$.city') IN (SELECT value FROM json_each(?))").bind(match[1],cityAccessJSON).run();
       return json({ok:true});
     }

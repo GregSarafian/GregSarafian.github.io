@@ -1,4 +1,5 @@
 import {standardizedAttributes} from './attributes.js';
+import {noteEntries} from './update-feed.js';
 import {rentDivisor} from './rent-split.js';
 
 const unknown='Not specified';
@@ -24,6 +25,6 @@ export function comparisonRows(left,right,{guests='auto',availability=value=>val
   rows.push({key:'attribute:'+key,label:item.label,icon:item.icon,values:attributes.map(a=>a.get(key)?.value||unknown)});
  }
  rows.push(row('likes','Liked by','heart',u=>Object.keys(u.likedBy||{}).filter(name=>u.likedBy[name]).join(', ')||'No likes'));
- rows.push(row('notes','Notes','note-plus',u=>Object.entries(u.notesBy||{}).filter(([,note])=>note?.trim()).map(([name,note])=>`${name}: ${note}`).join('\n\n')||'No notes'));
+ rows.push(row('notes','Notes','note-plus',u=>noteEntries(u).map(entry=>`${entry.author}: ${entry.text}`).join('\n\n')||'No notes'));
  return rows;
 }

@@ -1947,3 +1947,26 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 #manual-entry[hidden] { display:none; }
 #editor.link-first #import-message { margin-top:14px; font-size:13px; }
 #editor-fields[hidden] { display:none; }
+
+/* Updates remain in one chronological column on cards and in listing details. */
+:is(#results,.detail-notes-section) .card-notes.update-feed { display:flex; flex-direction:column; gap:12px; margin-top:16px; }
+:is(#results,.detail-notes-section) .update-feed .card-note { width:100%; flex:none; min-width:0; margin:0; }
+.update-feed .card-note-header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 12px; }
+.update-feed time { color:var(--note-secondary); font:400 11px/1.5 Inter,sans-serif; }
+:is(#results,.detail-notes-section) .update-feed .card-note-text { -webkit-line-clamp:unset; line-clamp:unset; max-height:none; overflow:visible; mask-image:none; -webkit-mask-image:none; }
+.update-event { display:flex; align-items:center; gap:10px; padding:10px 0; }
+.update-event > .like-profile { flex:0 0 28px; width:28px; height:28px; }
+.update-event > div { flex:1; min-width:0; }
+.update-event p { margin:0; font-size:13px; line-height:1.5; }
+.update-event time { color:var(--secondary); }
+.update-event > .ui-icon { flex:0 0 18px; width:18px; height:18px; color:var(--secondary); }
+#update-dialog { width:min(360px,calc(100vw - 32px)); }
+#update-dialog .dialog-heading h2 { font-size:22px; }
+#update-dialog .close { display:grid; place-items:center; width:40px; height:40px; min-width:40px; border-radius:50%; padding:10px; }
+#update-choices,#update-status-options { display:flex; flex-direction:column; gap:10px; }
+#update-choices[hidden],#update-status-options[hidden] { display:none; }
+#update-dialog :is(#update-choices,#update-status-options) > button { display:flex; align-items:center; justify-content:flex-start; gap:12px; width:100%; min-height:48px; padding:12px 16px; border:0; border-radius:14px; background:var(--control); color:var(--text); box-shadow:none; text-align:left; }
+#update-choice-message:empty { display:none; }
+.nav-actions #archive-button[aria-pressed="true"] { background:var(--control); }
+.detail-notes-section .note-button { width:auto; padding-inline:16px; }
+#results .card-notes.update-feed:has(> .card-note:nth-child(2)) .card-note-text { max-height:none; -webkit-line-clamp:unset; }
