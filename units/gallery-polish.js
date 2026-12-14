@@ -4,7 +4,7 @@ function setup(){
  function schedule(){if(!frame)frame=requestAnimationFrame(update);}
  function update(){
   frame=0;
-  document.querySelectorAll('.photo-thumbnails').forEach(strip=>{
+  document.querySelectorAll('.photo-thumbnails,#results .update-feed').forEach(strip=>{
    if(!strips.has(strip)){strips.add(strip);strip.addEventListener('scroll',schedule,{passive:true});resize.observe(strip);}
    strip.style.setProperty('--strip-left',strip.scrollLeft>2?'transparent':'#000');
    strip.style.setProperty('--strip-right',strip.scrollLeft+strip.clientWidth<strip.scrollWidth-2?'transparent':'#000');
