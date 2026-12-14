@@ -1995,7 +1995,7 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 /* A fixed add action sits beside a compact, independently scrolling history. */
 #results .updates-row { display:flex; align-items:center; gap:10px; width:100%; min-width:0; margin-top:12px; }
 #results .updates-row .card-notes.update-feed { flex:1 1 0; width:0; max-width:100%; margin:0; align-items:flex-start; padding:4px 2px 6px; mask-image:linear-gradient(to right,var(--strip-left,#000),#000 20px,#000 calc(100% - 20px),var(--strip-right,#000)); -webkit-mask-image:linear-gradient(to right,var(--strip-left,#000),#000 20px,#000 calc(100% - 20px),var(--strip-right,#000)); }
-#results .updates-row .add-update-circle { display:grid; place-items:center; flex:0 0 40px; width:40px; min-width:40px; height:40px; min-height:40px; padding:10px; margin-left:auto; border:0; border-radius:50%; color:var(--text); background:rgb(0 0 0 / 10%); box-shadow:none; }
+#results .updates-row .add-update-circle { display:grid; place-items:center; flex:0 0 40px; width:40px; min-width:40px; height:40px; min-height:40px; padding:10px; margin-left:auto; border:0; border-radius:50%; color:var(--text); background:rgb(0 0 0 / 5%); box-shadow:none; }
 #results .updates-row .add-update-circle .ui-icon { width:20px; height:20px; }
 #results .updates-row .update-feed > :is(.card-note,.update-event) { flex:0 0 min(208px,73.6%); width:min(208px,73.6%); min-height:0; height:auto; padding:12px 14px; }
 #results .updates-row .update-feed .card-note-open { height:auto; min-height:0; margin:0; padding:0; }
@@ -2005,14 +2005,19 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 #results .updates-row .update-event > .like-profile { width:22px; height:22px; }
 #results .updates-row .update-event p { line-height:1.5; }
 #results .updates-row .card-note-text.text-edge-fade { mask-image:linear-gradient(#000,#000),linear-gradient(to right,#000 calc(100% - 28px),transparent); -webkit-mask-image:linear-gradient(#000,#000),linear-gradient(to right,#000 calc(100% - 28px),transparent); }
-@media(hover:hover) { #results .updates-row .add-update-circle:hover { background:rgb(0 0 0 / 15%); } }
+@media(hover:hover) { #results .updates-row .add-update-circle:hover { background:rgb(0 0 0 / 8%); } }
 #results .updates-row .update-feed .update-event { display:block; }
 #results .updates-row .update-event-body { display:flex; align-items:center; gap:7px; min-height:22.5px; font-size:14px; line-height:22.5px; }
 #results .updates-row .update-event-body .ui-icon { flex:0 0 18px; width:18px; height:18px; color:var(--secondary); }
 #results .updates-row .update-event .card-note-author { color:var(--text); }
 #results .updates-row .update-event time { color:var(--secondary); }
 
-#results .updates-row .update-feed > .update-event { border-radius:8px 8px 14px 8px; background:rgb(0 0 0 / 10%); }
+#results .updates-row .update-feed > .update-event { border-radius:8px 8px 14px 8px; background:rgb(0 0 0 / 5%); }
 #note-reader .note-reader-footer { display:flex; justify-content:flex-start; margin-top:12px; }
 #note-reader #note-reader-delete { padding:8px 14px; min-height:36px; border:0; border-radius:999px; background:color-mix(in srgb,#9c2935 10%,transparent); color:#9c2935; box-shadow:none; font:500 13px/20px Inter,sans-serif; }
 #note-reader #note-reader-delete.confirm-delete { background:#9c2935; color:#fff; }
+
+#results .updates-row .update-feed > :first-child { margin-left:auto; }
+#results .updates-row .add-update-empty { display:flex; align-items:center; justify-content:center; gap:8px; flex:1; width:100%; min-height:40px; padding:10px 16px; border:0; border-radius:999px; background:var(--card-action-bg,var(--control)); color:var(--secondary); box-shadow:none; font-size:13px; font-weight:500; }
+#results .updates-row .add-update-empty .ui-icon { width:18px; height:18px; }
+@media(hover:hover) { #results .updates-row .add-update-empty:hover { background:color-mix(in srgb,var(--card-action-bg,var(--control)),var(--text) 5%); } }
