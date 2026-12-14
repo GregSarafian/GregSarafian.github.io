@@ -1,4 +1,4 @@
-import {addUpdate,editUpdate} from './updates.mjs';
+import {addUpdate,editUpdate,deleteNoteUpdate} from './updates.mjs';
 import {canonicalListing} from './research-import.mjs';
 import {isRequestLimit,scanFailure} from './scan-failures.mjs';
 import {profileFor,searchProfiles} from './search-profiles.mjs';
@@ -249,10 +249,11 @@ export default { async fetch(request,env,ctx) {
     }
     const updateMatch=path.match(/^\/api\/units\/([\w-]+)\/updates(?:\/([\w-]+))?$/);
     const like=path.match(/^\/api\/units\/([\w-]+)\/like$/);
-    if((updateMatch&&['POST','PUT'].includes(request.method))||(like&&request.method==='PUT')){
+    if((updateMatch&&['POST','PUT','DELETE'].includes(request.method))||(like&&request.method==='PUT')){
       const input=await body(request),id=(updateMatch||like)[1];
+      if(request.method==='DELETE'&&!updateMatch?.[2])throw error('Choose a note to delete.');
       const result=updateMatch?.[2]
-        ?await editUpdate(env.DB,id,session.user_name,cityAccess,updateMatch[2],input.text)
+        ?(request.method==='DELETE'?await deleteNoteUpdate(env.DB,id,session.user_name,cityAccess,updateMatch[2]):await editUpdate(env.DB,id,session.user_name,cityAccess,updateMatch[2],input.text))
         :await addUpdate(env.DB,id,session.user_name,cityAccess,like?{id:input.id,type:'like',liked:input.liked}:input);
       const unit=result.unit;
       if(result.changed&&((input.type==='note')||((like||input.type==='like')&&input.liked)))ctx.waitUntil(notifyActivity(env,input.type==='note'?'note':'like',session.user_name,{...unit,id}).catch(()=>console.warn('Activity notification delivery failed.')));

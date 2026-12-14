@@ -26,9 +26,19 @@ export async function addUpdate(DB,unitId,author,cities,input) {
 export async function editUpdate(DB,unitId,author,cities,id,text) {
  if(typeof text!=='string'||!text.trim()||text.length>5000)throw new Error('Enter a note of up to 5,000 characters.');
  const result=await DB.prepare(`UPDATE units SET data=json_set(data,
- '$.updates['||(SELECT key FROM json_each(json_extract(data,'$.updates')) WHERE json_extract(value,'$.id')=? AND json_extract(value,'$.author')=? AND json_extract(value,'$.type')='note')||'].text',?,
+ '$.updates['||(SELECT key FROM json_each(json_extract(data,'$.updates')) WHERE json_extract(value,'$.id')=? AND json_extract(value,'$.author')=? AND json_extract(value,'$.type')='note' AND json_extract(value,'$.deletedAt') IS NULL)||'].text',?,
  '$.updates['||(SELECT key FROM json_each(json_extract(data,'$.updates')) WHERE json_extract(value,'$.id')=?)||'].editedAt',?)
- WHERE id=? AND json_extract(data,'$.city') IN (SELECT value FROM json_each(?)) AND EXISTS (SELECT 1 FROM json_each(json_extract(data,'$.updates')) WHERE json_extract(value,'$.id')=? AND json_extract(value,'$.author')=? AND json_extract(value,'$.type')='note')`).bind(id,author,text.trim(),id,new Date().toISOString(),unitId,JSON.stringify(cities),id,author).run();
+ WHERE id=? AND json_extract(data,'$.city') IN (SELECT value FROM json_each(?)) AND EXISTS (SELECT 1 FROM json_each(json_extract(data,'$.updates')) WHERE json_extract(value,'$.id')=? AND json_extract(value,'$.author')=? AND json_extract(value,'$.type')='note' AND json_extract(value,'$.deletedAt') IS NULL)`).bind(id,author,text.trim(),id,new Date().toISOString(),unitId,JSON.stringify(cities),id,author).run();
  if(!(result.meta?.changes??result.changes))throw Object.assign(new Error('Note not found or belongs to another user.'),{status:404});
+ const row=await DB.prepare('SELECT data FROM units WHERE id=?').bind(unitId).first();return {unit:JSON.parse(row.data)};
+}
+
+export async function deleteNoteUpdate(DB,unitId,author,cities,id) {
+ const result=await DB.prepare(`UPDATE units SET data=json_set(data,
+ '$.updates['||(SELECT key FROM json_each(json_extract(data,'$.updates')) WHERE json_extract(value,'$.id')=? AND json_extract(value,'$.author')=? AND json_extract(value,'$.type')='note')||'].deletedAt',?)
+ WHERE id=? AND json_extract(data,'$.city') IN (SELECT value FROM json_each(?)) AND EXISTS (SELECT 1 FROM json_each(json_extract(data,'$.updates')) WHERE json_extract(value,'$.id')=? AND json_extract(value,'$.author')=? AND json_extract(value,'$.type')='note')`).bind(id,author,new Date().toISOString(),unitId,JSON.stringify(cities),id,author).run();
+ if(!(result.meta?.changes??result.changes))throw Object.assign(new Error('Note not found or belongs to another user.'),{status:404});
+ // Keep the compatibility summary on the newest remaining note by this author.
+ await DB.prepare(`UPDATE units SET data=json_set(data,?,coalesce((SELECT json_extract(value,'$.text') FROM json_each(json_extract(data,'$.updates')) WHERE json_extract(value,'$.author')=? AND json_extract(value,'$.type')='note' AND json_extract(value,'$.deletedAt') IS NULL ORDER BY cast(key AS INTEGER) DESC LIMIT 1),'')) WHERE id=?`).bind('$.notesBy.'+author,author,unitId).run();
  const row=await DB.prepare('SELECT data FROM units WHERE id=?').bind(unitId).first();return {unit:JSON.parse(row.data)};
 }

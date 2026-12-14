@@ -483,3 +483,22 @@ test('updates migration preserves legacy notes without inventing dates and can r
   assert.equal(saved.updates.length,2);assert.equal(saved.updates[0].createdAt,null);assert.equal(saved.updates[0].text,'Earlier note');assert.equal(saved.notesBy.Annie,'Pink note');assert.equal(saved.likedBy.John,true);
  }finally{sqlite.close();}
 });
+
+test('only a note author can delete it; remaining notes and other update history survive',async()=>{
+ const {call,sqlite}=fixture();
+ try{
+  const greg=(await(await call('/login','POST',{user:'Greg',code:'greg-test-code'})).json()).token;
+  const annie=(await(await call('/login','POST',{user:'Annie',code:'annie-test-code'})).json()).token;
+  const {id}=await(await call('/units','POST',unit,greg)).json(),path='/units/'+id+'/updates';
+  for(const noteId of ['first','second'])await call(path,'POST',{id:noteId,type:'note',text:noteId},greg);
+  await call(path,'POST',{id:'like',type:'like',liked:true},annie);
+  await call(path,'POST',{id:'contacted',type:'status',status:'Contacted'},greg);
+  assert.equal((await call(path+'/first','DELETE',undefined,annie)).status,404);
+  assert.equal((await call(path+'/like','DELETE',undefined,annie)).status,404);
+  assert.equal((await call(path+'/second','DELETE',undefined,greg)).status,200);
+  assert.equal((await call(path+'/second','PUT',{text:'Resurrect'},greg)).status,404);
+  const saved=(await(await call('/workspace','GET',undefined,greg)).json()).units[0];
+  assert.equal(saved.notesBy.Greg,'first');assert.equal(saved.status,'Contacted');assert.equal(saved.likedBy.Annie,true);
+  const {noteEntries,listingUpdates}=await import('../units/update-feed.js');assert.deepEqual(noteEntries(saved).map(e=>e.text),['first']);assert.equal(listingUpdates(saved).length,3);
+ }finally{sqlite.close();}
+});

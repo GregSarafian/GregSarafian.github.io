@@ -1,7 +1,7 @@
 let deleteConfirmationId=null;
 import {openSheet,closeSheet} from './mobile-overlays.js';
 import {setupCompare} from './compare.js';
-import {noteEntries,listingUpdates} from './update-feed.js';
+import {noteEntries,listingUpdates} from './update-feed.js?v=2';
 import {setupUpdateMenu} from './update-menu.js';
 import {loadSession,saveSession} from './session.js';
 import './browser-theme.js';
@@ -616,6 +616,7 @@ function setNoteReaderEditing(edit,resetTitle=false){
  $('#note-reader-close').setAttribute('aria-label',editing?'Save note':'Close note');
  updateNoteActions(editing,resetTitle);
  $('#note-reader-save').hidden=true;$('#note-reader-error').textContent='';
+ const deleteButton=$('#note-reader-delete');deleteButton.hidden=editing||readingNote.author!==state.user||!noteEntries(state.units.find(u=>u.id===readingNote.id)||{}).some(e=>e.id===readingNote.noteId);deleteButton.textContent='Delete Note';deleteButton.classList.remove('confirm-delete');
  if(editing&&$('#note-reader').open)$('#note-reader-text').focus({preventScroll:true});
 }
 function cancelNoteReaderEdit(){
@@ -634,6 +635,17 @@ $('#note-reader-save').onclick=()=>{
  setNoteReaderEditing(false);
  void saveListingUpdate(unit,{id:noteId,type:'note',text},existing).catch(error=>{
   if($('#note-reader').open&&readingNote?.noteId===noteId){setNoteReaderEditing(true);$('#note-reader-text').value=text;sizeNoteReader();$('#note-reader-error').textContent='Could not save. '+error.message;}
+ });
+};
+$('#note-reader-delete').onclick=async()=>{
+ const unit=state.units.find(u=>u.id===readingNote?.id),noteId=readingNote?.noteId,user=state.user,button=$('#note-reader-delete');
+ if(!unit||readingNote.author!==user)return;
+ if(!button.classList.contains('confirm-delete')){button.classList.add('confirm-delete');button.textContent='Confirm Delete';return;}
+ const before={updates:unit.updates||noteEntries(unit),status:unit.status,likedBy:unit.likedBy},after={...before,updates:before.updates.map(e=>e.id===noteId?{...e,deletedAt:new Date().toISOString()}:e)},id=unit.id;
+ await closeNoteReader();
+ void optimistic.set({key:'updates:'+id,value:after,read:()=>before,
+  write:value=>{const current=state.units.find(u=>u.id===id);if(current){Object.assign(current,value);render();}},
+  save:async()=>{const result=await request('/units/'+id+'/updates/'+noteId,{method:'DELETE'});return {updates:result.updates,status:result.status,likedBy:result.likedBy};}
  });
 };
 function updateAvatar(name){return `<span class="like-profile" aria-hidden="true">${name==='Greg'?'<img src="/units/images/greg-avatar.png" alt="">':name==='Annie'?'<img src="/units/images/annie-avatar.png" alt="">':escape(name[0])}</span>`;}

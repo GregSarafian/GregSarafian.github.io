@@ -1971,21 +1971,17 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 .detail-notes-section .note-button { width:auto; padding-inline:16px; }
 #results .card-notes.update-feed:has(> .card-note:nth-child(2)) .card-note-text { max-height:none; -webkit-line-clamp:unset; }
 
-/* The update actions emerge from the click rather than a centered sheet. */
+/* Button-anchored context menu uses the shared menu surface and rows. */
 #update-dialog { position:fixed; inset:0; margin:0; width:100vw; max-width:none; height:100dvh; max-height:none; padding:0; border:0; border-radius:0; background:transparent; box-shadow:none; overflow:hidden; }
 #update-dialog::backdrop { background:transparent; backdrop-filter:none; -webkit-backdrop-filter:none; }
-#update-dialog .dialog-heading { display:contents; }
-#update-dialog h2 { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-#update-dialog .update-close { position:fixed; left:var(--update-x); top:var(--update-y); transform:translate(-50%,-50%); background:var(--control); box-shadow:var(--floating-shadow); border:0; width:36px; min-width:36px; height:36px; min-height:36px; padding:9px; }
-#update-choices { display:contents; }
-#update-dialog #update-choices > button { position:fixed; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:7px; width:108px; height:76px; min-height:76px; padding:10px 6px; border:0; border-radius:22px; transform:translate(-50%,-50%); background:var(--surface); box-shadow:var(--floating-shadow); font-size:12px; font-weight:550; text-align:center; }
-#update-dialog #update-choices > button .ui-icon { width:24px; height:24px; }
-#update-dialog #update-note .ui-icon { --note-fill:var(--note-paper-end); color:var(--note-secondary); }
-#update-dialog #update-like .ui-icon { color:#de6573; }
-#update-dialog #update-choices > button:disabled { opacity:.55; }
-#update-status-options { position:fixed; width:244px; padding:8px; border-radius:20px; background:var(--surface); box-shadow:var(--floating-shadow); gap:4px; }
-#update-dialog #update-status-options > button { min-height:44px; padding:10px 14px; background:transparent; border-radius:12px; }
-@media(hover:hover) { #update-dialog #update-status-options > button:hover { background:var(--control); } }
+#update-menu-panel { position:fixed; width:min(224px,calc(100vw - 24px)); padding:8px; border-radius:16px; background:var(--surface); color:var(--text); box-shadow:var(--floating-shadow); transform-origin:top right; }
+#update-choices,#update-status-options { display:flex; flex-direction:column; gap:4px; }
+#update-dialog :is(#update-choices,#update-status-options) > button { display:flex; flex-direction:row; align-items:center; justify-content:flex-start; gap:10px; width:100%; min-height:44px; height:auto; padding:10px 12px; border:0; border-radius:10px; background:transparent; color:var(--text); box-shadow:none; font-size:14px; font-weight:500; text-align:left; }
+#update-dialog .ui-icon { flex:0 0 20px; width:20px; height:20px; }
+#update-dialog #update-back { color:var(--secondary); }
+#update-dialog #update-status-options > button[aria-pressed="true"] { background:var(--control); }
+#update-dialog #update-like:disabled { opacity:.5; }
+@media(hover:hover) { #update-dialog :is(#update-choices,#update-status-options) > button:not(:disabled):hover { background:var(--control); scale:1.02; } }
 #results .card-notes.update-feed { flex-direction:row; align-items:stretch; gap:12px; width:100%; min-width:0; max-width:100%; overflow-x:auto; overflow-y:hidden; overscroll-behavior-x:contain; scroll-snap-type:x proximity; scroll-padding-inline:2px; scrollbar-width:none; padding:4px 2px 10px; }
 #results .card-notes.update-feed::-webkit-scrollbar { display:none; }
 #results .card-notes.update-feed > :is(.card-note,.update-event) { flex:0 0 min(280px,85%); width:min(280px,85%); min-width:0; margin:0; scroll-snap-align:start; box-sizing:border-box; }
@@ -1999,9 +1995,9 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 /* A fixed add action sits beside a compact, independently scrolling history. */
 #results .updates-row { display:flex; align-items:center; gap:10px; width:100%; min-width:0; margin-top:12px; }
 #results .updates-row .card-notes.update-feed { flex:1 1 0; width:0; max-width:100%; margin:0; align-items:flex-start; padding:4px 2px 6px; mask-image:linear-gradient(to right,var(--strip-left,#000),#000 20px,#000 calc(100% - 20px),var(--strip-right,#000)); -webkit-mask-image:linear-gradient(to right,var(--strip-left,#000),#000 20px,#000 calc(100% - 20px),var(--strip-right,#000)); }
-#results .updates-row .add-update-circle { display:grid; place-items:center; flex:0 0 40px; width:40px; min-width:40px; height:40px; min-height:40px; padding:10px; margin-left:auto; border:0; border-radius:50%; color:var(--text); background:var(--card-action-bg,var(--control)); box-shadow:none; }
+#results .updates-row .add-update-circle { display:grid; place-items:center; flex:0 0 40px; width:40px; min-width:40px; height:40px; min-height:40px; padding:10px; margin-left:auto; border:0; border-radius:50%; color:var(--text); background:rgb(0 0 0 / 10%); box-shadow:none; }
 #results .updates-row .add-update-circle .ui-icon { width:20px; height:20px; }
-#results .updates-row .update-feed > :is(.card-note,.update-event) { flex:0 0 min(260px,92%); width:min(260px,92%); min-height:0; height:auto; padding:12px 14px; }
+#results .updates-row .update-feed > :is(.card-note,.update-event) { flex:0 0 min(208px,73.6%); width:min(208px,73.6%); min-height:0; height:auto; padding:12px 14px; }
 #results .updates-row .update-feed .card-note-open { height:auto; min-height:0; margin:0; padding:0; }
 #results .updates-row .update-feed .card-note-text,
 #results .updates-row .update-feed:has(> .card-note:nth-child(2)) .card-note-text { display:block; max-height:4.5em; line-height:1.5; overflow:hidden; -webkit-line-clamp:unset; }
@@ -2009,9 +2005,14 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
 #results .updates-row .update-event > .like-profile { width:22px; height:22px; }
 #results .updates-row .update-event p { line-height:1.5; }
 #results .updates-row .card-note-text.text-edge-fade { mask-image:linear-gradient(#000,#000),linear-gradient(to right,#000 calc(100% - 28px),transparent); -webkit-mask-image:linear-gradient(#000,#000),linear-gradient(to right,#000 calc(100% - 28px),transparent); }
-@media(hover:hover) { #results .updates-row .add-update-circle:hover { background:color-mix(in srgb,var(--card-action-bg,var(--control)),var(--text) 5%); } }
+@media(hover:hover) { #results .updates-row .add-update-circle:hover { background:rgb(0 0 0 / 15%); } }
 #results .updates-row .update-feed .update-event { display:block; }
 #results .updates-row .update-event-body { display:flex; align-items:center; gap:7px; min-height:22.5px; font-size:14px; line-height:22.5px; }
 #results .updates-row .update-event-body .ui-icon { flex:0 0 18px; width:18px; height:18px; color:var(--secondary); }
 #results .updates-row .update-event .card-note-author { color:var(--text); }
 #results .updates-row .update-event time { color:var(--secondary); }
+
+#results .updates-row .update-feed > .update-event { border-radius:8px 8px 14px 8px; background:rgb(0 0 0 / 10%); }
+#note-reader .note-reader-footer { display:flex; justify-content:flex-start; margin-top:12px; }
+#note-reader #note-reader-delete { padding:8px 14px; min-height:36px; border:0; border-radius:999px; background:color-mix(in srgb,#9c2935 10%,transparent); color:#9c2935; box-shadow:none; font:500 13px/20px Inter,sans-serif; }
+#note-reader #note-reader-delete.confirm-delete { background:#9c2935; color:#fff; }
