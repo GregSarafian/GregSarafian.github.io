@@ -31,6 +31,11 @@ button, a { -webkit-tap-highlight-color: transparent; }
 button { font: inherit; }
 a { color: inherit; text-decoration: none; }
 a:focus-visible, button:focus-visible { outline: 3px solid #ffb800; outline-offset: 5px; }
+/* The photo and its backdrop fade in together once the image has loaded. A
+   keyframe animation, unlike a transition, also plays when it is cached. */
+.fade-in { opacity: 0; will-change: opacity; }
+.fade-in.is-ready { opacity: 1; will-change: auto; animation: fade-in 700ms ease-out; }
+@keyframes fade-in { from { opacity: 0; } }
 /* The photo, blurred and darkened by two 48% black layers. It reaches past the
    viewport so it also fills the area beneath Safari's toolbar. */
 .portal-backdrop { position: absolute; inset: 0 0 auto; height: max(100lvh, var(--rd-screen-bottom, 0px)); overflow: hidden; pointer-events: none; }
@@ -130,7 +135,8 @@ a:focus-visible, button:focus-visible { outline: 3px solid #ffb800; outline-offs
 .app-icon { display: block; flex: none; width: 40px; height: 40px; }
 .browser-icon { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 10px; background: #7676802e; color: #737377; }
 .open-locket { display: inline-flex; align-items: center; justify-content: center; padding: 6px 12px; border-radius: 100px; background: #ffb800; color: #1a1200; font-size: 16px; line-height: 21px; font-weight: 700; white-space: nowrap; }
-.continue-button { letter-spacing: inherit; cursor: pointer; border: 0; border-radius: 8px; padding: 10px 0 10px 10px; background: transparent; color: #ffb800; font-size: 16px; line-height: 21px; font-weight: 600; }
+.continue-button { position: relative; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; border: 0; padding: 6px 12px; border-radius: 100px; background: #7878805c; color: #ebebf5b3; font-size: 16px; line-height: 21px; font-weight: 700; letter-spacing: inherit; white-space: nowrap; }
+.continue-button::after { content: ''; position: absolute; inset: -6px; }
 .open-locket:active { background: #e5a600; }
 .continue-button:active { opacity: .7; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
@@ -143,8 +149,9 @@ a:focus-visible, button:focus-visible { outline: 3px solid #ffb800; outline-offs
   .friend-cluster i { display: none; }
   .sheet-row { padding-inline: 10px; }
   .app-identity { gap: 8px; font-size: 16px; }
-  .open-locket { font-size: 14px; padding-inline: 10px; }
+  .open-locket, .continue-button { font-size: 14px; padding-inline: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; }
+  .fade-in.is-ready { animation: none; }
 }

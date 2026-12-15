@@ -56,15 +56,24 @@ function FlightCaption() {
   );
 }
 
+// Decode the photo and give the browser two frames to draw it and the blur while
+// still hidden, so the fade does not skip its first frames.
+async function afterPaintReady(image, callback) {
+  await image.decode().catch(() => {});
+  requestAnimationFrame(() => requestAnimationFrame(callback));
+}
+
 function MomentPortal() {
   const [sheetOpen, setSheetOpen] = useState(true);
   const photoRef = useRef(null);
+  const [photoReady, setPhotoReady] = useState(false);
+  const fade = photoReady ? 'fade-in is-ready' : 'fade-in';
   // 0.6 is the iOS and Figma corner smoothing amount.
   useSmoothCorners(photoRef, { radius: 48, smoothing: 0.6 }, { autoEffects: false });
 
   return (
     <RoundedDrawerProvider>
-      <div className="portal-backdrop" aria-hidden="true">
+      <div className={`portal-backdrop ${fade}`} aria-hidden="true">
         <img src={asset('moment.jpg')} alt="" />
       </div>
       <main className="portal-scroll">
@@ -83,7 +92,7 @@ function MomentPortal() {
             </a>
           </header>
           <figure className="moment">
-            <div className="moment-media">
+            <div className={`moment-media ${fade}`}>
               <img
                 ref={photoRef}
                 className="moment-photo"
@@ -92,6 +101,8 @@ function MomentPortal() {
                 width="1600"
                 height="1600"
                 fetchPriority="high"
+                onLoad={(event) => afterPaintReady(event.currentTarget, () => setPhotoReady(true))}
+                onError={() => setPhotoReady(true)}
               />
               <FlightCaption />
             </div>
