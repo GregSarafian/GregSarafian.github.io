@@ -102,7 +102,8 @@ a:focus-visible, button:focus-visible { outline: 3px solid #ffb800; outline-offs
 /* The radius above is only a fallback; it would cancel Lisse's smooth clip path. */
 .moment-photo[data-state='ready'] { border-radius: 0; }
 .sender { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 16px; height: 24px; font-size: 16px; line-height: 21px; font-weight: 700; color: #fff; }
-.sender-name span { color: #ebebf54d; }
+.byline { display: flex; align-items: center; gap: 6px; }
+.byline-on { color: #ebebf54d; }
 .locket-wordmark { display: block; width: 75.552px; height: 18px; }
 .avatar { display: block; width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
 .add-friend { position: relative; display: flex; flex: none; align-items: center; gap: 4px; padding: 6px 10px; border-radius: 1000px; background: #ffb800; color: #1a1200; font-size: 16px; line-height: 21px; font-weight: 700; white-space: nowrap; }

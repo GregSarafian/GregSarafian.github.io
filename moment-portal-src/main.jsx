@@ -108,8 +108,11 @@ function MomentPortal() {
             </div>
             <figcaption className="sender">
               <img className="avatar" src={asset('karima.jpg')} alt="" />
-              <span className="sender-name">Karima <span>on</span></span>
-              <img className="locket-wordmark" src={asset('locket-wordmark.svg')} alt="Locket" />
+              <span className="byline">
+                <span>Karima</span>{' '}
+                <span className="byline-on">on</span>{' '}
+                <img className="locket-wordmark" src={asset('locket-wordmark.svg')} alt="Locket" />
+              </span>
             </figcaption>
           </figure>
           <div className="reply-area">
