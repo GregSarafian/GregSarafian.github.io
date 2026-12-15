@@ -33,6 +33,14 @@ export default { async fetch(request,env,ctx) {
     if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{...headers,'Access-Control-Allow-Methods':'GET,POST,PUT,DELETE,OPTIONS','Access-Control-Allow-Headers':'Content-Type,Authorization','Access-Control-Max-Age':'600'}});
     const path=new URL(request.url).pathname;
     if(path==='/api/health')return json({ok:true});
+    if(path==='/api/overserve/downloads'){
+      if(request.method==='GET'){
+        return json(await env.DB.prepare("SELECT count FROM download_counts WHERE page='overserve'").first());
+      }
+      if(request.method!=='POST')throw error('Method not allowed.',405);
+      if(!origin)throw error('Origin required.',403);
+      return json(await env.DB.prepare("UPDATE download_counts SET count=count+1 WHERE page='overserve' RETURNING count").first());
+    }
     let accessCodes;try{accessCodes=JSON.parse(env.ACCESS_CODES||'{}');}catch{throw error('Sign-in is not configured.',503);}
     // Keep the existing shared secret intact when adding a new profile.
     if(env.MIA_ACCESS_CODE)accessCodes.Mia=env.MIA_ACCESS_CODE;

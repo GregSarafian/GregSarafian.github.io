@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>OverServe.md</title>
+  <meta name="description" content="Download Greg Sarafian’s skill for extending web backgrounds behind Safari’s side toolbar on iPhone Duo.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <link rel="canonical" href="https://sarafian.me/overserve/">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Greg Sarafian">
+  <meta property="og:url" content="https://sarafian.me/overserve/">
+  <meta property="og:title" content="OverServe.md">
+  <meta property="og:description" content="A skill for extending web backgrounds behind Safari’s side toolbar on iPhone Duo.">
+  <meta property="og:image" content="https://sarafian.me/overserve/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The purple OverServe document icon and OverServe .MD wordmark">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="../zoom-icon/OpenRunde-Semibold.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    @font-face {
+      font-family: "Open Runde";
+      src: url("../zoom-icon/OpenRunde-Semibold.woff2") format("woff2");
+      font-weight: 600;
+      font-display: swap;
+    }
+    :root { --bg: #fff; --fg: #000; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #000; --fg: #fff; }
+      .logo { filter: brightness(1.65) contrast(0.8); }
+    }
+    * { box-sizing: border-box; margin: 0; }
+    html { background: var(--bg); color: var(--fg); }
+    body {
+      min-height: 100vh;
+      min-height: 100svh;
+      display: grid;
+      place-items: center;
+      padding: 24px 16px;
+      font: 600 17px/1.25 "Open Runde", ui-rounded, -apple-system, system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+    }
+    main {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+    img {
+      display: block;
+      height: auto;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+    /* Center the 200 × 291 sheet, leaving room for the SVG's right and bottom shadow. */
+    .icon {
+      width: min(96px, 24vw);
+      aspect-ratio: 200 / 291;
+      position: relative;
+      margin-bottom: 20px;
+    }
+    .icon img { position: absolute; top: 0; left: 0; width: 110%; }
+    .logo { max-width: calc(100vw - 32px); }
+    .author, output { color: color-mix(in srgb, var(--fg) 55%, transparent); }
+    a { text-decoration: none; }
+    a:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
+    .author {
+      margin-top: 8px;
+      border-radius: 4px;
+      transition: color 0.2s ease;
+    }
+    .author:hover, .author:focus-visible { color: var(--fg); }
+    .download {
+      margin-top: 32px;
+      padding: 14px 28px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--fg) 10%, transparent);
+      color: var(--fg);
+      line-height: 1;
+      transition: transform 0.2s cubic-bezier(0.3, 0.7, 0.4, 1);
+      touch-action: manipulation;
+    }
+    @media (hover: hover) {
+      .download:hover { transform: scale(1.04); }
+    }
+    .download:active { transform: scale(0.94); transition-duration: 0.1s; }
+    @media (prefers-reduced-motion: reduce) {
+      .download:hover, .download:active { transform: none; }
+      .download, .author { transition: none; }
+    }
+    output { margin-top: 12px; min-height: 1.25em; font-size: 14px; font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="icon"><img src="icon.svg" alt=""></div>
+    <h1><img class="logo" src="logo.svg" alt="OverServe .MD"></h1>
+    <a class="author" href="https://x.com/GregSarafian">Greg Sarafian</a>
+    <a class="download" href="SKILL.md" download>Download</a>
+    <output aria-live="polite"></output>
+  </main>
+  <script>
+    const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+    const api = local ? location.origin : 'https://sarafian-units.sarafian-units.workers.dev';
+    const counter = document.querySelector('output');
+    let total = 0;
+
+    async function updateCount(method) {
+      try {
+        const response = await fetch(api + '/api/overserve/downloads', {
+          method, keepalive: method === 'POST', credentials: 'omit'
+        });
+        if (!response.ok) return;
+        const { count } = await response.json();
+        // A slow initial read or earlier click can arrive after a newer total.
+        total = Math.max(total, count);
+        counter.textContent = total.toLocaleString() + (total === 1 ? ' download' : ' downloads');
+      } catch {
+        // The static download still works when the counter is unavailable.
+      }
+    }
+
+    document.querySelector('.download').addEventListener('click', () => updateCount('POST'));
+    window.addEventListener('pageshow', () => updateCount('GET'));
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) updateCount('GET');
+    });
+  </script>
+</body>
+</html>

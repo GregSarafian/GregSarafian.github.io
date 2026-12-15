@@ -13,6 +13,7 @@ function fixture(){
  sqlite.exec(readFileSync(new URL('./migrations/0012_blue_notes.sql',import.meta.url),'utf8'));
  sqlite.exec(readFileSync(new URL('./migrations/0013_listing_updates.sql',import.meta.url),'utf8'));
  sqlite.exec(readFileSync(new URL('./migrations/0014_contacted_applied_statuses.sql',import.meta.url),'utf8'));
+ sqlite.exec(readFileSync(new URL('./migrations/0015_overserve_downloads.sql',import.meta.url),'utf8'));
  function prepare(sql,values=[]){return {bind(...v){return prepare(sql,v);},async first(){return sqlite.prepare(sql).get(...values);},async all(){return {results:sqlite.prepare(sql).all(...values)};},async run(){return sqlite.prepare(sql).run(...values);}};}
  const env={DB:{prepare,batch:async stmts=>Promise.all(stmts.map(s=>s.run()))},ACCESS_CODES:JSON.stringify({Greg:'greg-test-code',Annie:'annie-test-code',John:'john-test-code'}),ALLOWED_ORIGIN:'https://sarafian.me'};
  const pending=[];
@@ -20,6 +21,24 @@ function fixture(){
  return {call,sqlite,env,pending};
 }
 const unit={imageUrl:'https://photos.example.com/unit.jpg',title:'Test',city:'San Diego',neighborhood:'Encinitas',price:4000,beds:2,status:'Saved'};
+test('OverServe counts button clicks across visitors without a Units session',async t=>{
+ const {call,sqlite,env}=fixture();
+ t.after(()=>sqlite.close());
+ delete env.ACCESS_CODES;
+ const path='/overserve/downloads';
+ const initial=await call(path);
+ assert.deepEqual(await initial.json(),{count:0});
+ assert.equal(initial.headers.get('Cache-Control'),'no-store');
+ assert.equal(initial.headers.get('Access-Control-Allow-Origin'),'https://sarafian.me');
+ assert.equal((await call(path,'OPTIONS')).status,204);
+ assert.equal((await call(path,'DELETE')).status,405);
+ assert.equal((await call(path,'POST',undefined,'','https://other.example')).status,403);
+ assert.equal((await call(path,'POST',undefined,'','')).status,403);
+ const clicks=await Promise.all([call(path,'POST'),call(path,'POST',{count:999})]);
+ assert.deepEqual(await Promise.all(clicks.map(response=>response.json())),[{count:1},{count:2}]);
+ assert.deepEqual(await (await call(path)).json(),{count:2});
+ assert.deepEqual(await (await call(path)).json(),{count:2});
+});
 test('authenticated CRUD, persisted roommate settings, logout and CORS',async()=>{
  const {call,sqlite}=fixture();
  assert.equal((await call('/workspace')).status,401);
