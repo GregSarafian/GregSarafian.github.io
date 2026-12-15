@@ -9,7 +9,7 @@
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <link rel="canonical" href="https://sarafian.me/overserve/">
-  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="icon" type="image/png" sizes="256x256" href="favicon.png">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Greg Sarafian">
   <meta property="og:url" content="https://sarafian.me/overserve/">
@@ -64,12 +64,18 @@
       position: relative;
       margin-bottom: 20px;
     }
-    .icon img { position: absolute; top: 0; left: 0; width: 110%; }
+    .icon img {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 110%;
+      filter: drop-shadow(0 2px 4px rgb(0 0 0 / 8%));
+    }
     .logo { max-width: calc(100vw - 32px); }
-    .author, output { color: color-mix(in srgb, var(--fg) 55%, transparent); }
     a { text-decoration: none; }
     a:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
     .author {
+      color: color-mix(in srgb, var(--fg) 55%, transparent);
       margin-top: 8px;
       border-radius: 4px;
       transition: color 0.2s ease;
@@ -93,7 +99,6 @@
       .download:hover, .download:active { transform: none; }
       .download, .author { transition: none; }
     }
-    output { margin-top: 12px; min-height: 1.25em; font-size: 14px; font-variant-numeric: tabular-nums; }
   </style>
 </head>
 <body>
@@ -101,13 +106,12 @@
     <div class="icon"><img src="icon.svg" alt=""></div>
     <h1><img class="logo" src="logo.svg" alt="OverServe .MD"></h1>
     <a class="author" href="https://x.com/GregSarafian">Greg Sarafian</a>
-    <a class="download" href="SKILL.md" download>Download</a>
-    <output aria-live="polite"></output>
+    <a class="download" href="SKILL.md" download data-download-count="">Download</a>
   </main>
   <script>
     const local = ['localhost', '127.0.0.1'].includes(location.hostname);
     const api = local ? location.origin : 'https://sarafian-units.sarafian-units.workers.dev';
-    const counter = document.querySelector('output');
+    const download = document.querySelector('.download');
     let total = 0;
 
     async function updateCount(method) {
@@ -119,13 +123,13 @@
         const { count } = await response.json();
         // A slow initial read or earlier click can arrive after a newer total.
         total = Math.max(total, count);
-        counter.textContent = total.toLocaleString() + (total === 1 ? ' download' : ' downloads');
+        download.dataset.downloadCount = String(total);
       } catch {
         // The static download still works when the counter is unavailable.
       }
     }
 
-    document.querySelector('.download').addEventListener('click', () => updateCount('POST'));
+    download.addEventListener('click', () => updateCount('POST'));
     window.addEventListener('pageshow', () => updateCount('GET'));
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) updateCount('GET');

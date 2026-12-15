@@ -6,6 +6,7 @@ const root=new URL('../',import.meta.url);
 const siteFiles={
   '/overserve/index.html':'text/html; charset=utf-8',
   '/overserve/icon.svg':'image/svg+xml',
+  '/overserve/favicon.png':'image/png',
   '/overserve/logo.svg':'image/svg+xml',
   '/overserve/og.png':'image/png',
   '/overserve/SKILL.md':'text/markdown; charset=utf-8',
