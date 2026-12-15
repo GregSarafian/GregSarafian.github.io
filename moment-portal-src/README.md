@@ -16,4 +16,4 @@ For local development, run `npm run dev` here and visit `/moment-portal/`. To te
 
 The sheet opens on every page load. Continue, Escape, tapping the backdrop, or swiping down dismisses it. Open in Locket and the entire reply bar link to the Locket App Store page. The initial modal traps keyboard focus; dismissal does not focus the reply link. Reduced-motion preferences are handled by rounded-drawer.
 
-The core photo is also the static Open Graph and Twitter preview image, with the title “Karima sent you a Locket!”. Assets are local; the logo and app icon were supplied by the user. Reactions use native emoji and the avatar uses the initial K.
+The core photo is also the static Open Graph and Twitter preview image, with the title “Karima sent you a Locket!”. Assets are local; the logo and app icon were supplied by the user. The photo’s iOS-style smooth corners come from [Lisse](https://github.com/JaceThings/Lisse). Reactions use native emoji and the avatar is `karima.jpg`. The page background is the photo, blurred and darkened.
