@@ -36,6 +36,13 @@ a:focus-visible, button:focus-visible { outline: 3px solid #ffb800; outline-offs
 .portal-backdrop { position: absolute; inset: 0 0 auto; height: max(100lvh, var(--rd-screen-bottom, 0px)); overflow: hidden; pointer-events: none; }
 .portal-backdrop img { position: absolute; top: -100px; left: -100px; width: calc(100% + 200px); height: calc(100% + 200px); max-width: none; object-fit: cover; filter: blur(50px); }
 .portal-backdrop::after { content: ''; position: absolute; inset: 0; background: linear-gradient(#0000007a, #0000007a), linear-gradient(#0000007a, #0000007a); }
+/* On iPhone Duo's cover display, Safari's side controls sit outside the page's
+   width. Span the physical screen, as rounded-drawer does for its scrim. */
+:root.drawer-under-toolbar:is([data-duo-mode='cover-portrait'], [data-duo-mode='cover-landscape']) .portal-backdrop {
+  left: calc(-1 * var(--rd-left-rail));
+  right: auto;
+  width: var(--rd-screen-width);
+}
 .portal-scroll { position: relative; display: flex; height: 100dvh; overflow: auto; overscroll-behavior: contain; }
 .portal {
   width: 100%;
