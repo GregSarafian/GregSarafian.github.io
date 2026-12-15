@@ -12,3 +12,9 @@ test('cards show one current active like per user and omit unlike history',()=>{
  assert.deepEqual(listingUpdates({updates:updates.filter(e=>e.type==='like'),likedBy:{}}),[]);
  assert.equal(updates.length,5);
 });
+
+test('retired status types stay in stored history but are absent from the displayed feed',()=>{
+ const updates=[{id:'old',type:'status',status:'Toured'},{id:'passed',type:'status',status:'Passed'},{id:'new',type:'status',status:'Contacted'},{id:'note',type:'note',text:'Keep'},{id:'applied',type:'status',status:'Applied'}];
+ assert.deepEqual(listingUpdates({updates}).map(e=>e.id),['new','note','applied']);
+ assert.equal(updates.length,5);
+});

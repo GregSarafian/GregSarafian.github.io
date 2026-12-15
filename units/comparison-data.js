@@ -1,5 +1,5 @@
-import {standardizedAttributes} from './attributes.js';
-import {noteEntries} from './update-feed.js?v=3';
+import {standardizedAttributes} from './attributes.js?v=6';
+import {noteEntries} from './update-feed.js?v=4';
 import {rentDivisor} from './rent-split.js';
 
 const unknown='Not specified';

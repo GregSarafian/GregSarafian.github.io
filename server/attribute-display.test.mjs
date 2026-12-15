@@ -53,7 +53,7 @@ test('normalization preserves material distinctions and moves misclassified fact
 });
 
 test('requested attribute order and exclusions apply even when source provides them',()=>{
- const attributes=['Kitchen','Gated property','Public transport','Ironing board','Room-darkening shades','Accessibility'].map(label=>attr(label,'Yes'));
+ const attributes=['Kitchen','Public transport','Ironing board','Room-darkening shades','Accessibility'].map(label=>attr(label,'Yes'));
  const result=standardizedAttributes({attributes});
  assert.deepEqual(result.slice(0,13).map(item=>item.key),['laundry','ac','heating','wifi','parking','minimumStay','deposit','cleaningFee','pets','petDeposit','smoking','utilities','dishwasher']);
  for(const label of attributes.map(item=>item.label))assert.ok(!result.some(item=>item.label===label),label);

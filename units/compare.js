@@ -1,4 +1,4 @@
-import {comparisonRows} from './comparison-data.js';
+import {comparisonRows} from './comparison-data.js?v=2';
 import {titleCase} from './listing-title.js';
 import {openSheet,closeSheet} from './mobile-overlays.js';
 
@@ -32,17 +32,18 @@ export function setupCompare({getUnits,getCity,getGuests,availability,onView,bef
   const headers=dialog.querySelectorAll('.compare-column-heading');
   headers.forEach((heading,index)=>heading.textContent=selected[index]?titleCase(selected[index].title):`Listing ${index+1}`);
  }
- document.querySelector('#compare-button').onclick=()=>{
+ function open(initialId){
   beforeOpen();
-  units=getUnits().filter(u=>!u._pending).sort((a,b)=>titleCase(a.title).localeCompare(titleCase(b.title)));
+  units=getUnits(initialId).filter(u=>!u._pending).sort((a,b)=>titleCase(a.title).localeCompare(titleCase(b.title)));
   selectors.forEach((select,index)=>{
-   const previous=select.value;
+   const previous=index===0&&initialId?initialId:select.value;
    select.innerHTML='<option value="">Choose a listing</option>'+units.map(u=>`<option value="${escape(u.id)}">${escape(titleCase(u.title))}${u.neighborhood?' · '+escape(u.neighborhood):''}</option>`).join('');
-   select.value=units.some(u=>u.id===previous)?previous:'';
+   select.value=units.some(u=>u.id===previous)&&!(index===1&&previous===initialId)?previous:'';
    select.disabled=units.length<2;
   });
   draw();openSheet(dialog);
  };
+ document.querySelector('#compare-button').onclick=()=>open();
  selectors.forEach(select=>select.addEventListener('change',draw));
  dialog.querySelector('[data-compare-close]').onclick=close;
  dialog.addEventListener('cancel',event=>{event.preventDefault();void close();});
@@ -51,4 +52,5 @@ export function setupCompare({getUnits,getCity,getGuests,availability,onView,bef
   if(view)void close().then(()=>onView(view.dataset.compareView));
   if(event.target===dialog){const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)void close();}
  });
+ return open;
 }

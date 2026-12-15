@@ -1,14 +1,14 @@
 let deleteConfirmationId=null;
 import {openSheet,closeSheet} from './mobile-overlays.js';
-import {setupCompare} from './compare.js';
-import {noteEntries,listingUpdates} from './update-feed.js?v=3';
-import {setupUpdateMenu} from './update-menu.js';
+import {setupCompare} from './compare.js?v=2';
+import {noteEntries,listingUpdates} from './update-feed.js?v=4';
+import {setupUpdateMenu} from './update-menu.js?v=2';
 import {loadSession,saveSession} from './session.js';
 import './browser-theme.js';
-import './gallery-polish.js?v=3';
+import './gallery-polish.js?v=4';
 import {setupPhotoSwipe} from './photo-swipe.js';
 import './segmented-motion.js';
-import './text-fades.js';
+import './text-fades.js?v=2';
 import {rentDivisor} from './rent-split.js';
 import {TextMorph} from './vendor/torph/index.mjs';
 import {createOptimisticUpdates} from './optimistic.js?v=1';
@@ -18,11 +18,11 @@ import { titleCase } from './listing-title.js';
 import {setupReview} from './review.js?v=21';
 import { isAvailableNow } from './listing-status.js';
 import { syncListingHighlights, resetListingHighlights } from './listing-highlights.js?v=4';
-import { standardizedAttributes, notableAttribute } from './attributes.js?v=5';
+import { standardizedAttributes, notableAttribute } from './attributes.js?v=6';
 import { resolveMapLocations, groupMapLocations, neighborhoodLocation, neighborhoodRadius } from './map-locations.js?v=2';
 import { appleMaps, appleGeocode, appleMapOptions, neighborhoodOverlay } from './apple-maps.js?v=3';
 import { budgetBounds, withinBudget, budgetHistogram } from './budget.js';
-const uiIcon = name => `<svg class="ui-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="/units/icons/ui.svg?v=12#${name}"></use></svg>`;
+const uiIcon = name => `<svg class="ui-icon" width="20" height="20" aria-hidden="true" focusable="false"><use href="/units/icons/ui.svg?v=14#${name}"></use></svg>`;
 const $ = s => document.querySelector(s);
 const cities = ['San Diego', 'New York', 'San Francisco', 'Hawaii', 'Austin'];
 const cityShortNames = { 'San Diego': 'SD', 'New York': 'NYC', 'San Francisco': 'SF', 'Mexico City': 'CDMX', 'Hawaii': 'HI', 'Austin': 'ATX' };
@@ -169,9 +169,9 @@ function syncNoteColors(){
 function render() {
   const updateScroll=new Map([...document.querySelectorAll('#results .card[data-open] .update-feed')].map(node=>[node.closest('.card').dataset.open,{left:node.scrollLeft,latest:node.dataset.latestUpdate}]));
   $('#archive-heading').hidden=!state.archived;
-  $('#archive-button').setAttribute('aria-pressed',String(state.archived));
+  $('#archive-button').removeAttribute('aria-pressed');$('#archive-button').setAttribute('aria-haspopup','dialog');$('#archive-button').setAttribute('aria-controls','archive-dialog');
   const archiveLabel='Archived listings'+(state.units.some(u=>u.archived)?' ('+state.units.filter(u=>u.archived).length+')':'');
-  $('#archive-button').setAttribute('aria-label',archiveLabel);$('#archive-button').title=archiveLabel;
+  $('#archive-button').setAttribute('aria-label',archiveLabel);$('#archive-button').dataset.tooltip='Archived listings';$('#archive-button').removeAttribute('title');
  syncNoteColors();
   showWorkspace(state.connected);
   const resultsLoading=state.connected&&$('#results').getAttribute('aria-busy')==='true';
@@ -207,6 +207,7 @@ function render() {
   }
   for(const node of document.querySelectorAll('#results .card[data-open] .update-feed')){const previous=updateScroll.get(node.closest('.card').dataset.open);node.dataset.updateScroll=previous&&previous.latest===node.dataset.latestUpdate?String(previous.left):'end';node.scrollLeft=node.dataset.updateScroll==='end'?node.scrollWidth:Number(node.dataset.updateScroll);}
   if (state.view === 'map') renderMap(units); else observeMiniMaps(units,$('#results'));
+  if ($('#archive-dialog').open) renderArchive();
   if ($('#unit-detail').open && viewing) openDetails(viewing);
   syncListingHighlights();
 }
@@ -319,7 +320,7 @@ document.addEventListener('keydown',event=>{
   if(!['ArrowLeft','ArrowRight'].includes(event.key)||event.altKey||event.ctrlKey||event.metaKey||event.target.closest('input,textarea,select,[contenteditable="true"],.update-feed'))return;
   const active=[...document.querySelectorAll('dialog:modal')].at(-1);
   const viewer=$('#photo-viewer');
-  const gallery=viewer.open?viewer.querySelector('[data-gallery]'):active?.id==='unit-detail'?$('#detail-content [data-gallery]'):!active?$('#results .card:hover [data-gallery]'):null;
+  const gallery=viewer.open?viewer.querySelector('[data-gallery]'):active?.id==='unit-detail'?$('#detail-content [data-gallery]'):!active?$(':is(#results,#archive-cards) .card:hover [data-gallery]'):active.id==='archive-dialog'?$('#archive-cards .card:hover [data-gallery]'):null;
   if(!gallery)return;
   event.preventDefault();
   selectPhoto(gallery,Number(gallery.dataset.photoIndex)+(event.key==='ArrowRight'?1:-1));
@@ -362,7 +363,7 @@ document.addEventListener('click',event=>{
  const button=event.target.closest('[data-like]');if(!button)return;
  const id=button.dataset.like,unit=state.units.find(u=>u.id===id),user=state.user;if(!unit)return;
  if(unit._pending){notice('This new listing is still saving.');return;}
- const liked=!unit.likedBy?.[user],updateId=crypto.randomUUID(),previousUpdates=listingUpdates(unit);
+ const liked=!unit.likedBy?.[user],updateId=crypto.randomUUID(),previousUpdates=unit.updates||noteEntries(unit);
  if(liked){unlikeTransitions.delete(id+':'+user);likeTransitions.set(id+':'+user,Date.now());floatLikeHearts(button);}
  else {
   likeTransitions.delete(id+':'+user);unlikeTransitions.set(id+':'+user,Date.now());
@@ -374,7 +375,7 @@ document.addEventListener('click',event=>{
  void optimistic.set({key:'like:'+id+':'+user,value:liked,read:()=>!!unit.likedBy?.[user],
   write:value=>{const current=state.units.find(u=>u.id===id);if(!current)return;current.likedBy={...current.likedBy,[user]:value};current.updates=value===liked?[...previousUpdates,{id:updateId,type:'like',author:user,liked:value,createdAt:new Date().toISOString()}]:previousUpdates;
    render();
-   document.querySelectorAll('[data-like]').forEach(b=>{if(b.dataset.like!==id)return;b.setAttribute('aria-pressed',String(value));if(b.classList.contains('photo-like-button'))b.innerHTML=photoLikeContent(current);else b.querySelector('.ui-icon use')?.setAttribute('href','/units/icons/ui.svg?v=12#'+(value?'heart.fill':'heart'));});
+   document.querySelectorAll('[data-like]').forEach(b=>{if(b.dataset.like!==id)return;b.setAttribute('aria-pressed',String(value));if(b.classList.contains('photo-like-button'))b.innerHTML=photoLikeContent(current);else b.querySelector('.ui-icon use')?.setAttribute('href','/units/icons/ui.svg?v=14#'+(value?'heart.fill':'heart'));});
    document.querySelectorAll('[data-liked-by]').forEach(node=>{if(node.dataset.likedBy===id)node.innerHTML=likedProfiles(current);});
    if($('#liked-filter').value)render();
   },save:async value=>{const result=await request('/units/'+id+'/like',{method:'PUT',body:JSON.stringify({liked:value,id:updateId})});const current=state.units.find(u=>u.id===id);if(current)current.updates=result.updates;return !!result.likedBy?.[user];}
@@ -459,9 +460,10 @@ function extraAttributes(unit,expanded) {
   return attributes.filter(item=>expanded||item.key==='laundry').map(item=>{
     const notable=expanded&&notableAttribute(item,unit,state.units);
     const unavailable=item.specified&&/^(not available|not allowed|no)$/i.test(item.value);
-    const value=unavailable?'Not Available':/^(available|yes|allowed)$/i.test(item.value)?'':item.value;
+    const nonSmoking=item.key==='smoking'&&unavailable;
+    const value=nonSmoking?'':unavailable?'Not Available':/^(available|yes|allowed)$/i.test(item.value)?'':item.value;
     const badge=unavailable?'<svg class="attribute-unavailable-badge" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="m6 6 4 4m0-4-4 4"/></svg>':'';
-    return `<span class="unit-attribute${notable?' attribute-notable':''}${item.specified?'':' attribute-unspecified'}${unavailable?' attribute-unavailable':''}"><span class="attribute-icon">${uiIcon(item.icon)}${badge}</span><span><span class="attribute-label">${escape(item.label)}</span>${value?`<span class="attribute-value">${escape(value)}</span>`:''}</span></span>`;
+    return `<span class="unit-attribute${notable?' attribute-notable':''}${item.specified?'':' attribute-unspecified'}${unavailable&&!nonSmoking?' attribute-unavailable':''}${nonSmoking?' attribute-no-smoking':''}"><span class="attribute-icon">${uiIcon(item.icon)}${badge}</span><span><span class="attribute-label">${escape(nonSmoking?'No smoking':item.label)}</span>${value?`<span class="attribute-value">${escape(value)}</span>`:''}</span></span>`;
   }).join('');
 }
 let readingNote=null,readerClosing=null,noteTitleMorph=null;
@@ -523,7 +525,7 @@ async function openNoteReader(unit,author,edit=false,draft,source,noteId){
  // Keep edit-mode focus in the click gesture so mobile browsers open the keyboard.
  if(!edit)await fontReady;
  if(!edit&&!entry)return;
- readingNote={id:unit.id,noteId:noteId||entry?.id||crypto.randomUUID(),author,editing:false,source,origin,sourceRoot:source?.closest('#detail-content')?'#detail-content':'#results'};
+ readingNote={id:unit.id,noteId:noteId||entry?.id||crypto.randomUUID(),author,editing:false,source,origin,sourceRoot:source?.closest('#detail-content')?'#detail-content':source?.closest('#archive-cards')?'#archive-cards':'#results'};
  const dialog=$('#note-reader'),photoURL=(unit.images?.length?unit.images:[unit.imageUrl]).map(safeLink).find(Boolean);
  dialog.dataset.noteAuthor=author;dialog.dataset.noteColor=noteColor(author);
  $('#note-reader-listing').textContent=titleCase(unit.title);
@@ -660,7 +662,7 @@ function cardNotes(unit) {
 }
 async function saveListingUpdate(unit,input,existing){
  const user=state.user,id=unit.id,entry={...input,author:user,createdAt:existing?existing.createdAt:new Date().toISOString(),...(existing?{editedAt:new Date().toISOString()}:{})};
- const before={updates:listingUpdates(unit),status:unit.status,likedBy:{...unit.likedBy}};
+ const before={updates:unit.updates||noteEntries(unit),status:unit.status,likedBy:{...unit.likedBy}};
  const after={...before,updates:existing?before.updates.map(e=>e.id===entry.id?entry:e):[...before.updates,entry],...(input.type==='status'?{status:input.status}:{}),...(input.type==='like'?{likedBy:{...before.likedBy,[user]:input.liked}}:{})};
  let failed;
  await optimistic.set({key:'updates:'+id,value:after,read:()=>before,
@@ -675,7 +677,7 @@ const openUpdateChooser=setupUpdateMenu({
  onStatus:(unit,status)=>{void saveListingUpdate(unit,{id:crypto.randomUUID(),type:'status',status}).catch(()=>{});}
 });
 function statusLockup(unit) {
-  return ['Contacted','Toured','Applied','Passed'].includes(unit.status)
+  return ['Contacted','Applied'].includes(unit.status)
     ? `<span class="listing-status-lockup" aria-label="Status: ${escape(unit.status)}">${escape(unit.status)}</span>` : '';
 }
 function card(u,expanded=false) {
@@ -728,15 +730,15 @@ function populateDetailContent(content,unit) {
   const core=[...attrs.children].slice(0,3).map(node=>node.outerHTML).join('');
   const amenities=[...attrs.children].slice(3).map(node=>node.outerHTML).join('');
   const link=safeLink(unit.url);
-  content.innerHTML=`<header class="detail-heading"><div>${unit.sourceWarning?`<p class="source-warning">${escape(unit.sourceWarning)}</p>`:''}<p class="listing-availability"><span class="listing-highlight"${isAvailableNow(unit.available)?' data-listing-highlight="green"':''}>${escape(availabilityLabel(unit.available))}</span></p><h1>${escape(titleCase(unit.title))}</h1><p class="detail-location-label listing-location-line">${statusLockup(unit)}<span>${escape([unit.neighborhood,unit.city].filter(Boolean).join(', '))}</span></p></div>${photoLikeButton(unit)}</header>
+  content.innerHTML=`<header class="detail-heading"><div>${unit.sourceWarning?`<p class="source-warning">${escape(unit.sourceWarning)}</p>`:''}<p class="listing-availability"><span class="listing-highlight"${isAvailableNow(unit.available)?' data-listing-highlight="green"':''}>${escape(availabilityLabel(unit.available))}</span></p><h1>${escape(titleCase(unit.title))}</h1><p class="detail-location-label listing-location-line">${statusLockup(unit)}<span>${escape([unit.neighborhood,unit.city].filter(Boolean).join(', '))}</span></p></div></header>
     <div class="detail-columns"><div class="detail-gallery detail-gallery-simple"><div class="detail-gallery-main">${photo(unit)}${images.length>1?`<div class="photo-thumbnails" role="group" aria-label="Listing photos">${images.map((src,index)=>`<button type="button" data-photo-index="${index}" aria-label="Show photo ${index+1} of ${images.length}" aria-pressed="${index===0}"><img src="${escape(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"></button>`).join('')}</div>`:''}</div></div>
     <div class="detail-body">
       <section class="detail-section detail-overview"><h2>${escape(unit.neighborhood||unit.city)}</h2><div class="unit-details detail-core">${core}</div></section>
-      ${unit.sourceNotes?`<section class="detail-section"><h2>About this listing</h2><p class="detail-notes">${escape(unit.sourceNotes)}</p></section>`:''}
+      ${unit.notes||unit.sourceNotes?`<section class="detail-section detail-description"><h2>About this listing</h2><p class="detail-notes">${escape([unit.notes,unit.sourceNotes].filter((value,index,all)=>value&&all.indexOf(value)===index).join("\n\n"))}</p></section>`:''}
       <section class="detail-section"><h2>What this place offers</h2><div class="unit-details detail-amenities">${amenities}</div></section>
       <section class="detail-section detail-location"><h2>Location</h2><p>${escape([unit.address,unit.neighborhood,unit.city].filter(Boolean).join(', '))}</p>${mapPreview(unit)}${neighborhoodLocation(unit)?'<p class="detail-location-disclaimer">Approximate area. Exact address is not specified.</p>':''}</section>
     </div><aside class="detail-summary"><div class="detail-summary-box">${existing.querySelector('.listing-rent').outerHTML}<div class="detail-summary-row">${uiIcon('calendar')}<span>${escape(availabilityLabel(unit.available))}</span></div><div class="detail-summary-row">${uiIcon('people')}<span>${state.guests==='auto'?`Auto · ${unit.beds===0?'studio':`${rentDivisor(unit,'auto')} ${unit.beds===1?'bedroom':'bedrooms'}`}`:`Divided between ${state.guests} ${state.guests===1?'person':'people'}`}</span></div>${link?`<a class="view-listing" href="${escape(link)}" target="_blank" rel="noopener noreferrer">Original Listing ${uiIcon('arrow-up-right')}</a>`:'<p>Added manually</p>'}</div>
-      <section class="detail-section detail-notes-section"><div class="detail-section-heading"><h2>Updates</h2><button type="button" data-note="${escape(unit.id)}">${uiIcon('note-plus')} Add Update</button></div>${cardNotes(unit)}${unit.notes?`<p class="detail-notes">${escape(unit.notes)}</p>`:''}</section>
+      <section class="detail-section detail-notes-section"><div class="detail-section-heading"><h2>Updates</h2><button type="button" data-note="${escape(unit.id)}">${uiIcon('note-plus')} Add Update</button></div>${cardNotes(unit)}</section>
     </aside></div>`;
   const gallery=content.querySelector('.detail-gallery [data-gallery]');
   if(images.length){gallery.tabIndex=0;gallery.setAttribute('role','button');gallery.setAttribute('aria-label','View photos full screen');}
@@ -750,7 +752,9 @@ function openDetails(id) {
   // Background updates must not replace the moving panel's DOM.
   if(dialog.classList.contains('detail-opening')){detailRefreshPending=true;return;}
   viewing=id;
-  $('#detail-archive').textContent=unit.archived?'Restore':'Archive';
+  const archiveLabel=unit.archived?'Restore listing':'Archive listing';
+  $('#detail-archive').setAttribute('aria-label',archiveLabel);$('#detail-archive').dataset.tooltip=archiveLabel;
+  $('#detail-like').dataset.like=unit.id;$('#detail-like').setAttribute('aria-pressed',String(!!unit.likedBy?.[state.user]));$('#detail-like').innerHTML=uiIcon(unit.likedBy?.[state.user]?'heart.fill':'heart');$('#detail-like').dataset.tooltip=unit.likedBy?.[state.user]?'Unlike listing':'Like listing';$('#detail-like').setAttribute('aria-label',$('#detail-like').dataset.tooltip);
   clearDetailMaps();
   populateDetailContent(content,unit);
   $('#detail-nav-title').textContent=titleCase(unit.title);
@@ -840,19 +844,30 @@ function showArchive(archived){
  for(const id of ['neighborhood','beds','status','liked-filter','search'])$('#'+id).value='';
  render();window.scrollTo({top:0,behavior:'smooth'});
 }
-$('#archive-button').onclick=()=>showArchive(!state.archived);
+function renderArchive(){
+ const root=$('#archive-cards');
+ const scroll=new Map([...root.querySelectorAll('.card[data-open] .update-feed')].map(node=>[node.closest('.card').dataset.open,node.scrollLeft]));
+ const archived=state.units.filter(unit=>unit.archived).sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
+ root.innerHTML=archived.length?`<div class="cards">${archived.map(unit=>card(unit)).join('')}</div>`:'<div class="empty"><h3>No archived listings</h3><p>Archived listings keep their notes and likes.</p></div>';
+ for(const node of root.querySelectorAll('.card[data-open] .update-feed'))node.dataset.updateScroll=String(scroll.get(node.closest('.card').dataset.open)??'end');
+ observeMiniMaps(archived,root);syncListingHighlights();
+}
+$('#archive-button').onclick=()=>{setMenuOpen(false);closeNavSearch();renderArchive();openSheet($('#archive-dialog'));};
+$('#archive-dialog').addEventListener('cancel',event=>{event.preventDefault();void closeSheet(event.currentTarget);});
+$('#archive-dialog').addEventListener('click',event=>{if(event.target===event.currentTarget){const r=event.currentTarget.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)void closeSheet(event.currentTarget);}});
+$('#archive-dialog').addEventListener('close',()=>{for(let i=miniMaps.length-1;i>=0;i--)if($('#archive-cards').contains(miniMaps[i].element)){miniMaps[i].destroy();miniMaps.splice(i,1);}$('#archive-cards').replaceChildren();});
 $('#archive-back').onclick=()=>showArchive(false);
 
 
 function resetDetailDelete(){
  deleteConfirmationId=null;
- const button=$('#detail-delete');button.textContent='Delete';button.classList.remove('confirm-delete');button.setAttribute('aria-label','Delete listing');
+ const button=$('#detail-delete');button.innerHTML=uiIcon('trash');button.dataset.tooltip='Delete listing';button.classList.remove('confirm-delete');button.setAttribute('aria-label','Delete listing');
  $('#detail-delete-status').textContent='';
 }
 $('#detail-delete').onclick=async()=>{
  const id=viewing;if(!id||!state.units.some(u=>u.id===id))return;
  if(deleteConfirmationId!==id){
-  deleteConfirmationId=id;const button=$('#detail-delete');button.textContent='Confirm Delete';button.classList.add('confirm-delete');button.setAttribute('aria-label','Confirm delete listing');
+  deleteConfirmationId=id;const button=$('#detail-delete');button.innerHTML=uiIcon('trash');button.dataset.tooltip='Click again to delete';button.classList.add('confirm-delete');button.setAttribute('aria-label','Confirm delete listing');
   $('#detail-delete-status').textContent='Click Confirm Delete again to permanently remove this listing.';return;
  }
  const previous=state.units.find(u=>u.id===id);
@@ -904,7 +919,7 @@ document.addEventListener('keydown',event=>{
   buttons[next]?.focus();
  }
 });
-document.addEventListener('click', async e=>{ const city=e.target.closest('[data-city]'), edit=e.target.closest('[data-edit]'), view=e.target.closest('[data-view]'); if(city&&state.allowedCities.includes(city.dataset.city)){state.city=city.dataset.city;$('#neighborhood').value='';render();void refreshReview();} if(edit){if($('#unit-detail').open)await closeDetails();openEditor(edit.dataset.edit);} const listing=e.target.closest('[data-open]'); if(listing&&!e.target.closest('a,button,input,select,.photo-map,.card-note,.update-feed'))openDetails(listing.dataset.open,listing); if(view){state.view=view.dataset.view;render();} if(e.target.closest('.close')){const dialog=e.target.closest('dialog');if(dialog.id==='unit-detail')void closeDetails();else if(dialog.id==='note-dialog')void closeNoteDialog();else if(['mobile-filters-dialog','review-dialog'].includes(dialog.id))void closeSheet(dialog);else dialog.close();} });
+document.addEventListener('click', async e=>{ const city=e.target.closest('[data-city]'), edit=e.target.closest('[data-edit]'), view=e.target.closest('[data-view]'); if(city&&state.allowedCities.includes(city.dataset.city)){state.city=city.dataset.city;$('#neighborhood').value='';render();void refreshReview();} if(edit){if($('#unit-detail').open)await closeDetails();openEditor(edit.dataset.edit);} const listing=e.target.closest('[data-open]'); if(listing&&!e.target.closest('a,button,input,select,.photo-map,.card-note,.update-feed'))openDetails(listing.dataset.open,listing); if(view){state.view=view.dataset.view;render();} if(e.target.closest('.close')){const dialog=e.target.closest('dialog');if(dialog.id==='unit-detail')void closeDetails();else if(dialog.id==='note-dialog')void closeNoteDialog();else if(['mobile-filters-dialog','review-dialog','archive-dialog'].includes(dialog.id))void closeSheet(dialog);else dialog.close();} });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-open]')){e.preventDefault();openDetails(e.target.dataset.open,e.target);}});
 for(const id of ['neighborhood','beds','status','liked-filter','search','sort']) $('#'+id).addEventListener('input',render);
 let budgetCeiling=10000;
@@ -1205,7 +1220,8 @@ function layoutNav(){
   const available=responsiveNav.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
   const needed=responsiveNav.querySelector('.brand').getBoundingClientRect().width+$('#cities').scrollWidth+responsiveNav.querySelector('.nav-actions').getBoundingClientRect().width+32;
   responsiveNav.classList.toggle('nav-wrap',innerWidth<=1100&&needed>available);
-  updateCityIndicator();
+  document.documentElement.style.setProperty('--top-nav-height',responsiveNav.getBoundingClientRect().height+'px');
+  scheduleFilterMask();updateCityIndicator();
  });
 }
 const navLayoutObserver=new ResizeObserver(layoutNav);
@@ -1222,8 +1238,24 @@ document.querySelectorAll('[data-choose-note-color]').forEach(button=>button.onc
  save:async value=>{await request('/settings',{method:'PUT',body:JSON.stringify({noteColor:value})});}});
 });
 
-setupCompare({
- getUnits:()=>state.units.filter(u=>u.city===state.city&&!!u.archived===state.archived),
+const openComparison=setupCompare({
+ getUnits:id=>{const city=state.units.find(u=>u.id===id)?.city||state.city;return state.units.filter(u=>u.city===city&&(!u.archived||u.id===id));},
  getCity:()=>state.city,getGuests:()=>state.guests,availability:availabilityLabel,
  onView:openDetails,beforeOpen:()=>{setMenuOpen(false);closeNavSearch();}
 });
+
+$('#detail-compare').onclick=()=>openComparison(viewing);
+
+for(const [id,label] of Object.entries({'compare-button':'Compare','review-button':'Auto Scan','search-button':'Search','menu-button':'Settings','archive-button':'Archived listings','add':'Add Unit'})){const button=$('#'+id);button.dataset.tooltip=label;button.removeAttribute('title');}
+
+let filterMaskFrame=0;
+function scheduleFilterMask(){if(!filterMaskFrame)filterMaskFrame=requestAnimationFrame(()=>{
+ filterMaskFrame=0;
+ const desktop=matchMedia('(min-width:601px)').matches,bottom=$('#listing-toolbar').getBoundingClientRect().bottom;
+ for(const node of [$('#results'),$('#map'),$('#map-imports')]){
+  if(desktop)node.style.setProperty('--filter-mask-y',(bottom-node.getBoundingClientRect().top)+'px');
+  else node.style.removeProperty('--filter-mask-y');
+ }
+});}
+window.addEventListener('scroll',scheduleFilterMask,{passive:true});
+window.addEventListener('resize',scheduleFilterMask);scheduleFilterMask();

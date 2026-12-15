@@ -174,7 +174,7 @@ function normalize(def,item) {
  if(negative)return 'Not available';
  return value;
 }
-const hiddenAttributes=new Set(['kitchen','gate','transit','iron','shades','accessibility']);
+const hiddenAttributes=new Set(['kitchen','transit','iron','shades','accessibility']);
 const priorityAttributes=['laundry','ac','heating','wifi','parking','minimumStay','deposit','cleaningFee','pets','petDeposit','smoking','utilities','dishwasher'];
 export function standardizedAttributes(unit) {
  const rows=new Map(definitions.filter(d=>d[4]).map(d=>[d[0],{key:d[0],label:d[1],icon:d[2],value:'Not specified',specified:false}]));
@@ -208,7 +208,7 @@ export function standardizedAttributes(unit) {
 
 export function notableAttribute(item,unit,units=[]) {
  if(!item.specified||/^(not |no\b|none\b|unavailable|unknown)/i.test(item.value))return false;
- const standout=new Set(['hotTub','pool','sauna','view','rooftop','beach','ev','yard','fireplace','gym']);
+ const standout=new Set(['hotTub','pool','gate','sauna','view','rooftop','beach','ev','yard','fireplace','gym']);
  if(standout.has(item.key))return true;
  if(!item.key.startsWith('other:')||!['amenity','feature'].includes(item.kind))return false;
  const peers=units.filter(other=>other.city===unit.city);

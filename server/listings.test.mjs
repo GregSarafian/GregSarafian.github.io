@@ -103,9 +103,9 @@ test('embedded application data with a different explicit property ID never fill
 });
 
 test('statuses allow unassigned listings and normalize legacy values',()=>{
-  for(const status of ['', 'Contacted','Toured','Applied','Passed'])assert.equal(validateUnit({...valid,status}).status,status);
+  for(const status of ['', 'Contacted','Applied'])assert.equal(validateUnit({...valid,status}).status,status);
   assert.equal(validateUnit({...valid,status:'Saved'}).status,'');
-  assert.equal(validateUnit({...valid,status:'Tour scheduled'}).status,'Toured');
+  for(const status of ['Tour scheduled','Toured','Passed'])assert.equal(validateUnit({...valid,status}).status,'');
   assert.throws(()=>validateUnit({...valid,status:'Other'}));
 });
 

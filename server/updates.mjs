@@ -9,7 +9,7 @@ export async function addUpdate(DB,unitId,author,cities,input) {
   if(typeof input.text!=='string'||!input.text.trim()||input.text.length>5000)throw new Error('Enter a note of up to 5,000 characters.');
   entry.text=input.text.trim();
  }else if(type==='status'){
-  if(!['','Contacted','Toured','Applied','Passed'].includes(input.status))throw new Error('Choose a valid status.');
+  if(!['','Contacted','Applied'].includes(input.status))throw new Error('Choose a valid status.');
   entry.status=input.status;
  }else {if(typeof input.liked!=='boolean')throw new Error('Invalid liked value.');entry.liked=input.liked;}
  const field=type==='note'?'$.notesBy.'+author:type==='like'?'$.likedBy.'+author:'$.status';

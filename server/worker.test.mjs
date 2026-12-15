@@ -12,6 +12,7 @@ function fixture(){
  sqlite.exec(readFileSync(new URL('./migrations/0011_note_colors.sql',import.meta.url),'utf8'));
  sqlite.exec(readFileSync(new URL('./migrations/0012_blue_notes.sql',import.meta.url),'utf8'));
  sqlite.exec(readFileSync(new URL('./migrations/0013_listing_updates.sql',import.meta.url),'utf8'));
+ sqlite.exec(readFileSync(new URL('./migrations/0014_contacted_applied_statuses.sql',import.meta.url),'utf8'));
  function prepare(sql,values=[]){return {bind(...v){return prepare(sql,v);},async first(){return sqlite.prepare(sql).get(...values);},async all(){return {results:sqlite.prepare(sql).all(...values)};},async run(){return sqlite.prepare(sql).run(...values);}};}
  const env={DB:{prepare,batch:async stmts=>Promise.all(stmts.map(s=>s.run()))},ACCESS_CODES:JSON.stringify({Greg:'greg-test-code',Annie:'annie-test-code',John:'john-test-code'}),ALLOWED_ORIGIN:'https://sarafian.me'};
  const pending=[];
@@ -501,4 +502,18 @@ test('only a note author can delete it; remaining notes and other update history
   assert.equal(saved.notesBy.Greg,'first');assert.equal(saved.status,'Contacted');assert.equal(saved.likedBy.Annie,true);
   const {noteEntries,listingUpdates}=await import('../units/update-feed.js');assert.deepEqual(noteEntries(saved).map(e=>e.text),['first']);assert.equal(listingUpdates(saved).length,3);
  }finally{sqlite.close();}
+});
+
+test('retired statuses clear without losing notes, likes or update history',async()=>{
+ const {call,sqlite}=fixture();
+ const updates=[{id:'past',type:'status',author:'Greg',status:'Passed'},{id:'memo',type:'note',author:'Greg',text:'Keep this'}];
+ for(const status of ['Toured','Passed'])sqlite.prepare('INSERT INTO units (id,data,created_at) VALUES (?,?,?)').run(status,JSON.stringify({...unit,id:status,status,updates,notesBy:{Greg:'Keep this'},likedBy:{Annie:true}}),'2026-12-01');
+ sqlite.exec(readFileSync(new URL('./migrations/0014_contacted_applied_statuses.sql',import.meta.url),'utf8'));
+ for(const {data} of sqlite.prepare('SELECT data FROM units').all()){
+  const saved=JSON.parse(data);assert.equal(saved.status,'');assert.deepEqual(saved.updates,updates);assert.equal(saved.notesBy.Greg,'Keep this');assert.equal(saved.likedBy.Annie,true);
+ }
+ const {token}=await (await call('/login','POST',{user:'Greg',code:'greg-test-code'})).json();
+ for(const status of ['Toured','Passed'])assert.equal((await call('/units/Passed/updates','POST',{type:'status',status},token)).status,400);
+ assert.equal((await call('/units/Passed/updates','POST',{type:'status',status:'Applied'},token)).status,200);
+ sqlite.close();
 });

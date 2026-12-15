@@ -1,7 +1,7 @@
 import {validateAttributes} from './listing-attributes.mjs';
 import { detailedFields, locationFields, propertyLocation } from './import-details.mjs';
 export const cities = ['San Diego', 'New York', 'San Francisco', 'Mexico City', 'Hawaii', 'Austin'];
-export const statuses = ['Contacted', 'Toured', 'Applied', 'Passed'];
+export const statuses = ['Contacted', 'Applied'];
 export function validateUnit(input) {
   if (!input || typeof input !== 'object') throw new Error('A listing is required.');
   const out = {};
@@ -18,8 +18,7 @@ export function validateUnit(input) {
   }
   if(out.city==='San Diego'&&/^cardiff(?:[\s-]+by[\s-]+the[\s-]+sea)?$/i.test(out.neighborhood))out.neighborhood='Cardiff by the Sea';
   // Accept legacy clients while persisting only current statuses.
-  if(out.status==='Saved')out.status='';
-  if(out.status==='Tour scheduled')out.status='Toured';
+  if(['Saved','Tour scheduled','Toured','Passed'].includes(out.status))out.status='';
   if (!out.title || !out.neighborhood || !cities.includes(out.city) || (out.status!==''&&!statuses.includes(out.status))) throw new Error('Enter a name, neighborhood, supported city, and status.');
   if (out.url) { const url = new URL(out.url); if (!['http:','https:'].includes(url.protocol) || url.username || url.password) throw new Error('Use a public http or https listing link.'); }
   if (out.imageUrl && !photoURL(out.imageUrl)) throw new Error('Use a public HTTPS photo URL.');

@@ -8,7 +8,7 @@ export function setupUpdateMenu({onNote,onLike,onStatus}){
  let unit,trigger,closing=null,generation=0;
  const reduced=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
  function stop(){panel.getAnimations().forEach(a=>a.cancel());}
- function place(){const pos=updateMenuPosition(trigger.getBoundingClientRect(),innerWidth,innerHeight,choices.hidden?304:164);panel.style.left=pos.x+'px';panel.style.top=pos.y+'px';}
+ function place(){const pos=updateMenuPosition(trigger.getBoundingClientRect(),innerWidth,innerHeight,choices.hidden?224:164);panel.style.left=pos.x+'px';panel.style.top=pos.y+'px';}
  function close(immediate=false){
   if(!dialog.open)return;
   if(closing&&!immediate)return;
