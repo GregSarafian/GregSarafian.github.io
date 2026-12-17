@@ -1,6 +1,6 @@
 ---
 name: overserve
-description: Use OverServe to extend photos, gradients, blur, menus and sheets behind Safari’s side toolbar on iPhone Duo. Use when a page has a blank strip beside Safari’s controls, a background gets clipped as a modal closes, or the page jitters sideways on the cover display.
+description: Use OverServe to extend backgrounds, carousels, marquees, maps, menus and sheets behind Safari’s side toolbar on iPhone Duo. Use for a blank strip beside the controls, clipped rows or overlays, loading screens that leave a stripe, or sideways jitter on the cover display.
 license: MIT
 ---
 
@@ -22,7 +22,8 @@ Safari does draw page content in the strip, but only content that overflows the 
 3. Remove anything that clips that layer.
 4. Leave text and controls at the normal page width, so Safari's buttons never cover them.
 5. Stop sideways dragging with CSS, or the page jitters.
-6. Give every menu, modal and sheet the same treatment. A single `fixed` overlay can undo the background work, even after it closes.
+6. Widen every edge-to-edge row inside the page too: carousels, marquees, maps. Each clips itself at the page edge, so widening the page background doesn't fix them.
+7. Give every menu, modal and sheet the same treatment. A single `fixed` overlay can undo the background work, even after it closes.
 
 If the background is one solid color, stop here: set `background-color` on `html` and Safari fills the strip with it. No JavaScript is needed. This does not work for gradients or images.
 
@@ -51,10 +52,13 @@ export function measureDuoRail() {
 
   // Use the page width, not screen.width: Safari can keep reporting the
   // previous panel's size after the phone is folded or unfolded.
-  if (near(innerWidth, 382)) {
+  // In a fresh tab Safari can report the full panel width (466 or 678) for the
+  // first ~400ms. Count that as a 0px strip, not as "no strip", so overlays and
+  // loaders are never painted as fixed layers in the meantime.
+  if (near(innerWidth, 382) || near(innerWidth, COVER_SHORT)) {
     return { rail: COVER_SHORT - innerWidth, side: 'right', screenWidth: COVER_SHORT, screenHeight: COVER_LONG };
   }
-  if (near(innerWidth, 594)) {
+  if (near(innerWidth, 594) || near(innerWidth, COVER_LONG)) {
     const type = screen.orientation?.type;
     if (type !== 'landscape-primary' && type !== 'landscape-secondary') return none;
     return { rail: COVER_LONG - innerWidth, side: type === 'landscape-primary' ? 'left' : 'right', screenWidth: COVER_LONG, screenHeight: COVER_SHORT };
@@ -98,7 +102,9 @@ export function pinDuoOverlays(root = document.documentElement) {
 }
 ```
 
-In React, call it in one top-level layout effect. It returns its own cleanup function:
+Call it as early as possible: before the first render, or inline in `<head>` on a static page that has a loading screen. Any `fixed` layer painted before `data-duo-rail` is set leaves its color in the strip, and it shows up as a bug that only happens on some loads. If you shorten the script, keep re-running it on `resize` and `pageshow`, and compare the side **and** the width when deciding whether anything changed.
+
+In React, call it in one top-level layout effect, or before `createRoot().render()`. It returns its own cleanup function:
 
 ```jsx
 useLayoutEffect(() => watchDuoRail(), []);
@@ -180,6 +186,35 @@ The wider layer makes the document 84px wider than the page, so a finger can dra
 
 Keep the `scrollX` reset as a fallback for scrolling that isn't a drag. Carousels that are their own horizontal scroll containers still swipe. Anything that handles sideways drags itself in JavaScript needs a check. Because the rule is scoped to `data-duo-rail`, other devices are unaffected, but it also turns off pinch zoom on the outer display. Use `touch-action: pan-y pinch-zoom` if the page needs it, and test the drag again.
 
+## 5. Carousels, marquees, maps and other edge-to-edge rows
+
+A row that scrolls or crops its own content (`overflow: auto`, `hidden` or `clip`) stops at the page edge even when everything around it is widened. It looks like cards or logos sliced in a straight line at the strip. Widen the element **that clips**, not just its parent, and keep its content lined up with the page:
+
+```css
+/* The row itself. Does nothing on other devices. */
+.duo-bleed {
+  margin-left: calc(-1 * var(--duo-rail-left, 0px));
+  margin-right: calc(-1 * var(--duo-rail-right, 0px));
+}
+/* Add when its content should start where it did before. */
+.duo-gutters { padding-left: var(--duo-rail-left, 0px); padding-right: var(--duo-rail-right, 0px); }
+/* Add to snapping carousels. */
+.duo-snap { scroll-padding-left: var(--duo-rail-left, 0px); scroll-padding-right: var(--duo-rail-right, 0px); }
+```
+
+If the row already has side margins or padding, add the rail to them instead of replacing them: `margin-right: calc(-24px - var(--duo-rail-right, 0px))`.
+
+- **Snap carousel.** Use all three. Without `scroll-padding`, slides snap to the middle of the wider row and sit 42px off-center. Any script that computes a slide from `scrollLeft` keeps working, because the padding and the scroll padding cancel out. If it uses the scroller's `clientWidth` as the slide width, measure a slide instead.
+- **Marquee or ticker.** `duo-bleed` on the clipping wrapper. If the wrapper has a set width (`100%`, `100vw`), negative margins alone don't widen it: use `calc(100vw + var(--duo-rail-left, 0px) + var(--duo-rail-right, 0px))` with the margins. A fade mask on the wrapper then moves out to the real screen edge by itself.
+- **Map, video or image with an `aspect-ratio`.** Widening it would also make it taller. Keep the ratio on the outer box and put the clip on a layer inside: `position: absolute; inset: 0; overflow: hidden` plus `duo-bleed`.
+- **Repeating or `cover` page background that was `fixed`.** Make it `absolute` over the full page. `cover` would then zoom it to the page's height, so give it a fixed size and `background-repeat: no-repeat round; background-position: 50% 0`.
+
+Controls, captions and the active slide stay on the page side of the strip. Neighboring slides passing under Safari's buttons is fine.
+
+**Look for clips that don't say `overflow`.** `clip-path` (rounded-corner and "squircle" libraries set it from JavaScript), `mask-image` and `contain: paint` cut at the box edge just the same, and can be on a parent. If a widened row is still cut off, check each ancestor and widen the one that clips.
+
+Don't rely on spotting these by eye, because they are often far down the page. Run the finder in "Check it" on every page.
+
 ## What works and what doesn't
 
 All of these were tested in Safari on a simulated iPhone Duo, outer display, in portrait:
@@ -196,6 +231,9 @@ All of these were tested in Safari on a simulated iPhone Duo, outer display, in 
 | `overflow-x: clip` on both `html` and a positioned `body` | No |
 | `absolute` overlay at `--duo-top`, with shade and `backdrop-filter` blur | Yes |
 | `overflow: hidden` on `html` only | Yes |
+| Carousel, marquee or map whose own clipping box is widened | Yes |
+| Same row with only its parent widened | No |
+| Widened row inside a parent with `clip-path` at the page edge | No |
 | Any wrapper around the layer with `overflow: hidden` | No |
 | Layer inside the scrolling container | No |
 | `width: 100vw` | No |
@@ -278,6 +316,8 @@ Set `--duo-surface` to the sheet's background color, and re-add the sheet's own 
 
 **An overlay inside an element that's already widened.** Set `left` and `right` to `0` so it isn't widened twice.
 
+**A loading screen or intro.** It's an overlay that opens before anyone taps. Give it the same `absolute` treatment with `top: 0`, and make sure `data-duo-rail` is set before it first paints (see step 1).
+
 **A third-party popup.** Add its class to the `.duo-overlay` selectors. If it paints its own shade instead of having a scrim element, give it the taller `.duo-overlay-scroll` height too. For example, Typeform's is `.tf-v1-popup`.
 
 Don't put anything people need to read or tap in the strip.
@@ -286,15 +326,48 @@ In React, the [rounded-drawer](https://github.com/Skywt2003/rounded-drawer) pack
 
 ## Check it
 
+### Find what's cut off
+
+Paste this into Safari's Web Inspector on iPhone Duo (or run it with the emulation below) on **every** page, including articles, job pages and standalone landing pages. It scrolls through the page, then lists each element that ends exactly at the strip and is either cutting off its contents or painting a full-width background:
+
+```js
+(async () => {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (let y = 0; y < document.body.scrollHeight; y += 400) { scrollTo({ top: y, behavior: 'instant' }); await wait(120); }
+  scrollTo({ top: 0, behavior: 'instant' }); await wait(500);
+  const left = document.documentElement.dataset.duoRail === 'left', found = [];
+  const atEdge = (r) => Math.abs(left ? r.left : r.right - innerWidth) < 1.5;
+  const crosses = (r) => left ? r.left < -2 && r.right > -2 : r.right > innerWidth + 2 && r.left < innerWidth + 2;
+  for (const el of document.querySelectorAll('body *')) {
+    const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+    if (r.width < 40 || r.height < 8 || !atEdge(r) || s.display === 'none' || s.visibility === 'hidden') continue;
+    const clips = s.overflowX !== 'visible' || s.clipPath !== 'none' || s.maskImage !== 'none' || s.contain.includes('paint');
+    const cuts = clips && (el.scrollWidth > el.clientWidth + 2 || [...el.querySelectorAll('*')].some((k) => crosses(k.getBoundingClientRect())));
+    const paints = r.width > innerWidth * 0.9 && (s.backgroundImage !== 'none' || !/, 0\)$|transparent/.test(s.backgroundColor) || /^(IMG|VIDEO|CANVAS)$/.test(el.tagName));
+    if (cuts || paints) found.push({ problem: cuts ? 'cuts off content' : 'background stops', y: Math.round(r.top), el });
+  }
+  console.table(found.map(({ problem, y, el }) => ({ problem, y, element: el.outerHTML.slice(0, 120) })));
+  return found;
+})();
+```
+
+Two kinds of result can be ignored: layers inside a sticky header (they can't reach the strip; fade them out instead) and a background that matches the page color behind it. The finder doesn't see `::before` and `::after` layers or anything inside a closed menu, so check those by hand.
+
+Chrome can run the finder for a quick pass, because it only needs the measurements: emulate 382 x 580 at 3x with a 466 x 678 screen, Safari's iPhone user agent and **mobile emulation off** (with it on, Chrome zooms out to fit the wider content and the numbers are wrong). It still can't show whether Safari draws in the strip, so finish on the simulator.
+
+### Look at it
+
 Test on iPhone Duo or use Xcode’s iPhone Duo simulator. Desktop device emulation doesn't draw Safari's side strip, so it can't confirm this.
 
 1. Temporarily give the layer an obvious pattern: `background: repeating-linear-gradient(90deg, #c2185b 0 20px, #1565c0 20px 40px)`.
 2. Load the page in Safari. The stripes should continue behind the clock and controls with no break.
 3. Scroll partway down, then open **and close** every menu, modal and sheet. While open, the shade or blur should cover the strip and the area under the address bar. After closing, the stripes should come back. Look again after the exit animation ends.
-4. Drag sideways and diagonally on the page, with a finger or in the simulator window. It shouldn't move. Then check that vertical scrolling and any carousels still work.
-5. Check that text and buttons haven't moved.
-6. Rotate to landscape both ways, which puts the strip on each side, and repeat.
-7. Load it on a regular iPhone and on desktop. Nothing should have changed.
+4. Swipe every carousel. Slides should run under the strip and still settle in the middle of the page.
+5. Open each page in a **new tab** several times, not just with reload. The first-load width problem only shows up there.
+6. Drag sideways and diagonally on the page, with a finger or in the simulator window. It shouldn't move. Then check that vertical scrolling and any carousels still work.
+7. Check that text and buttons haven't moved.
+8. Rotate to landscape both ways, which puts the strip on each side, and repeat.
+9. Load it on a regular iPhone and on desktop. Nothing should have changed.
 
 From the command line (`<udid>` comes from `xcrun simctl list devices`):
 
@@ -304,7 +377,7 @@ xcrun simctl openurl <udid> http://localhost:3000
 xcrun simctl io <udid> screenshot --display=1 duo.png
 ```
 
-`--display=1` is the outer screen; without it the screenshot can fail. If `simctl` isn't found, Xcode isn't the selected developer directory: prefix commands with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`. `simctl` can't rotate, unfold, tap or drag; do those in the simulator window (in Xcode 27 the app is called Device Hub).
+`--display=1` is the outer screen; without it the screenshot can fail. If `simctl` isn't found, Xcode isn't the selected developer directory: prefix commands with `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`. To screenshot a section far down the page without scripting, open it with a text fragment: `http://localhost:3000/#:~:text=Meet%20the%20team`. `simctl` can't rotate, unfold, tap or drag; do those in the simulator window (in Xcode 27 the app is called Device Hub).
 
 If the strip is right on load but turns a flat color later, look for a `fixed` layer that was open in between. If it is blank from the start, check in this order: is `data-duo-rail` set on `html`; is the layer `absolute`; does `html`, `body` or any wrapper clip it.
 
