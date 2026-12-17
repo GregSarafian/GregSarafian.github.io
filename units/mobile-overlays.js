@@ -19,8 +19,20 @@ for(const id of ['mobile-filters-dialog','review-dialog'])document.getElementByI
 let saved=null;
 function lockDocument(){
  const locked=mobile()&&!!document.querySelector('dialog:modal');
- if(locked&&!saved){saved={y:scrollY,style:document.body.getAttribute('style')};Object.assign(document.body.style,{position:'fixed',top:`-${saved.y}px`,width:'100%',overflow:'hidden'});}
+ if(locked){
+  const duo=!!document.documentElement?.dataset.duoRail;
+  if(!saved)saved={y:scrollY,style:document.body.getAttribute('style'),duo:null};
+  if(saved.duo!==duo){
+   if(saved.style===null)document.body.removeAttribute('style');else document.body.setAttribute('style',saved.style);
+   // Duo uses the existing html scroll lock only. Locking both roots clips
+   // the extension; a fixed body can also leave a stale color in Safari's rail.
+   if(!duo)Object.assign(document.body.style,{position:'fixed',top:`-${saved.y}px`,width:'100%',overflow:'hidden'});
+   saved.duo=duo;window.UnitsDuoRail?.pin();
+  }
+ }
  else if(!locked&&saved){const previous=saved;saved=null;if(previous.style===null)document.body.removeAttribute('style');else document.body.setAttribute('style',previous.style);window.scrollTo({top:previous.y,behavior:'instant'});}
 }
 new MutationObserver(lockDocument).observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']});
 window.addEventListener('resize',lockDocument);
+
+if(document.documentElement)new MutationObserver(lockDocument).observe(document.documentElement,{attributes:true,attributeFilter:['data-duo-rail']});

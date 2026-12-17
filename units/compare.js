@@ -1,6 +1,6 @@
 import {comparisonRows} from './comparison-data.js?v=2';
 import {titleCase} from './listing-title.js';
-import {openSheet,closeSheet} from './mobile-overlays.js';
+import {openSheet,closeSheet} from './mobile-overlays.js?v=2';
 
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icon=name=>`<svg class="ui-icon" width="20" height="20" aria-hidden="true"><use href="/units/icons/ui.svg?v=12#${escape(name)}"></use></svg>`;

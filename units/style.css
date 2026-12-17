@@ -195,7 +195,7 @@ footer{flex-direction:column}
   --card-shadow: 0 2px 4px rgb(0 0 0 / 15%), 0 0 0 1px var(--outline);
   --control-shadow: 0 0 0 1px var(--control-outline);
   --floating-shadow: 0 1px 12px rgb(0 0 0 / 15%), 0 0 0 1px var(--outline);
-  background: var(--canvas);
+  background: var(--browser-background, var(--canvas));
   color: var(--text);
 }
 :root[data-theme="light"] {
@@ -218,7 +218,8 @@ footer{flex-direction:column}
   --control-shadow: 0 2px 4px rgb(0 0 0 / 3%), 0 0 0 1px var(--control-outline);
   --floating-shadow: 0 1px 12px rgb(0 0 0 / 3%), 0 0 0 1px var(--outline);
 }
-body { line-height: 1.4; -webkit-font-smoothing: antialiased; }
+/* Keep the document canvas separate from Safari’s extended background color. */
+body { background-color:var(--canvas); line-height: 1.4; -webkit-font-smoothing: antialiased; }
 button, input, select, textarea { transition: background-color 140ms, box-shadow 140ms; }
 button { border: 0; border-radius: 160px; font-size: 14px; font-weight: 500; min-height: 36px; box-shadow: var(--control-shadow); }
 input, select, textarea { border: 0; box-shadow: 0 0 0 1px var(--control-outline); font-size: 14px; }
@@ -2085,3 +2086,34 @@ body.workspace-entering #login-screen { position: fixed; inset: 0; z-index: 100;
  #results,#map,#map-imports { mask-image:linear-gradient(to bottom,rgb(0 0 0 / 30%) calc(var(--filter-mask-y,0px) - 48px),rgb(0 0 0 / 36%) calc(var(--filter-mask-y,0px) - 36px),rgb(0 0 0 / 46%) calc(var(--filter-mask-y,0px) - 24px),rgb(0 0 0 / 65%) calc(var(--filter-mask-y,0px) - 12px),#000 calc(var(--filter-mask-y,0px) + 8px)); }
 }
 @media(prefers-reduced-motion:reduce) { [data-tooltip]::after { transition:none; } }
+
+/* OverServe: only the known iPhone Duo Safari cover display uses these rules.
+   Decorative surfaces reach beneath the side toolbar; controls retain the
+   original page width. Native modal backdrops must be absolute as well. */
+:root[data-duo-rail],:root[data-duo-rail] body { touch-action:pan-y pinch-zoom; overscroll-behavior-x:none; }
+:root[data-duo-rail] body { position:relative; }
+/* The solid root color fills the left rail; no RTL scroll-origin change is
+   needed, which also keeps native top-layer dialogs aligned with the page. */
+:root[data-duo-rail] .top-nav::before {
+ --duo-nav-edge:linear-gradient(to right,transparent,#000 calc(var(--duo-rail-left) * .3),#000 calc(100% - var(--duo-rail-right) * .3),transparent);
+ -webkit-mask-image:var(--duo-nav-edge); mask-image:var(--duo-nav-edge);
+}
+:root[data-duo-rail] dialog::backdrop {
+ position:absolute; top:var(--duo-top,0px); bottom:auto;
+ left:calc(-1 * var(--duo-rail-left)); right:auto;
+ width:var(--duo-screen-width); height:calc(100dvh + 160px);
+}
+:root[data-duo-rail] :is(#unit-detail,#note-reader,#photo-viewer,#update-dialog,#mobile-filters-dialog,#review-dialog,#compare-dialog,#archive-dialog) {
+ position:absolute!important; top:var(--duo-top,0px)!important; bottom:auto!important;
+ left:calc(-1 * var(--duo-rail-left))!important; right:auto!important;
+ width:var(--duo-screen-width)!important; max-width:none!important;
+ padding-left:calc(var(--duo-pad,0px) + var(--duo-rail-left));
+ padding-right:calc(var(--duo-pad,0px) + var(--duo-rail-right));
+}
+:root[data-duo-rail] :is(#mobile-filters-dialog,#review-dialog) { --duo-pad:20px; }
+:root[data-duo-rail] #archive-dialog { --duo-pad:16px; }
+:root[data-duo-rail] #note-reader { --duo-pad:24px; }
+:root[data-duo-rail] :is(#unit-detail,#mobile-filters-dialog,#review-dialog,#compare-dialog,#archive-dialog)::backdrop { background:var(--surface); animation:none; backdrop-filter:none; }
+:root[data-duo-rail] #photo-viewer::backdrop { background:#0c0c0c; backdrop-filter:none; }
+:root[data-duo-rail] #unit-detail .detail-panel { flex-shrink:0; }
+:root[data-duo-rail] body.workspace-entering #login-screen { position:absolute; top:0; bottom:auto; min-height:var(--duo-screen-height); }

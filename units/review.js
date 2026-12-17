@@ -1,4 +1,4 @@
-import {openSheet} from './mobile-overlays.js';
+import {openSheet} from './mobile-overlays.js?v=2';
 import {beginLoading,finishLoading,endLoading} from './loading.js?v=2';
 import { titleCase } from './listing-title.js';
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
