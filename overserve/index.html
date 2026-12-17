@@ -76,7 +76,7 @@
     }
     .logo { max-width: calc(100vw - 32px); }
     a { text-decoration: none; }
-    a:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
+    :focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
     .author {
       color: color-mix(in srgb, var(--fg) 55%, transparent);
       margin-top: 8px;
@@ -98,6 +98,26 @@
       .download:hover { transform: scale(1.04); }
     }
     .download:active { transform: scale(0.94); transition-duration: 0.1s; }
+    .command {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+      padding: 0 12px;
+      min-height: 44px;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      color: color-mix(in srgb, var(--fg) 60%, transparent);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .command code { font: 500 14px/1.25 ui-monospace, "SFMono-Regular", Menlo, monospace; }
+    .command:hover, .command:focus-visible, .command.copied { color: var(--fg); }
+    .command .check, .command.copied .copy { display: none; }
+    .command.copied .check { display: block; }
+    .install { display: grid; justify-items: center; position: relative; }
+    .copy-status { position: absolute; top: 100%; font-size: 13px; white-space: nowrap; }
     @media (prefers-reduced-motion: reduce) {
       .download:hover, .download:active { transform: none; }
       .download, .author { transition: none; }
@@ -110,8 +130,43 @@
     <h1><img class="logo" src="logo.svg" alt="OverServe .MD"></h1>
     <a class="author" href="https://x.com/GregSarafian">Greg Sarafian</a>
     <a class="download" href="SKILL.md" download data-download-count="">Download</a>
+    <div class="install">
+      <button type="button" class="command" aria-label="Copy npx overserve">
+        <code>npx overserve</code>
+        <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <g class="copy">
+            <rect x="7" y="7" width="10.5" height="11" rx="2.5"/>
+            <path d="M4 13a2.5 2.5 0 0 1-2-2.5v-6A2.5 2.5 0 0 1 4.5 2h6A2.5 2.5 0 0 1 13 4"/>
+          </g>
+          <path class="check" d="m3 10 4.5 4.5L17 5"/>
+        </svg>
+      </button>
+      <span class="copy-status" role="status"></span>
+    </div>
   </main>
   <script>
+    const copyButton = document.querySelector('.command');
+    const command = copyButton.querySelector('code');
+    const copyStatus = document.querySelector('.copy-status');
+    let resetCopy;
+
+    copyButton.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(command.textContent);
+        copyButton.classList.add('copied');
+        copyStatus.textContent = 'Copied';
+      } catch {
+        copyButton.classList.remove('copied');
+        window.getSelection().selectAllChildren(command);
+        copyStatus.textContent = 'Copy the selected text';
+      }
+      clearTimeout(resetCopy);
+      resetCopy = setTimeout(() => {
+        copyButton.classList.remove('copied');
+        copyStatus.textContent = '';
+      }, 1800);
+    });
+
     const local = ['localhost', '127.0.0.1'].includes(location.hostname);
     const api = local ? location.origin : 'https://sarafian-units.sarafian-units.workers.dev';
     const download = document.querySelector('.download');
