@@ -6,6 +6,8 @@ license: MIT
 
 # OverServe
 
+**Only launch or use a simulator if the user explicitly requests simulator testing.** A request to implement, test or verify a layout on iPhone Duo alone is not permission to start a simulator. Use available browser checks and project tests by default. Proceed without Xcode or a physical device and report any visual behavior you could not verify.
+
 On iPhone Duo's outer display, Safari puts the clock and its controls in a strip down one side. The page is laid out beside that strip, not under it, so full-width backgrounds stop short and leave a hard edge.
 
 Safari does draw page content in the strip, but only content that overflows the page in a particular way. Normal tools don't help: in testing, `env(safe-area-inset-right)` was `0px`, `100vw` was the narrow width, and `viewport-fit=cover` made no difference to the strip.
@@ -213,7 +215,7 @@ Controls, captions and the active slide stay on the page side of the strip. Neig
 
 **Look for clips that don't say `overflow`.** `clip-path` (rounded-corner and "squircle" libraries set it from JavaScript), `mask-image` and `contain: paint` cut at the box edge just the same, and can be on a parent. If a widened row is still cut off, check each ancestor and widen the one that clips.
 
-Don't rely on spotting these by eye, because they are often far down the page. Run the finder in "Check it" on every page.
+Check for clipped rows below the fold. When a browser is available, use the finder in "Check it" on the affected pages.
 
 ## What works and what doesn't
 
@@ -326,9 +328,15 @@ In React, the [rounded-drawer](https://github.com/Skywt2003/rounded-drawer) pack
 
 ## Check it
 
+### Default checks
+
+Run relevant project tests and review the layout at normal desktop and mobile widths. When possible, check that the background extends past the page edge, controls stay within the page, carousels still snap correctly, and menus can open and close without clipping. If browser checks are unavailable, review the code and report that limitation. Do not block completion on device testing.
+
+For a browser geometry check, use Chrome with a 382 × 580 viewport at 3x, a 466 × 678 screen, Safari's iPhone user agent and **mobile emulation off**. Mobile emulation can zoom out to fit the widened content. These measurements can reveal clipping, but cannot confirm how Safari paints behind its controls.
+
 ### Find what's cut off
 
-Paste this into Safari's Web Inspector on iPhone Duo (or run it with the emulation below) on **every** page, including articles, job pages and standalone landing pages. It scrolls through the page, then lists each element that ends exactly at the strip and is either cutting off its contents or painting a full-width background:
+Run this optional finder in the browser console on affected pages. It scrolls through the page and lists elements that end at the strip and either clip their contents or paint a full-width background.
 
 ```js
 (async () => {
@@ -353,11 +361,9 @@ Paste this into Safari's Web Inspector on iPhone Duo (or run it with the emulati
 
 Two kinds of result can be ignored: layers inside a sticky header (they can't reach the strip; fade them out instead) and a background that matches the page color behind it. The finder doesn't see `::before` and `::after` layers or anything inside a closed menu, so check those by hand.
 
-Chrome can run the finder for a quick pass, because it only needs the measurements: emulate 382 x 580 at 3x with a 466 x 678 screen, Safari's iPhone user agent and **mobile emulation off** (with it on, Chrome zooms out to fit the wider content and the numbers are wrong). It still can't show whether Safari draws in the strip, so finish on the simulator.
+### Optional Safari checks
 
-### Look at it
-
-Test on iPhone Duo or use Xcode’s iPhone Duo simulator. Desktop device emulation doesn't draw Safari's side strip, so it can't confirm this.
+Skip this section by default. Use a physical iPhone Duo for requested device checks if available. **Only use Xcode’s iPhone Duo simulator when the user explicitly asks for simulator testing.** If the requested device is unavailable, finish the available checks and state what remains unverified.
 
 1. Temporarily give the layer an obvious pattern: `background: repeating-linear-gradient(90deg, #c2185b 0 20px, #1565c0 20px 40px)`.
 2. Load the page in Safari. The stripes should continue behind the clock and controls with no break.
@@ -369,7 +375,9 @@ Test on iPhone Duo or use Xcode’s iPhone Duo simulator. Desktop device emulati
 8. Rotate to landscape both ways, which puts the strip on each side, and repeat.
 9. Load it on a regular iPhone and on desktop. Nothing should have changed.
 
-From the command line (`<udid>` comes from `xcrun simctl list devices`):
+#### Simulator commands for explicitly requested simulator tests only
+
+Get `<udid>` from `xcrun simctl list devices` and use the project's local preview URL.
 
 ```bash
 xcrun simctl boot <udid>
