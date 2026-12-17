@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>OverServe.md by Greg Sarafian</title>
+  <title>OverServe by Greg Sarafian</title>
   <meta name="description" content="Download Greg Sarafian’s skill for extending web backgrounds behind Safari’s side toolbar on iPhone Duo.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -13,16 +13,16 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Greg Sarafian">
   <meta property="og:url" content="https://sarafian.me/overserve/">
-  <meta property="og:title" content="OverServe.md by Greg Sarafian">
+  <meta property="og:title" content="OverServe by Greg Sarafian">
   <meta property="og:description" content="A skill for extending web backgrounds behind Safari’s side toolbar on iPhone Duo.">
-  <meta property="og:image" content="https://sarafian.me/overserve/og.png?v=b273333d">
+  <meta property="og:image" content="https://sarafian.me/overserve/og.png?v=5e0d8341">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="2000">
   <meta property="og:image:height" content="1121">
-  <meta property="og:image:alt" content="The purple OverServe document icon and OverServe .MD wordmark">
+  <meta property="og:image:alt" content="OverServe with its purple document icon">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://sarafian.me/overserve/og.png?v=b273333d">
-  <meta name="twitter:image:alt" content="The purple OverServe document icon and OverServe .MD wordmark">
+  <meta name="twitter:image" content="https://sarafian.me/overserve/og.png?v=5e0d8341">
+  <meta name="twitter:image:alt" content="OverServe with its purple document icon">
   <link rel="preload" href="../zoom-icon/OpenRunde-Semibold.woff2" as="font" type="font/woff2" crossorigin>
   <style>
     @font-face {
@@ -34,7 +34,6 @@
     :root { --bg: #fff; --fg: #000; }
     @media (prefers-color-scheme: dark) {
       :root { --bg: #000; --fg: #fff; }
-      .logo { filter: brightness(1.65) contrast(0.8); }
     }
     * { box-sizing: border-box; margin: 0; }
     html { background: var(--bg); color: var(--fg); }
@@ -74,7 +73,7 @@
       width: 110%;
       filter: drop-shadow(0 2px 4px rgb(0 0 0 / 8%));
     }
-    .logo { max-width: calc(100vw - 32px); }
+    h1 { font-size: 28px; font-weight: 600; line-height: 1.1; letter-spacing: -0.01em; }
     a { text-decoration: none; }
     :focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
     .author {
@@ -93,6 +92,12 @@
       line-height: 1;
       transition: transform 0.2s cubic-bezier(0.3, 0.7, 0.4, 1);
       touch-action: manipulation;
+    }
+    .command.copied + .copy-status {
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
     }
     @media (hover: hover) {
       .download:hover { transform: scale(1.04); }
@@ -114,20 +119,24 @@
     }
     .command code { font: 500 14px/1.25 ui-monospace, "SFMono-Regular", Menlo, monospace; }
     .command:hover, .command:focus-visible, .command.copied { color: var(--fg); }
-    .command .check, .command.copied .copy { display: none; }
-    .command.copied .check { display: block; }
+    .command svg > * {
+      transform-origin: center;
+      transition: transform 160ms ease, opacity 120ms ease;
+    }
+    .command .check, .command.copied .copy { opacity: 0; transform: scale(.6); }
+    .command.copied .check { opacity: 1; transform: none; }
     .install { display: grid; justify-items: center; position: relative; }
     .copy-status { position: absolute; top: 100%; font-size: 13px; white-space: nowrap; }
     @media (prefers-reduced-motion: reduce) {
       .download:hover, .download:active { transform: none; }
-      .download, .author { transition: none; }
+      .download, .author, .command svg > * { transition: none; }
     }
   </style>
 </head>
 <body>
   <main>
     <div class="icon"><img src="icon.svg" alt=""></div>
-    <h1><img class="logo" src="logo.svg" alt="OverServe .MD"></h1>
+    <h1>OverServe</h1>
     <a class="author" href="https://x.com/GregSarafian">Greg Sarafian</a>
     <a class="download" href="SKILL.md" download data-download-count="">Download</a>
     <div class="install">
@@ -162,8 +171,8 @@
       }
       clearTimeout(resetCopy);
       resetCopy = setTimeout(() => {
-        copyButton.classList.remove('copied');
         copyStatus.textContent = '';
+        copyButton.classList.remove('copied');
       }, 1800);
     });
 

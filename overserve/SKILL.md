@@ -1,9 +1,10 @@
 ---
-name: duo-safari-side-toolbar
-description: Extend a web page's background, photo, blur, scrim or sheet behind Safari's side toolbar on iPhone Duo's outer (cover) display. Use this whenever a site has a blank, white or cropped strip next to Safari's controls on iPhone Duo, when content should run edge to edge or full bleed on iPhone Duo or a folding iPhone, or when building a page with a full-screen background that will be viewed there, even if the user only says "the background is cut off on the right". Also use it when a menu, modal, sheet or its dimming or blur stops at that strip, when the strip turns a flat color after an overlay closes, or when a page jitters or slides sideways on iPhone Duo.
+name: overserve
+description: Use OverServe to extend photos, gradients, blur, menus and sheets behind Safari’s side toolbar on iPhone Duo. Use when a page has a blank strip beside Safari’s controls, a background gets clipped as a modal closes, or the page jitters sideways on the cover display.
+license: MIT
 ---
 
-# Web content behind iPhone Duo Safari's side toolbar
+# OverServe
 
 On iPhone Duo's outer display, Safari puts the clock and its controls in a strip down one side. The page is laid out beside that strip, not under it, so full-width backgrounds stop short and leave a hard edge.
 
@@ -271,7 +272,7 @@ Then handle the cases that apply:
 
 Set `--duo-surface` to the sheet's background color, and re-add the sheet's own drop shadow at the end of the list. Nothing around the sheet may clip it. This didn't paint in the strip for one full-screen sheet, so check each one.
 
-**A full-screen sheet.** There is nothing left to dim, so make the scrim the sheet's opaque color on the Duo and the strip will match.
+**A full-screen sheet.** There is nothing left to dim, so make the scrim the sheet's opaque color on iPhone Duo and the strip will match.
 
 **A menu inside a sticky or fixed header.** The header confines the menu. While the menu is open, make the header `position: absolute; top: var(--duo-top)` and give the menu `top: 0`. Keep the header that way **until the menu's exit animation has finished**, not just until it starts closing (in framer-motion, `AnimatePresence`'s `onExitComplete`); otherwise the fading menu is cut off at the strip.
 
@@ -285,7 +286,7 @@ In React, the [rounded-drawer](https://github.com/Skywt2003/rounded-drawer) pack
 
 ## Check it
 
-Use a real iPhone Duo or the iPhone Duo simulator in Xcode. Desktop device emulation doesn't draw Safari's side strip, so it can't confirm this.
+Test on iPhone Duo or use Xcode’s iPhone Duo simulator. Desktop device emulation doesn't draw Safari's side strip, so it can't confirm this.
 
 1. Temporarily give the layer an obvious pattern: `background: repeating-linear-gradient(90deg, #c2185b 0 20px, #1565c0 20px 40px)`.
 2. Load the page in Safari. The stripes should continue behind the clock and controls with no break.
